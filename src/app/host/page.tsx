@@ -126,7 +126,16 @@ export default function HostPage() {
       );
 
       if (!sessionDocument) {
-        setError("No encontramos una sesión tuya con ese código.");
+        setError("No encontramos una sesión con ese código.");
+        return;
+      }
+
+      // Si el usuario actual no es el creador de la sesión, indicarle que use /join /tv
+      if (sessionDocument.data().hostId !== userId) {
+        setError(
+          "Solo el creador de la sesión puede acceder al modo presentador. " +
+            "Únete desde /join o /tv como participante."
+        );
         return;
       }
 
