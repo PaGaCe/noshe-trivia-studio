@@ -49,13 +49,18 @@ export default function HostPage() {
   const [sessionStatus, setSessionStatus] = useState<SessionState>("waiting");
   const [activeTestId, setActiveTestId] = useState("");
   const [activePhase, setActivePhase] = useState<Phase | null>(null);
+const isSolutionPhase = activePhase === "solution";
   const [tests, setTests] = useState<HostTest[]>([]);
   const [teams, setTeams] = useState<HostTeam[]>([]);
   const [participants, setParticipants] = useState<HostParticipant[]>([]);
   const [answers, setAnswers] = useState<HostAnswer[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+const [showAnswers, setShowAnswers] = useState(false);
   const [message, setMessage] = useState("");
+const [solutionIndex, setSolutionIndex] = useState(0);
+const [fadeOpacity, setFadeOpacity] = useState(1);
+const [showAnswers, setShowAnswers] = useState(false);
 
   useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid || "")), []);
 
