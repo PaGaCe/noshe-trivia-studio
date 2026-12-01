@@ -253,6 +253,8 @@ export default function HomePage() {
   const [aiError, setAiError] = useState("");
   const [aiOutput, setAiOutput] = useState("");
   const [aiMessage, setAiMessage] = useState("");
+  const [aiReview, setAiReview] = useState("");
+  const [aiReviewBusy, setAiReviewBusy] = useState(false);
 
   const selectedTest = tests.find((test) => test.id === selectedTestId);
 
@@ -859,6 +861,7 @@ export default function HomePage() {
     setAiBusy(true);
     setAiError("");
     setAiMessage("");
+    setAiReview("");
     setAiOutput("");
     try {
       const response = await fetch("/api/ai/generate", {
@@ -888,6 +891,26 @@ export default function HomePage() {
       setAiMessage("Borrador copiado al portapapeles.");
     } catch {
       setAiMessage("No se pudo copiar automáticamente. Selecciona el texto y cópialo manualmente.");
+    }
+  }
+
+  async function reviewAiDraft() {
+    if (!aiOutput) return;
+    setAiReviewBusy(true);
+    setAiError("");
+    try {
+      const response = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "review", content: aiOutput }),
+      });
+      const payload = (await response.json()) as { output?: string; error?: string };
+      if (!response.ok) throw new Error(payload.error || "No se pudo revisar el borrador.");
+      setAiReview(payload.output || "");
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "No se pudo revisar el borrador.");
+    } finally {
+      setAiReviewBusy(false);
     }
   }
 
@@ -2716,9 +2739,11 @@ export default function HomePage() {
                         <textarea value={aiOutput} onChange={(event) => setAiOutput(event.target.value)} aria-label="Borrador generado por IA" className="mt-5 min-h-80 w-full resize-y rounded-2xl bg-[#F6EEDC] p-5 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-[#E8BE50]" />
                         <div className="mt-3 flex flex-wrap items-center gap-3">
                           <button type="button" onClick={copyAiDraft} className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white">Copiar borrador</button>
+                          <button type="button" onClick={reviewAiDraft} disabled={aiReviewBusy} className="rounded-xl border border-[#173F32]/15 px-4 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">{aiReviewBusy ? "Revisando..." : "Revisar calidad"}</button>
                           <button type="button" onClick={saveAiDraftAsTest} disabled={!featured} className="rounded-xl bg-[#E8BE50] px-4 py-2 text-xs font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">Usar en una prueba</button>
                           {aiMessage && <span role="status" className="text-xs font-bold text-[#37664B]">{aiMessage}</span>}
                         </div>
+                        {aiReview && <div className="mt-4 rounded-2xl border border-[#E8BE50]/60 bg-[#FFF8E6] p-5 text-sm leading-relaxed whitespace-pre-wrap"><p className="mb-2 text-xs font-black uppercase tracking-wider text-[#96732D]">Informe de revisión</p>{aiReview}</div>}
                       </>
                     ) : (
                       <div className="mt-5 flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-[#173F32]/15 bg-[#F6EEDC] p-6 text-center text-sm text-[#829487]">Configura un tema y genera un borrador para empezar.</div>

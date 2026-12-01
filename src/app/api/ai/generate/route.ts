@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 
 type GenerateRequest = {
+  mode?: "generate" | "review";
   topic?: string;
   mechanic?: string;
   difficulty?: string;
   count?: number;
+  content?: string;
 };
 
 function extractOutputText(payload: { output?: { content?: { text?: string }[] }[] }) {
@@ -35,6 +37,22 @@ export async function POST(request: Request) {
   const difficulty = body.difficulty?.trim() || "Intermedia";
   const count = Math.min(10, Math.max(1, Number(body.count) || 5));
 
+  if (body.mode === "review") {
+    const content = body.content?.trim();
+    if (!content || content.length < 20) {
+      return NextResponse.json({ error: "El borrador es demasiado corto para revisarlo." }, { status: 400 });
+    }
+
+    const reviewPrompt = `Revisa este borrador de preguntas de trivia en español antes de publicarlo.
+Detecta: datos posiblemente incorrectos o no verificables, preguntas ambiguas, respuestas que admiten varias soluciones, duplicados y redacción mejorable.
+Devuelve un informe breve con las secciones "Riesgos", "Cambios sugeridos" y "Veredicto". Si no detectas problemas, dilo explícitamente. No inventes verificaciones externas.
+
+Borrador:
+${content.slice(0, 12000)}`;
+
+    return requestOpenAI(reviewPrompt);
+  }
+
   if (!topic || topic.length < 3) {
     return NextResponse.json({ error: "Escribe un tema de al menos 3 caracteres." }, { status: 400 });
   }
@@ -51,6 +69,10 @@ Devuelve cada pregunta con este formato:
 
 Sé preciso, evita preguntas ambiguas y no inventes datos dudosos. Este resultado será revisado por una persona antes de usarse en una sesión.`;
 
+  return requestOpenAI(prompt);
+}
+
+async function requestOpenAI(prompt: string) {
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
