@@ -730,6 +730,10 @@ export default function HomePage() {
           showLeaderboard: participantSettings.showLeaderboard,
           showScoresOnTv: designSettings.scoreboard !== "Oculto",
           maxTeamSize: teamSize ? Number(teamSize[0]) : null,
+          ambience: {
+            volume: ambienceSettings.volume,
+            muted: ambienceSettings.muted,
+          },
         },
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signInAnonymously } from "firebase/auth";
 import {
   collection,
@@ -22,6 +22,9 @@ export default function TvPage() {
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
   const [showScores, setShowScores] = useState(true);
+  const [mediaVolume, setMediaVolume] = useState(0.7);
+  const [mediaMuted, setMediaMuted] = useState(false);
+  const mediaRef = useRef<HTMLMediaElement>(null);
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [test, setTest] = useState<{
     name: string;
@@ -54,6 +57,8 @@ export default function TvPage() {
           setPhase(null);
         }
         setShowScores(data.settings?.showScoresOnTv !== false);
+        setMediaVolume(Math.min(1, Math.max(0, Number(data.settings?.ambience?.volume ?? 70) / 100)));
+        setMediaMuted(data.settings?.ambience?.muted === true);
 
         if (!data.activeTestId || !data.contestId) {
           setTest(null);
@@ -100,6 +105,10 @@ export default function TvPage() {
       unsubscribeTeams();
     };
   }, [sessionId]);
+
+  useEffect(() => {
+    if (mediaRef.current) mediaRef.current.volume = mediaVolume;
+  }, [mediaVolume, test?.mediaUrl]);
 
   async function connectToSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -208,9 +217,9 @@ export default function TvPage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={test.mediaUrl} alt={test.mediaName || "Recurso de la prueba"} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
               ) : test.mediaType.startsWith("audio/") ? (
-                <audio controls className="mx-auto w-full max-w-2xl" src={test.mediaUrl} />
+                <audio ref={(element) => { mediaRef.current = element; }} controls className="mx-auto w-full max-w-2xl" src={test.mediaUrl} muted={mediaMuted} />
               ) : (
-                <video controls className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={test.mediaUrl} />
+                <video ref={(element) => { mediaRef.current = element; }} controls className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={test.mediaUrl} muted={mediaMuted} />
               )}
             </div>
           )}
