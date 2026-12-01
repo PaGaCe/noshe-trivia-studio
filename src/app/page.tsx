@@ -2400,24 +2400,76 @@ export default function HomePage() {
                       <label className="mb-2 block text-sm font-bold">
                         Recurso multimedia
                       </label>
-                      <select
-                        value={editingTestMediaUrl}
-                        onChange={(event) => {
-                          const asset = mediaAssets.find((item) => item.url === event.target.value);
-                          setEditingTestMediaUrl(event.target.value);
-                          setEditingTestMediaName(asset?.name || "");
-                        }}
-                        className="w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm"
-                      >
-                        <option value="">Sin recurso seleccionado</option>
-                        {mediaAssets.map((asset) => (
-                          <option key={asset.url} value={asset.url}>{asset.name}</option>
-                        ))}
-                      </select>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTestMediaUrl("");
+                            setEditingTestMediaName("");
+                          }}
+                          className={`flex items-center gap-3 rounded-2xl border bg-white p-3 text-left transition hover:border-[#E8BE50] ${
+                            editingTestMediaUrl === ""
+                              ? "border-[#173F32] ring-2 ring-[#E8BE50]/60"
+                              : "border-[#173F32]/15"
+                          }`}
+                        >
+                          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#F1EBDD] text-2xl">
+                            ✕
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block font-bold">Sin recurso</span>
+                            <span className="mt-1 block text-xs text-[#829487]">Solo texto</span>
+                          </span>
+                        </button>
+                        {mediaAssets.map((asset) => {
+                          const isSelected = editingTestMediaUrl === asset.url;
+                          const isImage = asset.contentType.startsWith("image/");
+                          const isAudio = asset.contentType.startsWith("audio/");
+
+                          return (
+                            <button
+                              type="button"
+                              key={asset.url}
+                              onClick={() => {
+                                setEditingTestMediaUrl(asset.url);
+                                setEditingTestMediaName(asset.name);
+                              }}
+                              className={`relative flex items-center gap-3 rounded-2xl border bg-white p-3 text-left transition hover:border-[#E8BE50] ${
+                                isSelected
+                                  ? "border-[#173F32] ring-2 ring-[#E8BE50]/60"
+                                  : "border-[#173F32]/15"
+                              }`}
+                            >
+                              <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F1EBDD] text-2xl">
+                                {isImage ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={asset.url} alt="" className="h-full w-full object-cover" />
+                                ) : (
+                                  <span aria-hidden="true">{isAudio ? "🎵" : "🎬"}</span>
+                                )}
+                              </span>
+                              <span className="min-w-0 pr-5">
+                                <span className="block truncate font-bold" title={asset.name}>{asset.name}</span>
+                                <span className="mt-1 block text-xs text-[#829487]">
+                                  {isImage ? "Imagen" : isAudio ? "Audio" : "Vídeo"}
+                                </span>
+                              </span>
+                              {isSelected && (
+                                <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#173F32] text-xs font-black text-white">
+                                  ✓
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
                       {mediaAssets.length === 0 && (
-                        <p className="mt-2 text-xs text-[#829487]">
-                          Sube recursos desde la Biblioteca multimedia para poder seleccionarlos aquí.
-                        </p>
+                        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-[#F1EBDD] px-3 py-2 text-xs text-[#829487]">
+                          <span>Sube recursos desde la Biblioteca multimedia para poder seleccionarlos aquí.</span>
+                          <button type="button" onClick={() => router.push("/media")} className="shrink-0 font-bold text-[#173F32] underline">
+                            Abrir biblioteca
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
