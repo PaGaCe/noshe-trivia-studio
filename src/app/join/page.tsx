@@ -49,6 +49,7 @@ export default function JoinPage() {
   const [mediaMuted, setMediaMuted] = useState(false);
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const [participationMode, setParticipationMode] = useState("team");
+  const [allowTeamCreation, setAllowTeamCreation] = useState(true);
   const [answer, setAnswer] = useState("");
   const [answerSent, setAnswerSent] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(true);
@@ -71,6 +72,7 @@ export default function JoinPage() {
         );
         const sessionDocument = sessionSnapshot.docs[0];
         if (!sessionDocument) return;
+        setAllowTeamCreation(sessionDocument.data().settings?.allowTeamCreation !== false);
 
         const teamSnapshot = await getDocs(
           collection(db, "sessions", sessionDocument.id, "teams"),
@@ -108,6 +110,7 @@ export default function JoinPage() {
         if (data?.settings?.participationMode) {
           setParticipationMode(data.settings.participationMode);
         }
+        setAllowTeamCreation(data?.settings?.allowTeamCreation !== false);
         setAnimationsEnabled(data?.settings?.ambience?.animations !== false);
         setTransitionStyle(data?.settings?.ambience?.transition || "Fundido suave");
         setMediaVolume(Math.min(1, Math.max(0, Number(data?.settings?.ambience?.volume ?? 70) / 100)));
@@ -215,6 +218,10 @@ export default function JoinPage() {
       const sessionData = sessionDocument.data();
       if (sessionData.status === "live" && sessionData.settings?.allowLateJoin === false) {
         setError("El presentador ha cerrado las incorporaciones a esta sesión.");
+        return;
+      }
+      if (teamName.trim() && sessionData.settings?.allowTeamCreation === false) {
+        setError("El presentador ha desactivado la creación de equipos nuevos.");
         return;
       }
 
@@ -325,13 +332,19 @@ export default function JoinPage() {
                 ))}
               </select>
             )}
-            <input
-              value={teamName}
-              onChange={(event) => setTeamName(event.target.value)}
-              disabled={Boolean(selectedTeamId)}
-              placeholder="Ej. Los Trivialistas"
-              className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none focus:border-[#173F32]"
-            />
+            {allowTeamCreation ? (
+              <input
+                value={teamName}
+                onChange={(event) => setTeamName(event.target.value)}
+                disabled={Boolean(selectedTeamId)}
+                placeholder="Ej. Los Trivialistas"
+                className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none focus:border-[#173F32]"
+              />
+            ) : (
+              <p className="mt-2 rounded-xl bg-[#F6EEDC] px-3 py-2 text-xs text-[#829487]">
+                La creación de equipos nuevos está cerrada. Puedes unirte a uno existente.
+              </p>
+            )}
           </label>
 
           <button

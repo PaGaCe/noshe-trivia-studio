@@ -727,6 +727,7 @@ export default function HomePage() {
         activePhase: null,
         settings: {
           participationMode: participantSettings.mode === "Individual" ? "individual" : participantSettings.mode === "Oral / manual" ? "oral" : "team",
+          allowTeamCreation: participantSettings.allowTeamCreation,
           allowLateJoin: participantSettings.allowLateJoin,
           showLeaderboard: participantSettings.showLeaderboard,
           showScoresOnTv: designSettings.scoreboard !== "Oculto",
