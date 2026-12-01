@@ -738,6 +738,7 @@ export default function HomePage() {
             transition: ambienceSettings.transition,
             musicUrl: ambienceSettings.musicUrl,
             musicEnabled: ambienceSettings.musicEnabled,
+            soundEffects: ambienceSettings.soundEffects,
           },
         },
         createdAt: serverTimestamp(),

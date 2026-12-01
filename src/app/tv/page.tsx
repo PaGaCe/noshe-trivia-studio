@@ -28,8 +28,10 @@ export default function TvPage() {
   const [transitionStyle, setTransitionStyle] = useState("Fundido suave");
   const [backgroundMusicUrl, setBackgroundMusicUrl] = useState("");
   const [backgroundMusicEnabled, setBackgroundMusicEnabled] = useState(false);
+  const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(true);
   const mediaRef = useRef<HTMLMediaElement>(null);
   const backgroundMusicRef = useRef<HTMLAudioElement>(null);
+  const previousPhaseRef = useRef<Phase | null>(null);
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [test, setTest] = useState<{
     name: string;
@@ -68,6 +70,7 @@ export default function TvPage() {
         setTransitionStyle(data.settings?.ambience?.transition || "Fundido suave");
         setBackgroundMusicUrl(data.settings?.ambience?.musicUrl || "");
         setBackgroundMusicEnabled(data.settings?.ambience?.musicEnabled === true);
+        setSoundEffectsEnabled(data.settings?.ambience?.soundEffects !== false);
 
         if (!data.activeTestId || !data.contestId) {
           setTest(null);
@@ -119,6 +122,35 @@ export default function TvPage() {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
     if (backgroundMusicRef.current) backgroundMusicRef.current.volume = mediaVolume;
   }, [mediaVolume, test?.mediaUrl]);
+
+  useEffect(() => {
+    const previousPhase = previousPhaseRef.current;
+    previousPhaseRef.current = phase;
+    if (!phase || !previousPhase || phase === previousPhase || !soundEffectsEnabled || mediaMuted) return;
+
+    try {
+      const audioContext = new window.AudioContext();
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const notes = phase === "solution" ? [523.25, 659.25, 783.99] : phase === "test" ? [440, 554.37] : [392, 493.88];
+      const now = audioContext.currentTime;
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(notes[0], now);
+      notes.slice(1).forEach((note, index) => {
+        oscillator.frequency.setValueAtTime(note, now + (index + 1) * 0.11);
+      });
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + 0.45);
+      window.setTimeout(() => void audioContext.close(), 600);
+    } catch (soundError) {
+      console.warn("No se pudo reproducir el efecto de fase.", soundError);
+    }
+  }, [phase, soundEffectsEnabled, mediaMuted]);
 
   async function connectToSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
