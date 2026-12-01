@@ -167,6 +167,11 @@ export default function TvPage() {
 
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : "Solución";
   const phaseContent = phase === "solution" ? test?.solution : phase === "test" ? test?.content : test?.description;
+  const phasePanelClass = phase === "introduction"
+    ? "bg-white/10 text-[#F6EEDC] ring-1 ring-white/20"
+    : phase === "solution"
+      ? "bg-[#DCE9DF] text-[#173F32] ring-1 ring-[#9BB6A0]"
+      : "bg-[#E8BE50] text-[#173F32] ring-1 ring-[#F7EBCB]";
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#173F32] px-8 py-12 text-center text-[#F6EEDC]">
@@ -209,7 +214,7 @@ export default function TvPage() {
               )}
             </div>
           )}
-          <div className="mx-auto mt-12 max-w-4xl rounded-[2rem] bg-[#E8BE50] px-8 py-12 text-3xl font-black text-[#173F32] shadow-2xl md:text-5xl">
+          <div className={`mx-auto mt-12 max-w-4xl rounded-[2rem] px-8 py-12 text-3xl font-black shadow-2xl md:text-5xl ${phasePanelClass}`}>
             {phaseContent || "El presentador está preparando esta fase."}
           </div>
         </div>

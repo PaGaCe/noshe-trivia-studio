@@ -349,7 +349,13 @@ export default function JoinPage() {
         )}
 
         {joined && sessionStatus === "live" && activeTest && (
-          <section className="mt-5 rounded-2xl border border-[#173F32]/10 bg-[#E8BE50] p-5 text-left">
+          <section className={`mt-5 rounded-2xl border p-5 text-left ${
+            activePhase === "introduction"
+              ? "border-[#37664B]/20 bg-[#DCE9DF]"
+              : activePhase === "solution"
+                ? "border-[#173F32]/15 bg-white"
+                : "border-[#173F32]/10 bg-[#E8BE50]"
+          }`}>
             <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
               {activePhase === "solution" ? "Solución" : activePhase === "test" ? "Prueba activa" : "Introducción"}
             </p>
