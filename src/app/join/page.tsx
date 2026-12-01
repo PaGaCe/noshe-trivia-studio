@@ -50,6 +50,7 @@ export default function JoinPage() {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const [participationMode, setParticipationMode] = useState("team");
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
+  const [requireName, setRequireName] = useState(true);
   const [answer, setAnswer] = useState("");
   const [answerSent, setAnswerSent] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(true);
@@ -73,6 +74,7 @@ export default function JoinPage() {
         const sessionDocument = sessionSnapshot.docs[0];
         if (!sessionDocument) return;
         setAllowTeamCreation(sessionDocument.data().settings?.allowTeamCreation !== false);
+        setRequireName(sessionDocument.data().settings?.requireName !== false);
 
         const teamSnapshot = await getDocs(
           collection(db, "sessions", sessionDocument.id, "teams"),
@@ -111,6 +113,7 @@ export default function JoinPage() {
           setParticipationMode(data.settings.participationMode);
         }
         setAllowTeamCreation(data?.settings?.allowTeamCreation !== false);
+        setRequireName(data?.settings?.requireName !== false);
         setAnimationsEnabled(data?.settings?.ambience?.animations !== false);
         setTransitionStyle(data?.settings?.ambience?.transition || "Fundido suave");
         setMediaVolume(Math.min(1, Math.max(0, Number(data?.settings?.ambience?.volume ?? 70) / 100)));
@@ -194,7 +197,7 @@ export default function JoinPage() {
 
   async function joinSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!sessionCode || !displayName.trim()) return;
+    if (!sessionCode || (requireName && !displayName.trim())) return;
 
     setBusy(true);
     setError("");
@@ -305,9 +308,9 @@ export default function JoinPage() {
           </label>
 
           <label className="mt-4 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
-            Tu nombre
+            Tu nombre {requireName ? "" : "(opcional)"}
             <input
-              required
+              required={requireName}
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               placeholder="Ej. Pablo"
@@ -349,7 +352,7 @@ export default function JoinPage() {
 
           <button
             type="submit"
-            disabled={busy || sessionCode.length !== 6 || !displayName.trim()}
+            disabled={busy || sessionCode.length !== 6 || (requireName && !displayName.trim())}
             className="mt-6 w-full rounded-xl bg-[#173F32] px-5 py-3 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? "Entrando..." : "Unirme a la sesión"}
