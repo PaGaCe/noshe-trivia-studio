@@ -257,6 +257,8 @@ export default function HomePage() {
   const [aiReviewBusy, setAiReviewBusy] = useState(false);
   const [aiMechanicIdea, setAiMechanicIdea] = useState("");
   const [aiMechanicBusy, setAiMechanicBusy] = useState(false);
+  const [aiTemplate, setAiTemplate] = useState("");
+  const [aiTemplateBusy, setAiTemplateBusy] = useState(false);
 
   const selectedTest = tests.find((test) => test.id === selectedTestId);
 
@@ -939,6 +941,28 @@ export default function HomePage() {
       setAiError(error instanceof Error ? error.message : "No se pudo inventar la mecánica.");
     } finally {
       setAiMechanicBusy(false);
+    }
+  }
+
+  async function generateAiTemplate() {
+    if (!aiTopic.trim()) return;
+    setAiTemplateBusy(true);
+    setAiError("");
+    try {
+      const token = await authUser?.getIdToken();
+      if (!token) throw new Error("Inicia sesión con Google para usar el Laboratorio IA.");
+      const response = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ mode: "template", topic: aiTopic, difficulty: aiDifficulty }),
+      });
+      const payload = (await response.json()) as { output?: string; error?: string };
+      if (!response.ok) throw new Error(payload.error || "No se pudo generar la plantilla.");
+      setAiTemplate(payload.output || "");
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "No se pudo generar la plantilla.");
+    } finally {
+      setAiTemplateBusy(false);
     }
   }
 
@@ -2809,8 +2833,12 @@ export default function HomePage() {
                     <button type="button" onClick={inventAiMechanic} disabled={aiMechanicBusy || aiTopic.trim().length < 3} className="mt-3 w-full rounded-xl border border-[#173F32]/15 px-5 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">
                       {aiMechanicBusy ? "Inventando mecánica..." : "Inventar mecánica"}
                     </button>
+                    <button type="button" onClick={generateAiTemplate} disabled={aiTemplateBusy || aiTopic.trim().length < 3} className="mt-3 w-full rounded-xl border border-[#173F32]/15 px-5 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">
+                      {aiTemplateBusy ? "Diseñando plantilla..." : "Diseñar plantilla"}
+                    </button>
                     <p className="mt-3 text-xs leading-relaxed text-[#829487]">Necesita `OPENAI_API_KEY` configurada en las variables de entorno del servidor.</p>
                     {aiMechanicIdea && <div className="mt-5 rounded-2xl bg-[#F6EEDC] p-4 text-sm leading-relaxed whitespace-pre-wrap"><p className="mb-2 text-xs font-black uppercase tracking-wider text-[#96732D]">Mecánica propuesta</p>{aiMechanicIdea}<button type="button" onClick={saveAiMechanicAsTest} disabled={!featured} className="mt-4 rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40">Usar en una prueba</button></div>}
+                    {aiTemplate && <div className="mt-5 rounded-2xl bg-[#EEF3F0] p-4 text-sm leading-relaxed whitespace-pre-wrap"><p className="mb-2 text-xs font-black uppercase tracking-wider text-[#37664B]">Plantilla propuesta</p>{aiTemplate}</div>}
                   </section>
 
                   <section className="rounded-3xl bg-white/80 p-6">

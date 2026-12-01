@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 type GenerateRequest = {
-  mode?: "generate" | "review" | "mechanic";
+  mode?: "generate" | "review" | "mechanic" | "template";
   topic?: string;
   mechanic?: string;
   difficulty?: string;
@@ -67,6 +67,19 @@ Dificultad objetivo: ${difficulty}
 Devuelve un diseño breve con estas secciones: Nombre, Idea central, Reglas, Cómo puntuar, Duración aproximada y Ejemplo de una ronda.
 Debe poder jugarse en grupo con un presentador y ser clara, divertida y viable sin materiales especiales.`;
     return requestOpenAI(mechanicPrompt);
+  }
+
+  if (body.mode === "template") {
+    if (!topic || topic.length < 3) {
+      return NextResponse.json({ error: "Escribe un tema de al menos 3 caracteres." }, { status: 400 });
+    }
+    const templatePrompt = `Diseña una plantilla de concurso de trivia en español.
+Tema: ${topic}
+Dificultad objetivo: ${difficulty}
+
+Devuelve un diseño breve con estas secciones: Nombre de la plantilla, Público y tono, Estructura de rondas, Duración total, Reglas generales, Criterios de puntuación y Ejemplo de una ronda.
+Debe ser clara para un presentador y adaptable a grupos de distinto tamaño.`;
+    return requestOpenAI(templatePrompt);
   }
 
   if (body.mode === "review") {
