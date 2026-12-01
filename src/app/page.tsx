@@ -255,6 +255,8 @@ export default function HomePage() {
   const [aiMessage, setAiMessage] = useState("");
   const [aiReview, setAiReview] = useState("");
   const [aiReviewBusy, setAiReviewBusy] = useState(false);
+  const [aiMechanicIdea, setAiMechanicIdea] = useState("");
+  const [aiMechanicBusy, setAiMechanicBusy] = useState(false);
 
   const selectedTest = tests.find((test) => test.id === selectedTestId);
 
@@ -911,6 +913,26 @@ export default function HomePage() {
       setAiError(error instanceof Error ? error.message : "No se pudo revisar el borrador.");
     } finally {
       setAiReviewBusy(false);
+    }
+  }
+
+  async function inventAiMechanic() {
+    if (!aiTopic.trim()) return;
+    setAiMechanicBusy(true);
+    setAiError("");
+    try {
+      const response = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "mechanic", topic: aiTopic, difficulty: aiDifficulty }),
+      });
+      const payload = (await response.json()) as { output?: string; error?: string };
+      if (!response.ok) throw new Error(payload.error || "No se pudo inventar la mecánica.");
+      setAiMechanicIdea(payload.output || "");
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "No se pudo inventar la mecánica.");
+    } finally {
+      setAiMechanicBusy(false);
     }
   }
 
@@ -2722,7 +2744,11 @@ export default function HomePage() {
                     <button type="button" onClick={generateAiDraft} disabled={aiBusy || aiTopic.trim().length < 3} className="mt-6 w-full rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">
                       {aiBusy ? "Generando borrador..." : "Generar borrador"}
                     </button>
+                    <button type="button" onClick={inventAiMechanic} disabled={aiMechanicBusy || aiTopic.trim().length < 3} className="mt-3 w-full rounded-xl border border-[#173F32]/15 px-5 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">
+                      {aiMechanicBusy ? "Inventando mecánica..." : "Inventar mecánica"}
+                    </button>
                     <p className="mt-3 text-xs leading-relaxed text-[#829487]">Necesita `OPENAI_API_KEY` configurada en las variables de entorno del servidor.</p>
+                    {aiMechanicIdea && <div className="mt-5 rounded-2xl bg-[#F6EEDC] p-4 text-sm leading-relaxed whitespace-pre-wrap"><p className="mb-2 text-xs font-black uppercase tracking-wider text-[#96732D]">Mecánica propuesta</p>{aiMechanicIdea}</div>}
                   </section>
 
                   <section className="rounded-3xl bg-white/80 p-6">

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 type GenerateRequest = {
-  mode?: "generate" | "review";
+  mode?: "generate" | "review" | "mechanic";
   topic?: string;
   mechanic?: string;
   difficulty?: string;
@@ -36,6 +36,19 @@ export async function POST(request: Request) {
   const mechanic = body.mechanic?.trim() || "Preguntas de respuesta libre";
   const difficulty = body.difficulty?.trim() || "Intermedia";
   const count = Math.min(10, Math.max(1, Number(body.count) || 5));
+
+  if (body.mode === "mechanic") {
+    if (!topic || topic.length < 3) {
+      return NextResponse.json({ error: "Escribe un tema de al menos 3 caracteres." }, { status: 400 });
+    }
+    const mechanicPrompt = `Inventa una mecánica original para un concurso de trivia en español.
+Tema: ${topic}
+Dificultad objetivo: ${difficulty}
+
+Devuelve un diseño breve con estas secciones: Nombre, Idea central, Reglas, Cómo puntuar, Duración aproximada y Ejemplo de una ronda.
+Debe poder jugarse en grupo con un presentador y ser clara, divertida y viable sin materiales especiales.`;
+    return requestOpenAI(mechanicPrompt);
+  }
 
   if (body.mode === "review") {
     const content = body.content?.trim();
