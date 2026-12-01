@@ -3,6 +3,7 @@ import type { MediaAsset, Test, TestParticipationMode } from "./types";
 
 type TestEditorViewProps = {
   selectedTest?: Test;
+  saving: boolean;
   testTab: string;
   editingTestName: string;
   editingTestType: string;
@@ -31,6 +32,7 @@ type TestEditorViewProps = {
 
 export function TestEditorView({
   selectedTest,
+  saving,
   testTab,
   editingTestName,
   editingTestType,
@@ -75,9 +77,10 @@ export function TestEditorView({
 
         <button
           onClick={onSave}
-          className="rounded-xl bg-[#173F32] px-5 py-3 text-sm font-bold text-white"
+          disabled={saving}
+          className="rounded-xl bg-[#173F32] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Guardar cambios
+          {saving ? "Guardando..." : "Guardar cambios"}
         </button>
       </div>
 

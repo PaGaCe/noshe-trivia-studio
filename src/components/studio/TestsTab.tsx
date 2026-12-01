@@ -4,6 +4,8 @@ import type { Test } from "./types";
 
 type TestsTabProps = {
   tests: Test[];
+  adding: boolean;
+  deletingTestId: number | null;
   showNewTestForm: boolean;
   newTestName: string;
   onToggleNewTestForm: () => void;
@@ -16,6 +18,8 @@ type TestsTabProps = {
 
 export function TestsTab({
   tests,
+  adding,
+  deletingTestId,
   showNewTestForm,
   newTestName,
   onToggleNewTestForm,
@@ -55,29 +59,31 @@ export function TestsTab({
 
           <input
             autoFocus
+            disabled={adding}
             value={newTestName}
             onChange={(event) => onNewTestNameChange(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") onAddTest();
+              if (event.key === "Enter" && !adding) onAddTest();
             }}
             placeholder="Ej. Adivina la canción..."
-            className="w-full rounded-xl border border-[#173F32]/15 bg-[#F6EEDC] px-4 py-3 text-sm outline-none focus:border-[#173F32]"
+            className="w-full rounded-xl border border-[#173F32]/15 bg-[#F6EEDC] px-4 py-3 text-sm outline-none focus:border-[#173F32] disabled:opacity-60"
           />
 
           <div className="mt-4 flex gap-2">
             <button
               onClick={onToggleNewTestForm}
-              className="rounded-xl border border-[#173F32]/15 px-4 py-2 text-sm font-bold"
+              disabled={adding}
+              className="rounded-xl border border-[#173F32]/15 px-4 py-2 text-sm font-bold disabled:opacity-40"
             >
               Cancelar
             </button>
 
             <button
               onClick={onAddTest}
-              disabled={!newTestName.trim()}
+              disabled={!newTestName.trim() || adding}
               className="rounded-xl bg-[#173F32] px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
             >
-              Crear prueba
+              {adding ? "Creando..." : "Crear prueba"}
             </button>
           </div>
         </div>
@@ -129,8 +135,13 @@ export function TestsTab({
 
               <button
                 onClick={() => onDeleteTest(test.id)}
-                title="Eliminar prueba"
-                className="rounded-lg p-2 text-[#C76D5B] hover:bg-[#FBE5DF]"
+                disabled={deletingTestId !== null}
+                title={
+                  deletingTestId === test.id
+                    ? "Eliminando prueba..."
+                    : "Eliminar prueba"
+                }
+                className="rounded-lg p-2 text-[#C76D5B] hover:bg-[#FBE5DF] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Trash2 size={17} />
               </button>

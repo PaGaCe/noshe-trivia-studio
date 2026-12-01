@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 
 type NewContestModalProps = {
   newName: string;
+  busy: boolean;
   onNameChange: (value: string) => void;
   onClose: () => void;
   onCreate: () => void;
@@ -9,6 +10,7 @@ type NewContestModalProps = {
 
 export function NewContestModal({
   newName,
+  busy,
   onNameChange,
   onClose,
   onCreate,
@@ -26,7 +28,8 @@ export function NewContestModal({
           </div>
           <button
             onClick={onClose}
-            className="rounded-xl p-2 hover:bg-black/5"
+            disabled={busy}
+            className="rounded-xl p-2 hover:bg-black/5 disabled:opacity-40"
             aria-label="Cerrar"
           >
             <X size={20} />
@@ -38,28 +41,30 @@ export function NewContestModal({
         </label>
         <input
           autoFocus
+          disabled={busy}
           value={newName}
           onChange={(event) => onNameChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") onCreate();
+            if (event.key === "Enter" && !busy) onCreate();
           }}
           placeholder="Ej. La noche de los cracks..."
-          className="w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#173F32]"
+          className="w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#173F32] disabled:opacity-60"
         />
 
         <div className="mt-7 flex gap-3">
           <button
             onClick={onClose}
-            className="flex-1 rounded-xl border border-[#173F32]/15 px-4 py-3 text-sm font-bold hover:bg-white"
+            disabled={busy}
+            className="flex-1 rounded-xl border border-[#173F32]/15 px-4 py-3 text-sm font-bold hover:bg-white disabled:opacity-40"
           >
             Cancelar
           </button>
           <button
             onClick={onCreate}
-            disabled={!newName.trim()}
+            disabled={!newName.trim() || busy}
             className="flex-1 rounded-xl bg-[#173F32] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#245642] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Crear concurso
+            {busy ? "Creando..." : "Crear concurso"}
           </button>
         </div>
       </div>

@@ -54,6 +54,10 @@ export default function HomePage() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [contestSaving, setContestSaving] = useState(false);
+  const [testSaving, setTestSaving] = useState(false);
+  const [testAdding, setTestAdding] = useState(false);
+  const [deletingTestId, setDeletingTestId] = useState<number | null>(null);
   const [contestsLoading, setContestsLoading] = useState(false);
   const [contests, setContests] = useState(initialContests);
   const [featuredId, setFeaturedId] = useState(1);
@@ -188,7 +192,16 @@ export default function HomePage() {
         );
         const snapshot = await getDocs(contestsQuery);
 
-        if (!active || snapshot.empty) return;
+        if (!active) return;
+
+        if (snapshot.empty) {
+          setContests([]);
+          setFeaturedId(0);
+          setEditingContestName("");
+          setEditingContestDescription("");
+          setTests([]);
+          return;
+        }
 
         const savedContests: Contest[] = snapshot.docs.map((document, index) => {
           const data = document.data();
@@ -253,18 +266,35 @@ export default function HomePage() {
     }
   }
 
-  async function saveTest() {
+  async function saveTest(): Promise<boolean> {
+    if (testSaving) return false;
+
+    setAuthError("");
+
     if (!selectedTest) {
       setAuthError("Selecciona una prueba antes de guardarla.");
-      return;
+      return false;
     }
+
+    const duration = Number(editingTestDuration);
+
     if (!editingTestName.trim()) {
       setAuthError("La prueba necesita un nombre.");
-      return;
+      return false;
     }
-    if (!editingTestDuration || Number(editingTestDuration) < 1) {
+    if (!editingTestDuration || !Number.isFinite(duration) || duration < 1) {
       setAuthError("La duración debe ser de al menos 1 minuto.");
-      return;
+      return false;
+    }
+
+    if (!authUser || !featured?.firestoreId) {
+      setAuthError("Inicia sesión y abre un concurso guardado antes de guardar la prueba.");
+      return false;
+    }
+
+    if (!selectedTest.firestoreId) {
+      setAuthError("Esta prueba todavía no está vinculada a un concurso guardado.");
+      return false;
     }
 
     const updatedTest: Test = {
@@ -281,11 +311,7 @@ export default function HomePage() {
       participationMode: editingTestParticipationMode || undefined,
     };
 
-    setTests((previous) =>
-      previous.map((test) => (test.id === selectedTest.id ? updatedTest : test)),
-    );
-
-    if (!authUser || !featured?.firestoreId || !selectedTest.firestoreId) return;
+    setTestSaving(true);
 
     try {
       await setDoc(
@@ -312,13 +338,25 @@ export default function HomePage() {
         },
         { merge: true },
       );
+
+      setTests((previous) =>
+        previous.map((test) => (test.id === selectedTest.id ? updatedTest : test)),
+      );
+      return true;
     } catch (error) {
       console.error(error);
       setAuthError("No se pudo guardar la prueba en Firebase.");
+      return false;
+    } finally {
+      setTestSaving(false);
     }
   }
 
   async function addTest() {
+    if (testAdding) return;
+
+    setAuthError("");
+
     if (!newTestName.trim()) {
       setAuthError("Escribe un nombre para la nueva prueba.");
       return;
@@ -328,83 +366,111 @@ export default function HomePage() {
     const order = tests.length;
     let firestoreId: string | undefined;
 
-    if (authUser && featured?.firestoreId) {
-      try {
-        const document = await addDoc(
-          collection(db, "contests", featured.firestoreId, "tests"),
-          {
-            name,
-            type: "Nueva mecánica",
-            icon: "🎯",
-            description: "",
-            duration: "5",
-            content: "",
-            solution: "",
-            order,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-        );
-        firestoreId = document.id;
-      } catch (error) {
-        console.error(error);
-        setAuthError("No se pudo guardar la nueva prueba en Firebase.");
-        return;
+    setTestAdding(true);
+
+    try {
+      if (authUser && featured?.firestoreId) {
+        try {
+          const document = await addDoc(
+            collection(db, "contests", featured.firestoreId, "tests"),
+            {
+              name,
+              type: "Nueva mecánica",
+              icon: "🎯",
+              description: "",
+              duration: "5",
+              content: "",
+              solution: "",
+              order,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            },
+          );
+          firestoreId = document.id;
+        } catch (error) {
+          console.error(error);
+          setAuthError("No se pudo guardar la nueva prueba en Firebase.");
+          return;
+        }
       }
+
+      setTests((previous) => [
+        ...previous,
+        {
+          id: Date.now(),
+          firestoreId,
+          name,
+          type: "Nueva mecánica",
+          icon: "🎯",
+          description: "",
+          duration: "5",
+          content: "",
+          solution: "",
+          order,
+        },
+      ]);
+
+      if (authUser && featured?.firestoreId) {
+        try {
+          await setDoc(
+            doc(db, "contests", featured.firestoreId),
+            { testCount: order + 1, updatedAt: serverTimestamp() },
+            { merge: true },
+          );
+        } catch (error) {
+          console.error(error);
+          setAuthError("La prueba se creó, pero no se pudo actualizar el contador del concurso.");
+        }
+      }
+
+      setNewTestName("");
+      setShowTestModal(false);
+    } finally {
+      setTestAdding(false);
     }
-
-    setTests((previous) => [
-      ...previous,
-      {
-        id: Date.now(),
-        firestoreId,
-        name,
-        type: "Nueva mecánica",
-        icon: "🎯",
-        description: "",
-        duration: "5",
-        content: "",
-        solution: "",
-        order,
-      },
-    ]);
-
-    if (authUser && featured?.firestoreId) {
-      await setDoc(
-        doc(db, "contests", featured.firestoreId),
-        { testCount: order + 1, updatedAt: serverTimestamp() },
-        { merge: true },
-      );
-    }
-
-    setNewTestName("");
-    setShowTestModal(false);
   }
 
   async function deleteTest(id: number) {
-    const testToDelete = tests.find((test) => test.id === id);
-    setTests((previous) => previous.filter((test) => test.id !== id));
+    if (deletingTestId !== null) return;
 
-    if (!authUser || !featured?.firestoreId || !testToDelete?.firestoreId) return;
+    const testToDelete = tests.find((test) => test.id === id);
+
+    if (!testToDelete) return;
+    if (!window.confirm(`¿Eliminar la prueba «${testToDelete.name}»?`)) return;
+
+    setAuthError("");
+    setDeletingTestId(id);
 
     try {
-      await deleteDoc(
-        doc(
-          db,
-          "contests",
-          featured.firestoreId,
-          "tests",
-          testToDelete.firestoreId,
-        ),
-      );
-      await setDoc(
-        doc(db, "contests", featured.firestoreId),
-        { testCount: Math.max(0, tests.length - 1), updatedAt: serverTimestamp() },
-        { merge: true },
-      );
+      if (authUser && featured?.firestoreId && testToDelete.firestoreId) {
+        await deleteDoc(
+          doc(
+            db,
+            "contests",
+            featured.firestoreId,
+            "tests",
+            testToDelete.firestoreId,
+          ),
+        );
+
+        try {
+          await setDoc(
+            doc(db, "contests", featured.firestoreId),
+            { testCount: Math.max(0, tests.length - 1), updatedAt: serverTimestamp() },
+            { merge: true },
+          );
+        } catch (error) {
+          console.error(error);
+          setAuthError("La prueba se eliminó, pero no se pudo actualizar el contador del concurso.");
+        }
+      }
+
+      setTests((previous) => previous.filter((test) => test.id !== id));
     } catch (error) {
       console.error(error);
       setAuthError("No se pudo eliminar la prueba de Firebase.");
+    } finally {
+      setDeletingTestId(null);
     }
   }
 
@@ -448,12 +514,23 @@ export default function HomePage() {
     let active = true;
 
     async function loadTests() {
+      setTests([]);
+
       try {
         const snapshot = await getDocs(
           collection(db, "contests", firestoreContestId, "tests"),
         );
 
-        if (!active || snapshot.empty) return;
+        if (!active) return;
+
+        if (snapshot.empty) {
+          setContests((previous) =>
+            previous.map((item) =>
+              item.id === contestId ? { ...item, tests: 0 } : item,
+            ),
+          );
+          return;
+        }
 
         const savedTests: Test[] = snapshot.docs
           .map((document, index) => {
@@ -588,24 +665,35 @@ export default function HomePage() {
     setEditingTestMediaType(asset?.contentType || "");
   }
 
-  function saveTestAndExit() {
-    saveTest();
-    setActiveSection("Editor de concurso");
+  async function saveTestAndExit() {
+    const saved = await saveTest();
+    if (saved) setActiveSection("Editor de concurso");
   }
 
-  async function saveContest() {
-    if (!featured || !editingContestName.trim()) return;
+  async function saveContest(): Promise<boolean> {
+    if (contestSaving) return false;
+
+    setAuthError("");
+
+    if (!featured) {
+      setAuthError("Selecciona un concurso antes de guardarlo.");
+      return false;
+    }
 
     const name = editingContestName.trim();
     const description = editingContestDescription.trim();
 
-    setContests((previous) =>
-      previous.map((contest) =>
-        contest.id === featured.id ? { ...contest, name, description } : contest,
-      ),
-    );
+    if (!name) {
+      setAuthError("El concurso necesita un nombre.");
+      return false;
+    }
 
-    if (!authUser || !featured.firestoreId) return;
+    if (!authUser || !featured.firestoreId) {
+      setAuthError("Inicia sesión con Google para guardar el concurso.");
+      return false;
+    }
+
+    setContestSaving(true);
 
     try {
       await setDoc(
@@ -622,14 +710,25 @@ export default function HomePage() {
         },
         { merge: true },
       );
-      setAuthError("");
+
+      setContests((previous) =>
+        previous.map((contest) =>
+          contest.id === featured.id ? { ...contest, name, description } : contest,
+        ),
+      );
+      return true;
     } catch (error) {
       console.error(error);
       setAuthError("No se pudo actualizar el concurso en Firebase.");
+      return false;
+    } finally {
+      setContestSaving(false);
     }
   }
 
   async function createSession() {
+    if (liveSession) return;
+
     if (!authUser || !featured?.firestoreId) {
       setAuthError("Inicia sesión y guarda el concurso antes de abrir una sesión.");
       return;
@@ -686,9 +785,16 @@ export default function HomePage() {
     if (!liveSession) return;
 
     const joinLink = `${window.location.origin}/join?session=${liveSession.accessCode}`;
-    await navigator.clipboard.writeText(joinLink);
-    setLinkCopied(true);
-    window.setTimeout(() => setLinkCopied(false), 1800);
+
+    try {
+      await navigator.clipboard.writeText(joinLink);
+      setAuthError("");
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1800);
+    } catch (error) {
+      console.error(error);
+      setAuthError("No se pudo copiar el enlace. Cópialo manualmente desde la barra del navegador.");
+    }
   }
 
   async function deleteContest() {
@@ -725,14 +831,21 @@ export default function HomePage() {
   }
 
   async function createContest() {
-    if (!newName.trim()) return;
+    if (authBusy) return;
+
+    setAuthError("");
+
+    if (!newName.trim()) {
+      setAuthError("Escribe un nombre para el nuevo concurso.");
+      return;
+    }
+
     if (!authUser) {
       setAuthError("Inicia sesión con Google para guardar un concurso.");
       return;
     }
 
     setAuthBusy(true);
-    setAuthError("");
 
     try {
       const name = newName.trim();
@@ -1210,6 +1323,7 @@ export default function HomePage() {
                 linkCopied={linkCopied}
                 sessionBusy={sessionBusy}
                 authBusy={authBusy}
+                saving={contestSaving}
                 editingContestName={editingContestName}
                 editingContestDescription={editingContestDescription}
                 editorTab={editorTab}
@@ -1228,6 +1342,8 @@ export default function HomePage() {
                   setShowTestModal((visible) => !visible)
                 }
                 onNewTestNameChange={setNewTestName}
+                testAdding={testAdding}
+                deletingTestId={deletingTestId}
                 onAddTest={addTest}
                 onDeleteTest={deleteTest}
                 onMoveTest={moveTest}
@@ -1239,8 +1355,8 @@ export default function HomePage() {
                 onCopySessionLink={copySessionLink}
                 onSaveContest={saveContest}
                 onSaveAndExit={async () => {
-                  await saveContest();
-                  setActiveSection("Inicio");
+                  const saved = await saveContest();
+                  if (saved) setActiveSection("Inicio");
                 }}
                 onDeleteContest={deleteContest}
                 onOpenMedia={() => router.push("/media")}
@@ -1248,6 +1364,7 @@ export default function HomePage() {
             ) : activeSection === "Editor de prueba" ? (
               <TestEditorView
                 selectedTest={selectedTest}
+                saving={testSaving}
                 testTab={testTab}
                 editingTestName={editingTestName}
                 editingTestType={editingTestType}
@@ -1340,6 +1457,7 @@ export default function HomePage() {
       {showModal && (
         <NewContestModal
           newName={newName}
+          busy={authBusy}
           onNameChange={setNewName}
           onClose={() => setShowModal(false)}
           onCreate={createContest}

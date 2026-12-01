@@ -22,6 +22,9 @@ type ContestEditorViewProps = {
   linkCopied: boolean;
   sessionBusy: boolean;
   authBusy: boolean;
+  saving: boolean;
+  testAdding: boolean;
+  deletingTestId: number | null;
   editingContestName: string;
   editingContestDescription: string;
   editorTab: string;
@@ -61,6 +64,9 @@ export function ContestEditorView({
   linkCopied,
   sessionBusy,
   authBusy,
+  saving,
+  testAdding,
+  deletingTestId,
   editingContestName,
   editingContestDescription,
   editorTab,
@@ -121,16 +127,21 @@ export function ContestEditorView({
           </span>
           <button
             onClick={onCreateSession}
-            disabled={sessionBusy || !featured?.firestoreId}
+            disabled={sessionBusy || !featured?.firestoreId || Boolean(liveSession)}
             className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {sessionBusy ? "Abriendo..." : "Abrir sesión"}
+            {liveSession
+              ? "Sesión abierta"
+              : sessionBusy
+                ? "Abriendo..."
+                : "Abrir sesión"}
           </button>
           <button
             onClick={onSaveAndExit}
-            className="rounded-xl bg-[#173F32] px-5 py-3 text-sm font-bold text-white"
+            disabled={saving}
+            className="rounded-xl bg-[#173F32] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Guardar y salir
+            {saving ? "Guardando..." : "Guardar y salir"}
           </button>
         </div>
       </div>
@@ -209,10 +220,10 @@ export function ContestEditorView({
           <div className="flex gap-2">
             <button
               onClick={onSaveContest}
-              disabled={!editingContestName.trim() || authBusy}
+              disabled={!editingContestName.trim() || authBusy || saving}
               className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40"
             >
-              Guardar
+              {saving ? "Guardando..." : "Guardar"}
             </button>
             <button
               onClick={onDeleteContest}
@@ -254,6 +265,8 @@ export function ContestEditorView({
       {editorTab === "Pruebas" && (
         <TestsTab
           tests={tests}
+          adding={testAdding}
+          deletingTestId={deletingTestId}
           showNewTestForm={showNewTestForm}
           newTestName={newTestName}
           onToggleNewTestForm={onToggleNewTestForm}
