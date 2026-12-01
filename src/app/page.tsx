@@ -168,6 +168,30 @@ const initialTests: Test[] = [
   },
 ];
 
+const templates = [
+  {
+    id: 1,
+    name: "Noche de trivia clásica",
+    description: "Un recorrido equilibrado por cultura general, imágenes y palabras.",
+    icon: "🎉",
+    tests: [initialTests[0], initialTests[2], initialTests[3]],
+  },
+  {
+    id: 2,
+    name: "Cine y series",
+    description: "Una sesión temática para cinéfilos con pistas visuales y emojis.",
+    icon: "🎬",
+    tests: [initialTests[2], { ...initialTests[0], name: "Banda sonora" }, { ...initialTests[4], name: "Ordena los estrenos" }],
+  },
+  {
+    id: 3,
+    name: "Reto por equipos",
+    description: "Pruebas rápidas y variadas pensadas para competir en grupo.",
+    icon: "🏆",
+    tests: [initialTests[3], initialTests[4], { ...initialTests[1], name: "La respuesta más cercana" }],
+  },
+];
+
 const navigation = [
   { label: "Inicio", icon: Home },
   { label: "Mis concursos", icon: FolderOpen },
@@ -194,6 +218,7 @@ export default function HomePage() {
   );
   const [search, setSearch] = useState("");
   const [librarySearch, setLibrarySearch] = useState("");
+  const [templateSearch, setTemplateSearch] = useState("");
   const [tests, setTests] = useState(initialTests);
   const [showTestModal, setShowTestModal] = useState(false);
   const [newTestName, setNewTestName] = useState("");
@@ -1178,6 +1203,53 @@ export default function HomePage() {
     }
 
     setTests((previous) => [...previous, { ...test, id: localId, firestoreId, order }]);
+    setAuthError("");
+    setActiveSection("Editor de concurso");
+  }
+
+  async function addTemplate(template: (typeof templates)[number]) {
+    if (!featured) {
+      setAuthError("Selecciona un concurso antes de usar una plantilla.");
+      return;
+    }
+
+    const orderStart = tests.length;
+    const newTests = template.tests.map((test, index) => ({
+      ...test,
+      id: template.id * 100000 + orderStart + index,
+      order: orderStart + index,
+      firestoreId: undefined as string | undefined,
+    }));
+
+    if (authUser && featured.firestoreId) {
+      try {
+        const batch = writeBatch(db);
+        newTests.forEach((test) => {
+          const testRef = doc(collection(db, "contests", featured.firestoreId!, "tests"));
+          test.firestoreId = testRef.id;
+          batch.set(testRef, {
+            name: test.name,
+            type: test.type,
+            icon: test.icon,
+            description: test.description,
+            duration: test.duration,
+            content: test.content,
+            solution: test.solution,
+            order: test.order,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+        batch.set(doc(db, "contests", featured.firestoreId), { testCount: orderStart + newTests.length, updatedAt: serverTimestamp() }, { merge: true });
+        await batch.commit();
+      } catch (error) {
+        console.error(error);
+        setAuthError("No se pudo añadir la plantilla al concurso.");
+        return;
+      }
+    }
+
+    setTests((previous) => [...previous, ...newTests]);
     setAuthError("");
     setActiveSection("Editor de concurso");
   }
@@ -2992,6 +3064,29 @@ export default function HomePage() {
                       <h3 className="mt-5 text-lg font-black">{test.name}</h3>
                       <p className="mt-2 flex-1 text-sm leading-relaxed text-[#718176]">{test.description}</p>
                       <button type="button" onClick={() => addLibraryTest(test)} disabled={!featured} className="mt-5 rounded-xl bg-[#173F32] px-4 py-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40">Añadir al concurso</button>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            ) : activeSection === "Plantillas" ? (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-widest text-[#829487]">Conjuntos listos para empezar</p>
+                    <h2 className="mt-2 text-3xl font-black">Plantillas</h2>
+                    <p className="mt-2 max-w-2xl text-sm text-[#718176]">Añade una estructura completa de pruebas y personalízala después en tu concurso.</p>
+                  </div>
+                  <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder="Buscar plantillas..." className="w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none focus:border-[#173F32] sm:w-64" />
+                </div>
+                {!featured && <p className="rounded-2xl bg-[#F7EBCB] p-4 text-sm font-bold text-[#6F5A20]">Selecciona un concurso antes de usar una plantilla.</p>}
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {templates.filter((template) => `${template.name} ${template.description}`.toLowerCase().includes(templateSearch.toLowerCase())).map((template) => (
+                    <article key={template.id} className="flex flex-col rounded-3xl bg-white/80 p-6 shadow-sm">
+                      <span className="text-4xl">{template.icon}</span>
+                      <h3 className="mt-5 text-xl font-black">{template.name}</h3>
+                      <p className="mt-2 flex-1 text-sm leading-relaxed text-[#718176]">{template.description}</p>
+                      <p className="mt-4 text-xs font-bold text-[#829487]">{template.tests.length} pruebas incluidas</p>
+                      <button type="button" onClick={() => addTemplate(template)} disabled={!featured} className="mt-5 rounded-xl bg-[#E8BE50] px-4 py-3 text-xs font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">Usar plantilla</button>
                     </article>
                   ))}
                 </div>
