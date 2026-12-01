@@ -38,6 +38,9 @@ export default function JoinPage() {
     description: string;
     content: string;
     solution: string;
+    mediaUrl: string;
+    mediaName: string;
+    mediaType: string;
   } | null>(null);
   const [activePhase, setActivePhase] = useState("introduction");
   const [participationMode, setParticipationMode] = useState("team");
@@ -117,6 +120,9 @@ export default function JoinPage() {
               description: test.description || "",
               content: test.content || "",
               solution: test.solution || "",
+              mediaUrl: test.mediaUrl || "",
+              mediaName: test.mediaName || "",
+              mediaType: test.mediaType || "",
             });
             setAnswer("");
             setAnswerSent(false);
@@ -349,6 +355,18 @@ export default function JoinPage() {
             </p>
             <h2 className="mt-2 text-2xl font-black">{activeTest.name}</h2>
             {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
+            {activeTest.mediaUrl && (
+              <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
+                {activeTest.mediaType.startsWith("image/") ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={activeTest.mediaUrl} alt={activeTest.mediaName || "Recurso de la prueba"} className="max-h-64 w-full rounded-lg object-contain" />
+                ) : activeTest.mediaType.startsWith("audio/") ? (
+                  <audio controls className="w-full" src={activeTest.mediaUrl} />
+                ) : (
+                  <video controls className="max-h-64 w-full rounded-lg" src={activeTest.mediaUrl} />
+                )}
+              </div>
+            )}
             <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
               {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content : activeTest.description}
             </p>

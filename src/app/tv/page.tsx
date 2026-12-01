@@ -29,6 +29,9 @@ export default function TvPage() {
     description: string;
     content: string;
     solution: string;
+    mediaUrl: string;
+    mediaName: string;
+    mediaType: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -67,6 +70,9 @@ export default function TvPage() {
               description: testData.description || "",
               content: testData.content || "",
               solution: testData.solution || "",
+              mediaUrl: testData.mediaUrl || "",
+              mediaName: testData.mediaName || "",
+              mediaType: testData.mediaType || "",
             });
           },
         );
@@ -191,6 +197,18 @@ export default function TvPage() {
           <p className="text-sm font-black uppercase tracking-[0.3em] text-[#E8BE50]">{phaseLabel}</p>
           <h1 className="mt-5 text-5xl font-black md:text-8xl">{test.name}</h1>
           {test.type && <p className="mt-4 text-lg text-[#9BB6A0]">{test.type}</p>}
+          {test.mediaUrl && (
+            <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] bg-black/20 p-3 shadow-2xl">
+              {test.mediaType.startsWith("image/") ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={test.mediaUrl} alt={test.mediaName || "Recurso de la prueba"} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
+              ) : test.mediaType.startsWith("audio/") ? (
+                <audio controls className="mx-auto w-full max-w-2xl" src={test.mediaUrl} />
+              ) : (
+                <video controls className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={test.mediaUrl} />
+              )}
+            </div>
+          )}
           <div className="mx-auto mt-12 max-w-4xl rounded-[2rem] bg-[#E8BE50] px-8 py-12 text-3xl font-black text-[#173F32] shadow-2xl md:text-5xl">
             {phaseContent || "El presentador está preparando esta fase."}
           </div>

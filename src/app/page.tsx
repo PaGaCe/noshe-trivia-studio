@@ -113,6 +113,7 @@ type Test = {
   order?: number;
   mediaUrl?: string;
   mediaName?: string;
+  mediaType?: string;
 };
 
 const initialTests: Test[] = [
@@ -242,6 +243,7 @@ export default function HomePage() {
   const [editingTestSolution, setEditingTestSolution] = useState("");
   const [editingTestMediaUrl, setEditingTestMediaUrl] = useState("");
   const [editingTestMediaName, setEditingTestMediaName] = useState("");
+  const [editingTestMediaType, setEditingTestMediaType] = useState("");
   const [mediaAssets, setMediaAssets] = useState<{ name: string; url: string; contentType: string }[]>([]);
 
   const selectedTest = tests.find((test) => test.id === selectedTestId);
@@ -385,6 +387,7 @@ export default function HomePage() {
       solution: editingTestSolution,
       mediaUrl: editingTestMediaUrl,
       mediaName: editingTestMediaName,
+      mediaType: editingTestMediaType,
     };
 
     setTests((previous) =>
@@ -411,6 +414,7 @@ export default function HomePage() {
           solution: updatedTest.solution,
           mediaUrl: updatedTest.mediaUrl || "",
           mediaName: updatedTest.mediaName || "",
+          mediaType: updatedTest.mediaType || "",
           icon: updatedTest.icon,
           updatedAt: serverTimestamp(),
         },
@@ -575,6 +579,7 @@ export default function HomePage() {
               solution: data.solution || "",
               mediaUrl: data.mediaUrl || "",
               mediaName: data.mediaName || "",
+              mediaType: data.mediaType || "",
               order: data.order ?? index,
             };
           })
@@ -1524,6 +1529,7 @@ export default function HomePage() {
                                 setEditingTestSolution(test.solution);
                                 setEditingTestMediaUrl(test.mediaUrl || "");
                                 setEditingTestMediaName(test.mediaName || "");
+                                setEditingTestMediaType(test.mediaType || "");
                                 setTestTab("General");
                                 setActiveSection("Editor de prueba");
                               }}
@@ -2406,6 +2412,7 @@ export default function HomePage() {
                           onClick={() => {
                             setEditingTestMediaUrl("");
                             setEditingTestMediaName("");
+                            setEditingTestMediaType("");
                           }}
                           className={`flex items-center gap-3 rounded-2xl border bg-white p-3 text-left transition hover:border-[#E8BE50] ${
                             editingTestMediaUrl === ""
@@ -2433,6 +2440,7 @@ export default function HomePage() {
                               onClick={() => {
                                 setEditingTestMediaUrl(asset.url);
                                 setEditingTestMediaName(asset.name);
+                                setEditingTestMediaType(asset.contentType);
                               }}
                               className={`relative flex items-center gap-3 rounded-2xl border bg-white p-3 text-left transition hover:border-[#E8BE50] ${
                                 isSelected
