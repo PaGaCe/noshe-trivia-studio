@@ -993,6 +993,62 @@ export default function HomePage() {
     setActiveSection("Editor de prueba");
   }
 
+  async function saveAiMechanicAsTest() {
+    if (!aiMechanicIdea || !featured) return;
+    const name = `Mecánica IA: ${aiTopic.trim().slice(0, 50)}${aiTopic.trim().length > 50 ? "…" : ""}`;
+    const order = tests.length;
+    const localId = Date.now();
+    let firestoreId: string | undefined;
+
+    if (authUser && featured.firestoreId) {
+      try {
+        const document = await addDoc(collection(db, "contests", featured.firestoreId, "tests"), {
+          name,
+          type: "Mecánica generada con IA",
+          icon: "✨",
+          description: "Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.",
+          duration: "5",
+          content: aiMechanicIdea,
+          solution: "",
+          order,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        firestoreId = document.id;
+        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: order + 1, updatedAt: serverTimestamp() }, { merge: true });
+      } catch (error) {
+        console.error(error);
+        setAiError("No se pudo guardar la mecánica como prueba.");
+        return;
+      }
+    }
+
+    setTests((previous) => [...previous, {
+      id: localId,
+      firestoreId,
+      name,
+      type: "Mecánica generada con IA",
+      icon: "✨",
+      description: "Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.",
+      duration: "5",
+      content: aiMechanicIdea,
+      solution: "",
+      order,
+    }]);
+    setSelectedTestId(localId);
+    setEditingTestName(name);
+    setEditingTestType("Mecánica generada con IA");
+    setEditingTestDescription("Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.");
+    setEditingTestDuration("5");
+    setEditingTestContent(aiMechanicIdea);
+    setEditingTestSolution("");
+    setEditingTestMediaUrl("");
+    setEditingTestMediaName("");
+    setEditingTestMediaType("");
+    setTestTab("Contenido");
+    setActiveSection("Editor de prueba");
+  }
+
   return (
     <main className="min-h-screen bg-[#F6EEDC] text-[#173F32]">
       <div className="flex min-h-screen">
@@ -2748,7 +2804,7 @@ export default function HomePage() {
                       {aiMechanicBusy ? "Inventando mecánica..." : "Inventar mecánica"}
                     </button>
                     <p className="mt-3 text-xs leading-relaxed text-[#829487]">Necesita `OPENAI_API_KEY` configurada en las variables de entorno del servidor.</p>
-                    {aiMechanicIdea && <div className="mt-5 rounded-2xl bg-[#F6EEDC] p-4 text-sm leading-relaxed whitespace-pre-wrap"><p className="mb-2 text-xs font-black uppercase tracking-wider text-[#96732D]">Mecánica propuesta</p>{aiMechanicIdea}</div>}
+                    {aiMechanicIdea && <div className="mt-5 rounded-2xl bg-[#F6EEDC] p-4 text-sm leading-relaxed whitespace-pre-wrap"><p className="mb-2 text-xs font-black uppercase tracking-wider text-[#96732D]">Mecánica propuesta</p>{aiMechanicIdea}<button type="button" onClick={saveAiMechanicAsTest} disabled={!featured} className="mt-4 rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40">Usar en una prueba</button></div>}
                   </section>
 
                   <section className="rounded-3xl bg-white/80 p-6">
