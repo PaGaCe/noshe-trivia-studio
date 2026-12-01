@@ -21,6 +21,9 @@ type HostTest = {
   name: string;
   type: string;
   order: number;
+  mediaUrl: string;
+  mediaName: string;
+  mediaType: string;
 };
 
 type SessionState = "waiting" | "live" | "finished";
@@ -134,6 +137,9 @@ export default function HostPage() {
             name: testDocument.data().name || "Prueba sin nombre",
             type: testDocument.data().type || "",
             order: testDocument.data().order ?? 0,
+            mediaUrl: testDocument.data().mediaUrl || "",
+            mediaName: testDocument.data().mediaName || "",
+            mediaType: testDocument.data().mediaType || "",
           }))
           .sort((first, second) => first.order - second.order),
       );
@@ -293,6 +299,11 @@ export default function HostPage() {
                         <p className="text-[10px] font-black uppercase tracking-wider text-[#829487]">Prueba {index + 1}</p>
                         <h3 className="mt-1 font-black">{test.name}</h3>
                         <p className="mt-1 text-xs text-[#829487]">{test.type}</p>
+                        {test.mediaUrl && (
+                          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#DCE9DF] px-2 py-1 text-[10px] font-black text-[#37664B]">
+                            {test.mediaType.startsWith("image/") ? "🖼️ Imagen" : test.mediaType.startsWith("audio/") ? "🎵 Audio" : "🎬 Vídeo"}
+                          </span>
+                        )}
                       </div>
                       <button
                         onClick={() => updateSession({ status: "live", activeTestId: test.id, activePhase: "introduction" })}
@@ -302,6 +313,19 @@ export default function HostPage() {
                         Activar
                       </button>
                     </div>
+                    {test.mediaUrl && (
+                      <div className="mt-4 overflow-hidden rounded-xl bg-[#F1EBDD] p-2">
+                        {test.mediaType.startsWith("image/") ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={test.mediaUrl} alt={test.mediaName || "Recurso de la prueba"} className="max-h-40 w-full rounded-lg object-contain" />
+                        ) : test.mediaType.startsWith("audio/") ? (
+                          <audio controls className="w-full" src={test.mediaUrl} />
+                        ) : (
+                          <video controls className="max-h-40 w-full rounded-lg" src={test.mediaUrl} />
+                        )}
+                        {test.mediaName && <p className="mt-2 truncate px-1 text-xs text-[#829487]">{test.mediaName}</p>}
+                      </div>
+                    )}
                     {activeTestId === test.id && (
                       <div className="mt-4 flex flex-wrap gap-2 border-t border-[#173F32]/10 pt-3">
                         {(["introduction", "test", "solution"] as Phase[]).map((phase) => (
