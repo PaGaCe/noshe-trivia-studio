@@ -733,6 +733,7 @@ export default function HomePage() {
           ambience: {
             volume: ambienceSettings.volume,
             muted: ambienceSettings.muted,
+            animations: ambienceSettings.animations,
           },
         },
         createdAt: serverTimestamp(),

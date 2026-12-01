@@ -24,6 +24,7 @@ export default function TvPage() {
   const [showScores, setShowScores] = useState(true);
   const [mediaVolume, setMediaVolume] = useState(0.7);
   const [mediaMuted, setMediaMuted] = useState(false);
+  const [animationsEnabled, setAnimationsEnabled] = useState(true);
   const mediaRef = useRef<HTMLMediaElement>(null);
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [test, setTest] = useState<{
@@ -59,6 +60,7 @@ export default function TvPage() {
         setShowScores(data.settings?.showScoresOnTv !== false);
         setMediaVolume(Math.min(1, Math.max(0, Number(data.settings?.ambience?.volume ?? 70) / 100)));
         setMediaMuted(data.settings?.ambience?.muted === true);
+        setAnimationsEnabled(data.settings?.ambience?.animations !== false);
 
         if (!data.activeTestId || !data.contestId) {
           setTest(null);
@@ -223,7 +225,7 @@ export default function TvPage() {
               )}
             </div>
           )}
-          <div key={phase} className={`noshe-phase-transition mx-auto mt-12 max-w-4xl rounded-[2rem] px-8 py-12 text-3xl font-black shadow-2xl md:text-5xl ${phasePanelClass}`}>
+          <div key={phase} className={`${animationsEnabled ? "noshe-phase-transition" : ""} mx-auto mt-12 max-w-4xl rounded-[2rem] px-8 py-12 text-3xl font-black shadow-2xl md:text-5xl ${phasePanelClass}`}>
             {phaseContent || "El presentador está preparando esta fase."}
           </div>
         </div>
