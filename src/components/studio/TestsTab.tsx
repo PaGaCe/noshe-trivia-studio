@@ -1,0 +1,160 @@
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { participationModeLabel } from "./data";
+import type { Test } from "./types";
+
+type TestsTabProps = {
+  tests: Test[];
+  showNewTestForm: boolean;
+  newTestName: string;
+  onToggleNewTestForm: () => void;
+  onNewTestNameChange: (value: string) => void;
+  onAddTest: () => void;
+  onDeleteTest: (id: number) => void;
+  onMoveTest: (index: number, direction: number) => void;
+  onEditTest: (test: Test) => void;
+};
+
+export function TestsTab({
+  tests,
+  showNewTestForm,
+  newTestName,
+  onToggleNewTestForm,
+  onNewTestNameChange,
+  onAddTest,
+  onDeleteTest,
+  onMoveTest,
+  onEditTest,
+}: TestsTabProps) {
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-xl font-black">Pruebas del concurso</h3>
+          <p className="mt-1 text-sm text-[#829487]">
+            {tests.length} pruebas · Organiza el orden de juego.
+          </p>
+        </div>
+
+        <button
+          onClick={onToggleNewTestForm}
+          className="flex items-center gap-2 rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] hover:bg-[#F1D27B]"
+        >
+          <Plus size={18} />
+          Añadir prueba
+        </button>
+      </div>
+
+      {showNewTestForm && (
+        <div className="rounded-2xl border border-[#E8BE50] bg-white/80 p-5">
+          <h4 className="font-black">Nueva prueba</h4>
+
+          <p className="mb-3 mt-1 text-xs text-[#829487]">
+            Primero vamos a darle un nombre. Después podremos configurar su
+            mecánica y contenido.
+          </p>
+
+          <input
+            autoFocus
+            value={newTestName}
+            onChange={(event) => onNewTestNameChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") onAddTest();
+            }}
+            placeholder="Ej. Adivina la canción..."
+            className="w-full rounded-xl border border-[#173F32]/15 bg-[#F6EEDC] px-4 py-3 text-sm outline-none focus:border-[#173F32]"
+          />
+
+          <div className="mt-4 flex gap-2">
+            <button
+              onClick={onToggleNewTestForm}
+              className="rounded-xl border border-[#173F32]/15 px-4 py-2 text-sm font-bold"
+            >
+              Cancelar
+            </button>
+
+            <button
+              onClick={onAddTest}
+              disabled={!newTestName.trim()}
+              className="rounded-xl bg-[#173F32] px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
+            >
+              Crear prueba
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {tests.map((test, index) => (
+          <article
+            key={test.id}
+            className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#173F32]/10 bg-white/80 p-4 transition hover:shadow-md"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F6EEDC] text-xl">
+              {test.icon}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-black uppercase tracking-wider text-[#829487]">
+                PRUEBA {String(index + 1).padStart(2, "0")}
+              </p>
+
+              <h4 className="mt-1 font-black">{test.name}</h4>
+
+              <p className="mt-1 text-xs text-[#829487]">
+                {test.type}
+                {test.participationMode
+                  ? ` · ${participationModeLabel(test.participationMode)}`
+                  : ""}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => onMoveTest(index, -1)}
+                disabled={index === 0}
+                title="Mover arriba"
+                className="rounded-lg p-2 text-[#718176] hover:bg-[#F6EEDC] disabled:opacity-20"
+              >
+                <ArrowUp size={17} />
+              </button>
+
+              <button
+                onClick={() => onMoveTest(index, 1)}
+                disabled={index === tests.length - 1}
+                title="Mover abajo"
+                className="rounded-lg p-2 text-[#718176] hover:bg-[#F6EEDC] disabled:opacity-20"
+              >
+                <ArrowDown size={17} />
+              </button>
+
+              <button
+                onClick={() => onDeleteTest(test.id)}
+                title="Eliminar prueba"
+                className="rounded-lg p-2 text-[#C76D5B] hover:bg-[#FBE5DF]"
+              >
+                <Trash2 size={17} />
+              </button>
+
+              <button
+                onClick={() => onEditTest(test)}
+                className="ml-1 rounded-lg bg-[#173F32] px-4 py-2 text-xs font-bold text-white hover:bg-[#245642]"
+              >
+                Editar
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {tests.length === 0 && (
+        <div className="rounded-2xl border-2 border-dashed border-[#A9B8AA] p-12 text-center">
+          <span className="text-4xl">🎯</span>
+          <p className="mt-3 font-black">¡Todavía no hay pruebas!</p>
+          <p className="mt-1 text-sm text-[#829487]">
+            Añade tu primera prueba para empezar.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
