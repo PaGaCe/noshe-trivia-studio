@@ -772,6 +772,7 @@ export default function HomePage() {
           showLeaderboard: participantSettings.showLeaderboard,
           showScoresOnTv: designSettings.scoreboard !== "Oculto",
           maxTeamSize: teamSize ? Number(teamSize[0]) : null,
+          design: designSettings,
           ambience: {
             volume: ambienceSettings.volume,
             muted: ambienceSettings.muted,
@@ -2046,6 +2047,32 @@ export default function HomePage() {
                                   }
                                   className={`h-9 w-9 rounded-full border-2 transition ${
                                     designSettings.backgroundColor === color
+                                      ? "border-[#173F32] ring-2 ring-[#E8BE50]"
+                                      : "border-white"
+                                  }`}
+                                  style={{ backgroundColor: color }}
+                                />
+                              ),
+                            )}
+                          </div>
+
+                          <label className="mt-5 block text-xs font-bold text-[#718176]">
+                            Color de acento
+                          </label>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {["#E8BE50", "#E77D62", "#9BB6A0", "#DCE9DF", "#263B55"].map(
+                              (color) => (
+                                <button
+                                  key={color}
+                                  aria-label={`Elegir acento ${color}`}
+                                  onClick={() =>
+                                    setDesignSettings((previous) => ({
+                                      ...previous,
+                                      accentColor: color,
+                                    }))
+                                  }
+                                  className={`h-9 w-9 rounded-full border-2 transition ${
+                                    designSettings.accentColor === color
                                       ? "border-[#173F32] ring-2 ring-[#E8BE50]"
                                       : "border-white"
                                   }`}
