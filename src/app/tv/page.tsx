@@ -214,7 +214,7 @@ export default function TvPage() {
               )}
             </div>
           )}
-          <div className={`mx-auto mt-12 max-w-4xl rounded-[2rem] px-8 py-12 text-3xl font-black shadow-2xl md:text-5xl ${phasePanelClass}`}>
+          <div key={phase} className={`noshe-phase-transition mx-auto mt-12 max-w-4xl rounded-[2rem] px-8 py-12 text-3xl font-black shadow-2xl md:text-5xl ${phasePanelClass}`}>
             {phaseContent || "El presentador está preparando esta fase."}
           </div>
         </div>
