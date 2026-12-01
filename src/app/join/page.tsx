@@ -43,6 +43,8 @@ export default function JoinPage() {
     mediaType: string;
   } | null>(null);
   const [activePhase, setActivePhase] = useState("introduction");
+  const [animationsEnabled, setAnimationsEnabled] = useState(true);
+  const [transitionStyle, setTransitionStyle] = useState("Fundido suave");
   const [participationMode, setParticipationMode] = useState("team");
   const [answer, setAnswer] = useState("");
   const [answerSent, setAnswerSent] = useState(false);
@@ -103,6 +105,8 @@ export default function JoinPage() {
         if (data?.settings?.participationMode) {
           setParticipationMode(data.settings.participationMode);
         }
+        setAnimationsEnabled(data?.settings?.ambience?.animations !== false);
+        setTransitionStyle(data?.settings?.ambience?.transition || "Fundido suave");
         setShowLeaderboard(data?.settings?.showLeaderboard !== false);
 
         if (!data?.activeTestId || !data?.contestId) {
@@ -246,6 +250,14 @@ export default function JoinPage() {
     }
   }
 
+  const phaseTransitionClass = !animationsEnabled || transitionStyle === "Sin transición"
+    ? ""
+    : transitionStyle === "Deslizamiento lateral"
+      ? "noshe-phase-transition-slide"
+      : transitionStyle === "Rebote divertido"
+        ? "noshe-phase-transition-bounce"
+        : "noshe-phase-transition";
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F6EEDC] px-5 py-10 text-[#173F32]">
       <section className="w-full max-w-md rounded-3xl bg-white/80 p-7 text-center shadow-xl shadow-[#173F32]/10">
@@ -355,7 +367,7 @@ export default function JoinPage() {
         )}
 
         {joined && sessionStatus === "live" && activeTest && (
-          <section key={`${activeTest.name}-${activePhase}`} className={`noshe-phase-transition mt-5 rounded-2xl border p-5 text-left ${
+          <section key={`${activeTest.name}-${activePhase}`} className={`${phaseTransitionClass} mt-5 rounded-2xl border p-5 text-left ${
             activePhase === "introduction"
               ? "border-[#37664B]/20 bg-[#DCE9DF]"
               : activePhase === "solution"
