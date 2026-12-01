@@ -134,8 +134,21 @@ async function requestOpenAI(prompt: string) {
 
     const payload = (await response.json()) as { output?: { content?: { text?: string }[] }[]; error?: { message?: string } };
     if (!response.ok) {
+      const providerMessage = payload.error?.message || "";
+      if (/no credits|insufficient_quota|billing/i.test(providerMessage)) {
+        return NextResponse.json(
+          { error: "La cuenta de IA no tiene créditos disponibles. Añade saldo al proveedor o configura otro proveedor." },
+          { status: 503 },
+        );
+      }
+      if (response.status === 401) {
+        return NextResponse.json(
+          { error: "La clave del proveedor de IA no es válida. Revisa OPENAI_API_KEY." },
+          { status: 503 },
+        );
+      }
       return NextResponse.json(
-        { error: payload.error?.message || "El proveedor de IA rechazó la solicitud." },
+        { error: providerMessage || "El proveedor de IA rechazó la solicitud." },
         { status: 502 },
       );
     }
