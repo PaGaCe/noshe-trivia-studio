@@ -215,6 +215,10 @@ export default function HostPage() {
 
   async function reviewAnswer(answer: HostAnswer, points: number) {
     if (!sessionId) return;
+    if (busy) return;
+
+    setBusy(true);
+    setError("");
 
     try {
       await updateDoc(doc(db, "sessions", sessionId, "answers", answer.id), {
@@ -227,6 +231,8 @@ export default function HostPage() {
     } catch (reviewError) {
       console.error(reviewError);
       setError("No se pudo revisar la respuesta.");
+    } finally {
+      setBusy(false);
     }
   }
 
