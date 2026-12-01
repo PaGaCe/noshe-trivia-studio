@@ -219,6 +219,7 @@ export default function HomePage() {
   const [search, setSearch] = useState("");
   const [librarySearch, setLibrarySearch] = useState("");
   const [templateSearch, setTemplateSearch] = useState("");
+  const [catalogActionBusy, setCatalogActionBusy] = useState(false);
   const [tests, setTests] = useState(initialTests);
   const [showTestModal, setShowTestModal] = useState(false);
   const [newTestName, setNewTestName] = useState("");
@@ -1176,6 +1177,8 @@ export default function HomePage() {
       return;
     }
 
+    setCatalogActionBusy(true);
+
     const order = tests.length;
     const localId = test.id * 10000 + order;
     let firestoreId: string | undefined;
@@ -1198,6 +1201,7 @@ export default function HomePage() {
       } catch (error) {
         console.error(error);
         setAuthError("No se pudo añadir la prueba de la biblioteca.");
+        setCatalogActionBusy(false);
         return;
       }
     }
@@ -1205,6 +1209,7 @@ export default function HomePage() {
     setTests((previous) => [...previous, { ...test, id: localId, firestoreId, order }]);
     setAuthError("");
     setActiveSection("Editor de concurso");
+    setCatalogActionBusy(false);
   }
 
   async function addTemplate(template: (typeof templates)[number]) {
@@ -1212,6 +1217,8 @@ export default function HomePage() {
       setAuthError("Selecciona un concurso antes de usar una plantilla.");
       return;
     }
+
+    setCatalogActionBusy(true);
 
     const orderStart = tests.length;
     const newTests = template.tests.map((test, index) => ({
@@ -1245,6 +1252,7 @@ export default function HomePage() {
       } catch (error) {
         console.error(error);
         setAuthError("No se pudo añadir la plantilla al concurso.");
+        setCatalogActionBusy(false);
         return;
       }
     }
@@ -1252,6 +1260,7 @@ export default function HomePage() {
     setTests((previous) => [...previous, ...newTests]);
     setAuthError("");
     setActiveSection("Editor de concurso");
+    setCatalogActionBusy(false);
   }
 
   return (
@@ -3063,7 +3072,7 @@ export default function HomePage() {
                       </div>
                       <h3 className="mt-5 text-lg font-black">{test.name}</h3>
                       <p className="mt-2 flex-1 text-sm leading-relaxed text-[#718176]">{test.description}</p>
-                      <button type="button" onClick={() => addLibraryTest(test)} disabled={!featured} className="mt-5 rounded-xl bg-[#173F32] px-4 py-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40">Añadir al concurso</button>
+                      <button type="button" onClick={() => addLibraryTest(test)} disabled={!featured || catalogActionBusy} className="mt-5 rounded-xl bg-[#173F32] px-4 py-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40">{catalogActionBusy ? "Añadiendo..." : "Añadir al concurso"}</button>
                     </article>
                   ))}
                 </div>
@@ -3086,7 +3095,7 @@ export default function HomePage() {
                       <h3 className="mt-5 text-xl font-black">{template.name}</h3>
                       <p className="mt-2 flex-1 text-sm leading-relaxed text-[#718176]">{template.description}</p>
                       <p className="mt-4 text-xs font-bold text-[#829487]">{template.tests.length} pruebas incluidas</p>
-                      <button type="button" onClick={() => addTemplate(template)} disabled={!featured} className="mt-5 rounded-xl bg-[#E8BE50] px-4 py-3 text-xs font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">Usar plantilla</button>
+                      <button type="button" onClick={() => addTemplate(template)} disabled={!featured || catalogActionBusy} className="mt-5 rounded-xl bg-[#E8BE50] px-4 py-3 text-xs font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">{catalogActionBusy ? "Añadiendo..." : "Usar plantilla"}</button>
                     </article>
                   ))}
                 </div>
