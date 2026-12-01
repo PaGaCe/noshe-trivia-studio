@@ -245,6 +245,13 @@ export default function HomePage() {
   const [editingTestMediaName, setEditingTestMediaName] = useState("");
   const [editingTestMediaType, setEditingTestMediaType] = useState("");
   const [mediaAssets, setMediaAssets] = useState<{ name: string; url: string; contentType: string }[]>([]);
+  const [aiTopic, setAiTopic] = useState("");
+  const [aiMechanic, setAiMechanic] = useState("Preguntas de respuesta libre");
+  const [aiDifficulty, setAiDifficulty] = useState("Intermedia");
+  const [aiCount, setAiCount] = useState("5");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiOutput, setAiOutput] = useState("");
 
   const selectedTest = tests.find((test) => test.id === selectedTestId);
 
@@ -842,6 +849,33 @@ export default function HomePage() {
       setAuthError("No se pudo guardar el concurso en Firebase.");
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function generateAiDraft() {
+    if (!aiTopic.trim()) return;
+
+    setAiBusy(true);
+    setAiError("");
+    setAiOutput("");
+    try {
+      const response = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: aiTopic,
+          mechanic: aiMechanic,
+          difficulty: aiDifficulty,
+          count: Number(aiCount),
+        }),
+      });
+      const payload = (await response.json()) as { output?: string; error?: string };
+      if (!response.ok) throw new Error(payload.error || "No se pudo generar el borrador.");
+      setAiOutput(payload.output || "");
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "No se pudo generar el borrador.");
+    } finally {
+      setAiBusy(false);
     }
   }
 
@@ -2538,6 +2572,83 @@ export default function HomePage() {
                     ))}
                   </div>
                 )}
+              </div>
+            ) : activeSection === "Laboratorio IA" ? (
+              <div className="space-y-6">
+                <div className="rounded-3xl bg-[#173F32] p-7 text-[#F6EEDC] md:p-9">
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E8BE50] text-[#173F32]">
+                      <Sparkles size={28} />
+                    </div>
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-widest text-[#9BB6A0]">Laboratorio IA</p>
+                      <h2 className="mt-2 text-3xl font-black">Inventa una prueba</h2>
+                      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#D7E1D8]">
+                        Genera un borrador para revisar. La IA propone contenido, pero la decisión final siempre es del presentador.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+                  <section className="rounded-3xl bg-white/80 p-6">
+                    <h3 className="text-xl font-black">Define la idea</h3>
+                    <label className="mt-5 block text-sm font-bold">
+                      Tema
+                      <textarea
+                        value={aiTopic}
+                        onChange={(event) => setAiTopic(event.target.value)}
+                        placeholder="Ej. Cine español de los años 90"
+                        className="mt-2 min-h-28 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm outline-none focus:border-[#173F32]"
+                      />
+                    </label>
+                    <label className="mt-4 block text-sm font-bold">
+                      Mecánica
+                      <select value={aiMechanic} onChange={(event) => setAiMechanic(event.target.value)} className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm">
+                        <option>Preguntas de respuesta libre</option>
+                        <option>Verdadero o falso</option>
+                        <option>Elección múltiple</option>
+                        <option>Ordenar elementos</option>
+                      </select>
+                    </label>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <label className="text-sm font-bold">
+                        Dificultad
+                        <select value={aiDifficulty} onChange={(event) => setAiDifficulty(event.target.value)} className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm">
+                          <option>Fácil</option>
+                          <option>Intermedia</option>
+                          <option>Difícil</option>
+                        </select>
+                      </label>
+                      <label className="text-sm font-bold">
+                        Preguntas
+                        <select value={aiCount} onChange={(event) => setAiCount(event.target.value)} className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm">
+                          {[3, 5, 8, 10].map((count) => <option key={count} value={count}>{count}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <button type="button" onClick={generateAiDraft} disabled={aiBusy || aiTopic.trim().length < 3} className="mt-6 w-full rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">
+                      {aiBusy ? "Generando borrador..." : "Generar borrador"}
+                    </button>
+                    <p className="mt-3 text-xs leading-relaxed text-[#829487]">Necesita `OPENAI_API_KEY` configurada en las variables de entorno del servidor.</p>
+                  </section>
+
+                  <section className="rounded-3xl bg-white/80 p-6">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-xl font-black">Borrador para revisar</h3>
+                        <p className="mt-1 text-xs text-[#829487]">No se guardará automáticamente en tu concurso.</p>
+                      </div>
+                      <Brain size={24} className="text-[#E77D62]" />
+                    </div>
+                    {aiError && <p role="alert" className="mt-5 rounded-xl bg-[#FBE5DF] p-4 text-sm font-bold text-[#9B4E3D]">{aiError}</p>}
+                    {aiOutput ? (
+                      <div className="mt-5 max-h-[34rem] overflow-auto rounded-2xl bg-[#F6EEDC] p-5 text-sm leading-relaxed whitespace-pre-wrap">{aiOutput}</div>
+                    ) : (
+                      <div className="mt-5 flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-[#173F32]/15 bg-[#F6EEDC] p-6 text-center text-sm text-[#829487]">Configura un tema y genera un borrador para empezar.</div>
+                    )}
+                  </section>
+                </div>
               </div>
             ) : (
               <div className="flex min-h-[55vh] flex-col items-center justify-center rounded-3xl border border-[#173F32]/10 bg-white/50 p-8 text-center">

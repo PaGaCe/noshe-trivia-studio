@@ -25,6 +25,8 @@ Después abre desde el móvil la IP del ordenador, por ejemplo `http://192.168.1
 
 Copia `.env.example` como `.env.local` y completa la configuración de la aplicación web de Firebase. `.env.local` está excluido de Git.
 
+El Laboratorio IA usa una ruta de servidor y necesita `OPENAI_API_KEY`. Añádela solo como variable privada en `.env.local` y en Vercel; no uses `NEXT_PUBLIC_OPENAI_API_KEY`. Puedes cambiar el modelo con `OPENAI_MODEL`.
+
 ## Firebase
 
 El proyecto utiliza Google Authentication para el Studio, Authentication anónima para participantes y pantallas, Cloud Firestore para los datos y Firebase Storage para futuros recursos multimedia.
@@ -32,6 +34,10 @@ El proyecto utiliza Google Authentication para el Studio, Authentication anónim
 Después de cambiar `firestore.rules`, publícalas desde Firebase Console en **Firestore Database → Rules**.
 
 Después de cambiar `storage.rules`, publícalas en **Storage → Rules**. La biblioteca limita cada archivo a 50 MB y solo permite imágenes, audios y vídeos del usuario autenticado.
+
+## Laboratorio IA
+
+Desde **Laboratorio IA** puedes generar borradores de preguntas indicando tema, mecánica, dificultad y cantidad. El resultado se muestra para revisión y no se guarda automáticamente en un concurso.
 
 Authentication debe tener habilitados los proveedores **Google** y **Anonymous**. Para despliegues públicos, añade el dominio de Vercel en **Authentication → Settings → Authorized domains**.
 
