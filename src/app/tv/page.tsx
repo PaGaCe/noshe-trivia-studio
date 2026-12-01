@@ -25,6 +25,7 @@ export default function TvPage() {
   const [mediaVolume, setMediaVolume] = useState(0.7);
   const [mediaMuted, setMediaMuted] = useState(false);
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
+  const [transitionStyle, setTransitionStyle] = useState("Fundido suave");
   const mediaRef = useRef<HTMLMediaElement>(null);
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [test, setTest] = useState<{
@@ -61,6 +62,7 @@ export default function TvPage() {
         setMediaVolume(Math.min(1, Math.max(0, Number(data.settings?.ambience?.volume ?? 70) / 100)));
         setMediaMuted(data.settings?.ambience?.muted === true);
         setAnimationsEnabled(data.settings?.ambience?.animations !== false);
+        setTransitionStyle(data.settings?.ambience?.transition || "Fundido suave");
 
         if (!data.activeTestId || !data.contestId) {
           setTest(null);
@@ -183,6 +185,13 @@ export default function TvPage() {
     : phase === "solution"
       ? "bg-[#DCE9DF] text-[#173F32] ring-1 ring-[#9BB6A0]"
       : "bg-[#E8BE50] text-[#173F32] ring-1 ring-[#F7EBCB]";
+  const phaseTransitionClass = !animationsEnabled || transitionStyle === "Sin transición"
+    ? ""
+    : transitionStyle === "Deslizamiento lateral"
+      ? "noshe-phase-transition-slide"
+      : transitionStyle === "Rebote divertido"
+        ? "noshe-phase-transition-bounce"
+        : "noshe-phase-transition";
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#173F32] px-8 py-12 text-center text-[#F6EEDC]">
@@ -225,7 +234,7 @@ export default function TvPage() {
               )}
             </div>
           )}
-          <div key={phase} className={`${animationsEnabled ? "noshe-phase-transition" : ""} mx-auto mt-12 max-w-4xl rounded-[2rem] px-8 py-12 text-3xl font-black shadow-2xl md:text-5xl ${phasePanelClass}`}>
+          <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl rounded-[2rem] px-8 py-12 text-3xl font-black shadow-2xl md:text-5xl ${phasePanelClass}`}>
             {phaseContent || "El presentador está preparando esta fase."}
           </div>
         </div>

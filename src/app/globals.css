@@ -36,12 +36,50 @@ body {
   }
 }
 
+@keyframes noshe-phase-slide {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes noshe-phase-bounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  70% {
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .noshe-phase-transition {
   animation: noshe-phase-in 420ms ease-out both;
 }
 
+.noshe-phase-transition-slide {
+  animation: noshe-phase-slide 420ms ease-out both;
+}
+
+.noshe-phase-transition-bounce {
+  animation: noshe-phase-bounce 520ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .noshe-phase-transition {
+    animation: none;
+  }
+
+  .noshe-phase-transition-slide,
+  .noshe-phase-transition-bounce {
     animation: none;
   }
 }
