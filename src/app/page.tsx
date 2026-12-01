@@ -193,6 +193,7 @@ export default function HomePage() {
     initialContests[0].description,
   );
   const [search, setSearch] = useState("");
+  const [librarySearch, setLibrarySearch] = useState("");
   const [tests, setTests] = useState(initialTests);
   const [showTestModal, setShowTestModal] = useState(false);
   const [newTestName, setNewTestName] = useState("");
@@ -1142,6 +1143,43 @@ export default function HomePage() {
 
     setTests((previous) => [...previous, ...localTests]);
     setAiMessage(`${localTests.length} preguntas añadidas al concurso.`);
+  }
+
+  async function addLibraryTest(test: Test) {
+    if (!featured) {
+      setAuthError("Selecciona un concurso antes de añadir una prueba.");
+      return;
+    }
+
+    const order = tests.length;
+    const localId = test.id * 10000 + order;
+    let firestoreId: string | undefined;
+    if (authUser && featured.firestoreId) {
+      try {
+        const document = await addDoc(collection(db, "contests", featured.firestoreId, "tests"), {
+          name: test.name,
+          type: test.type,
+          icon: test.icon,
+          description: test.description,
+          duration: test.duration,
+          content: test.content,
+          solution: test.solution,
+          order,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        firestoreId = document.id;
+        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: order + 1, updatedAt: serverTimestamp() }, { merge: true });
+      } catch (error) {
+        console.error(error);
+        setAuthError("No se pudo añadir la prueba de la biblioteca.");
+        return;
+      }
+    }
+
+    setTests((previous) => [...previous, { ...test, id: localId, firestoreId, order }]);
+    setAuthError("");
+    setActiveSection("Editor de concurso");
   }
 
   return (
@@ -2931,6 +2969,31 @@ export default function HomePage() {
                       <div className="mt-5 flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-[#173F32]/15 bg-[#F6EEDC] p-6 text-center text-sm text-[#829487]">Configura un tema y genera un borrador para empezar.</div>
                     )}
                   </section>
+                </div>
+              </div>
+            ) : activeSection === "Biblioteca de pruebas" ? (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-widest text-[#829487]">Colección de mecánicas</p>
+                    <h2 className="mt-2 text-3xl font-black">Biblioteca de pruebas</h2>
+                    <p className="mt-2 max-w-2xl text-sm text-[#718176]">Añade una prueba de ejemplo a tu concurso y personalízala después desde el editor.</p>
+                  </div>
+                  <input value={librarySearch} onChange={(event) => setLibrarySearch(event.target.value)} placeholder="Buscar pruebas..." className="w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none focus:border-[#173F32] sm:w-64" />
+                </div>
+                {!featured && <p className="rounded-2xl bg-[#F7EBCB] p-4 text-sm font-bold text-[#6F5A20]">Selecciona un concurso desde “Mis concursos” para poder añadir pruebas.</p>}
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {initialTests.filter((test) => `${test.name} ${test.type} ${test.description}`.toLowerCase().includes(librarySearch.toLowerCase())).map((test) => (
+                    <article key={test.id} className="flex flex-col rounded-3xl bg-white/80 p-5 shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-3xl">{test.icon}</span>
+                        <span className="rounded-full bg-[#DCE9DF] px-2 py-1 text-[10px] font-black text-[#37664B]">{test.type}</span>
+                      </div>
+                      <h3 className="mt-5 text-lg font-black">{test.name}</h3>
+                      <p className="mt-2 flex-1 text-sm leading-relaxed text-[#718176]">{test.description}</p>
+                      <button type="button" onClick={() => addLibraryTest(test)} disabled={!featured} className="mt-5 rounded-xl bg-[#173F32] px-4 py-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40">Añadir al concurso</button>
+                    </article>
+                  ))}
                 </div>
               </div>
             ) : (
