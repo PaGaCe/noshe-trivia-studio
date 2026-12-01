@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "firebase/auth";
 import {
   addDoc,
@@ -283,9 +284,9 @@ export default function HostPage() {
                 >
                   Finalizar sesión
                 </button>
-                <a href="/studio" className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10">
+                <Link href="/" className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10">
                   Volver al Studio
-                </a>
+                </Link>
               </div>
             </section>
 

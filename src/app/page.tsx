@@ -35,7 +35,6 @@ import {
   ArrowDown,
   Trash2,
   Plus,
-  MoreHorizontal,
   Pencil,
   Clock,
   Users,
@@ -44,7 +43,6 @@ import {
   Brain,
   FolderOpen,
   ChevronRight,
-  Bell,
   X,
   Pin,
   Trophy,
@@ -1361,12 +1359,6 @@ export default function HomePage() {
                   className="w-36 bg-transparent text-sm outline-none placeholder:text-[#9AA69C]"
                 />
               </div>
-              <button
-                aria-label="Notificaciones"
-                className="rounded-xl border border-[#173F32]/10 bg-white/60 p-2.5 hover:bg-white"
-              >
-                <Bell size={18} />
-              </button>
               {authUser ? (
                 <button
                   onClick={signOutFromStudio}
@@ -1511,13 +1503,6 @@ export default function HomePage() {
                             <Pencil size={16} />
                             Continuar editando
                           </button>
-                          <button
-                            onClick={() => selectContest(contests[0])}
-                            className="flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm font-semibold hover:bg-white/10"
-                          >
-                            <Pin size={16} />
-                            Destacar
-                          </button>
                         </div>
                       </div>
 
@@ -1580,10 +1565,15 @@ export default function HomePage() {
                         <div className="flex items-start justify-between gap-2">
                           <h4 className="font-black">{contest.name}</h4>
                           <button
-                            aria-label="Más opciones"
-                            className="rounded-lg p-1 text-[#829487] hover:bg-[#F6EEDC]"
+                            onClick={() => {
+                              selectContest(contest);
+                              setActiveSection("Editor de concurso");
+                            }}
+                            aria-label={`Abrir ${contest.name}`}
+                            title="Abrir concurso"
+                            className="rounded-lg p-1 text-[#829487] hover:bg-[#F6EEDC] hover:text-[#173F32]"
                           >
-                            <MoreHorizontal size={19} />
+                            <ChevronRight size={19} />
                           </button>
                         </div>
                         <p className="mt-2 min-h-10 text-xs leading-relaxed text-[#829487]">
@@ -1669,9 +1659,9 @@ export default function HomePage() {
                         <LayoutTemplate size={24} />
                       </div>
                       <div>
-                        <p className="font-black">Crear plantilla</p>
+                        <p className="font-black">Ver plantillas</p>
                         <p className="mt-1 text-xs text-[#405B49]">
-                          Guardar una estructura reutilizable.
+                          Usar una estructura reutilizable.
                         </p>
                       </div>
                     </button>
@@ -2289,8 +2279,8 @@ export default function HomePage() {
                         <div className="rounded-2xl bg-white/70 p-6">
                           <h4 className="font-black">Música de fondo</h4>
                           <p className="mt-1 text-xs text-[#829487]">
-                            Más adelante podrás subir tus propios archivos con
-                            licencia.
+                            Elige un audio de tu biblioteca multimedia o sube uno
+                            nuevo desde Recursos multimedia.
                           </p>
 
                           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -2676,10 +2666,11 @@ export default function HomePage() {
                             />
                           </label>
                           <div className="mt-5 rounded-xl border border-dashed border-[#A9B8AA] bg-[#F6EEDC]/60 p-4 text-xs leading-relaxed text-[#718176]">
-                            <strong className="text-[#173F32]">Nota:</strong> la
-                            creación de sesiones, códigos y equipos en tiempo
-                            real se implementará en una fase posterior con
-                            Firebase.
+                            <strong className="text-[#173F32]">Sesiones:</strong>{" "}
+                            abre una sesión desde la cabecera del editor para
+                            generar el código de acceso y el QR. Los jugadores
+                            entran desde <strong>/join</strong> y el presentador
+                            controla el directo desde <strong>/host</strong>.
                           </div>
                         </div>
                       </div>
