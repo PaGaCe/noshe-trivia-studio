@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { User } from "firebase/auth";
 import {
   GoogleAuthProvider,
@@ -1272,6 +1273,14 @@ export default function HomePage() {
                     </div>
                     <div className="rounded-xl bg-[#E8BE50] px-5 py-3 text-2xl font-black tracking-[0.2em] text-[#173F32]">
                       {liveSession.accessCode}
+                    </div>
+                    <div className="flex gap-2">
+                      <Link href="/host" className="rounded-xl border border-white/20 px-3 py-2 text-xs font-bold hover:bg-white/10">
+                        Abrir Host
+                      </Link>
+                      <Link href="/tv" className="rounded-xl border border-white/20 px-3 py-2 text-xs font-bold hover:bg-white/10">
+                        Abrir TV
+                      </Link>
                     </div>
                   </div>
                 )}
