@@ -36,7 +36,6 @@ import {
   Trash2,
   Plus,
   MoreHorizontal,
-  Play,
   Pencil,
   Clock,
   Users,
