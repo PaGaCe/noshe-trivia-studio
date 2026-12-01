@@ -25,7 +25,15 @@ type HostTest = {
   mediaUrl: string;
   mediaName: string;
   mediaType: string;
+  participationMode: string;
 };
+
+function participationModeLabel(mode: string) {
+  if (mode === "team") return "Por equipos";
+  if (mode === "individual") return "Individual";
+  if (mode === "oral") return "Oral / manual";
+  return "";
+}
 
 type SessionState = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "solution";
@@ -141,6 +149,7 @@ export default function HostPage() {
             mediaUrl: testDocument.data().mediaUrl || "",
             mediaName: testDocument.data().mediaName || "",
             mediaType: testDocument.data().mediaType || "",
+            participationMode: testDocument.data().participationMode || "",
           }))
           .sort((first, second) => first.order - second.order),
       );
@@ -299,7 +308,12 @@ export default function HostPage() {
                       <div>
                         <p className="text-[10px] font-black uppercase tracking-wider text-[#829487]">Prueba {index + 1}</p>
                         <h3 className="mt-1 font-black">{test.name}</h3>
-                        <p className="mt-1 text-xs text-[#829487]">{test.type}</p>
+                        <p className="mt-1 text-xs text-[#829487]">
+                          {test.type}
+                          {test.participationMode
+                            ? ` · ${participationModeLabel(test.participationMode)}`
+                            : ""}
+                        </p>
                         {test.mediaUrl && (
                           <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#DCE9DF] px-2 py-1 text-[10px] font-black text-[#37664B]">
                             {test.mediaType.startsWith("image/") ? "🖼️ Imagen" : test.mediaType.startsWith("audio/") ? "🎵 Audio" : "🎬 Vídeo"}

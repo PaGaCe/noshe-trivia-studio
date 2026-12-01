@@ -15,6 +15,12 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 
+function readParticipationMode(value: unknown) {
+  return value === "team" || value === "individual" || value === "oral"
+    ? value
+    : "";
+}
+
 export default function JoinPage() {
   const [sessionCode, setSessionCode] = useState(() =>
     typeof window === "undefined"
@@ -48,7 +54,11 @@ export default function JoinPage() {
   const [mediaVolume, setMediaVolume] = useState(0.7);
   const [mediaMuted, setMediaMuted] = useState(false);
   const mediaRef = useRef<HTMLMediaElement | null>(null);
-  const [participationMode, setParticipationMode] = useState("team");
+  const [sessionParticipationMode, setSessionParticipationMode] =
+    useState("team");
+  const [testParticipationMode, setTestParticipationMode] = useState("");
+  const participationMode =
+    testParticipationMode || sessionParticipationMode;
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
   const [requireName, setRequireName] = useState(true);
   const [answer, setAnswer] = useState("");
@@ -109,8 +119,11 @@ export default function JoinPage() {
           setSessionStatus(status);
         }
         if (data?.activePhase) setActivePhase(data.activePhase);
-        if (data?.settings?.participationMode) {
-          setParticipationMode(data.settings.participationMode);
+        const sessionMode = readParticipationMode(
+          data?.settings?.participationMode,
+        );
+        if (sessionMode) {
+          setSessionParticipationMode(sessionMode);
         }
         setAllowTeamCreation(data?.settings?.allowTeamCreation !== false);
         setRequireName(data?.settings?.requireName !== false);
@@ -122,13 +135,21 @@ export default function JoinPage() {
 
         if (!data?.activeTestId || !data?.contestId) {
           setActiveTest(null);
+          setTestParticipationMode("");
           return;
         }
 
         void getDoc(doc(db, "contests", data.contestId, "tests", data.activeTestId)).then(
           (testSnapshot) => {
-            if (!testSnapshot.exists()) return;
+            if (!testSnapshot.exists()) {
+              setActiveTest(null);
+              setTestParticipationMode("");
+              return;
+            }
             const test = testSnapshot.data();
+            setTestParticipationMode(
+              readParticipationMode(test.participationMode),
+            );
             setActiveTest({
               name: test.name || "Prueba activa",
               type: test.type || "",

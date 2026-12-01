@@ -50,6 +50,7 @@ import {
 import { auth, db } from "@/lib/firebase";
 import { getDownloadURL, getMetadata, listAll, ref } from "firebase/storage";
 import { storage } from "@/lib/firebase";
+import type { ParticipationMode } from "@/lib/domain";
 import { QRCodeSVG } from "qrcode.react";
 
 type Contest = {
@@ -97,6 +98,8 @@ const initialContests: Contest[] = [
   },
 ];
 
+type TestParticipationMode = ParticipationMode | "";
+
 type Test = {
   id: number;
   firestoreId?: string;
@@ -111,7 +114,50 @@ type Test = {
   mediaUrl?: string;
   mediaName?: string;
   mediaType?: string;
+  participationMode?: ParticipationMode;
 };
+
+const testParticipationOptions: {
+  value: TestParticipationMode;
+  label: string;
+  icon: string;
+  description: string;
+}[] = [
+  {
+    value: "",
+    label: "Según el concurso",
+    icon: "🔗",
+    description: "Usa la modalidad general configurada en Participantes.",
+  },
+  {
+    value: "team",
+    label: "Por equipos",
+    icon: "👥",
+    description: "Los jugadores responden junto a su equipo.",
+  },
+  {
+    value: "individual",
+    label: "Individual",
+    icon: "🙋",
+    description: "Cada jugador responde por su cuenta.",
+  },
+  {
+    value: "oral",
+    label: "Oral / manual",
+    icon: "🎤",
+    description: "La prueba se resuelve oralmente sin respuesta en el móvil.",
+  },
+];
+
+function participationModeLabel(mode: ParticipationMode | "") {
+  return testParticipationOptions.find((option) => option.value === mode)?.label || "Según el concurso";
+}
+
+function readTestParticipationMode(value: unknown): TestParticipationMode {
+  return value === "team" || value === "individual" || value === "oral"
+    ? value
+    : "";
+}
 
 const initialTests: Test[] = [
   {
@@ -266,6 +312,8 @@ export default function HomePage() {
   const [editingTestDuration, setEditingTestDuration] = useState("5");
   const [editingTestContent, setEditingTestContent] = useState("");
   const [editingTestSolution, setEditingTestSolution] = useState("");
+  const [editingTestParticipationMode, setEditingTestParticipationMode] =
+    useState<TestParticipationMode>("");
   const [editingTestMediaUrl, setEditingTestMediaUrl] = useState("");
   const [editingTestMediaName, setEditingTestMediaName] = useState("");
   const [editingTestMediaType, setEditingTestMediaType] = useState("");
@@ -427,6 +475,7 @@ export default function HomePage() {
       mediaUrl: editingTestMediaUrl,
       mediaName: editingTestMediaName,
       mediaType: editingTestMediaType,
+      participationMode: editingTestParticipationMode || undefined,
     };
 
     setTests((previous) =>
@@ -454,6 +503,7 @@ export default function HomePage() {
           mediaUrl: updatedTest.mediaUrl || "",
           mediaName: updatedTest.mediaName || "",
           mediaType: updatedTest.mediaType || "",
+          participationMode: editingTestParticipationMode,
           icon: updatedTest.icon,
           updatedAt: serverTimestamp(),
         },
@@ -619,6 +669,7 @@ export default function HomePage() {
               mediaUrl: data.mediaUrl || "",
               mediaName: data.mediaName || "",
               mediaType: data.mediaType || "",
+              participationMode: readTestParticipationMode(data.participationMode) || undefined,
               order: data.order ?? index,
             };
           })
@@ -1042,6 +1093,7 @@ export default function HomePage() {
     setEditingTestDuration("5");
     setEditingTestContent(aiOutput);
     setEditingTestSolution("");
+    setEditingTestParticipationMode("");
     setEditingTestMediaUrl("");
     setEditingTestMediaName("");
     setEditingTestMediaType("");
@@ -1098,6 +1150,7 @@ export default function HomePage() {
     setEditingTestDuration("5");
     setEditingTestContent(aiMechanicIdea);
     setEditingTestSolution("");
+    setEditingTestParticipationMode("");
     setEditingTestMediaUrl("");
     setEditingTestMediaName("");
     setEditingTestMediaType("");
@@ -1908,6 +1961,9 @@ export default function HomePage() {
 
                             <p className="mt-1 text-xs text-[#829487]">
                               {test.type}
+                              {test.participationMode
+                                ? ` · ${participationModeLabel(test.participationMode)}`
+                                : ""}
                             </p>
                           </div>
 
@@ -1947,6 +2003,7 @@ export default function HomePage() {
                                 setEditingTestDuration(test.duration);
                                 setEditingTestContent(test.content);
                                 setEditingTestSolution(test.solution);
+                                setEditingTestParticipationMode(test.participationMode || "");
                                 setEditingTestMediaUrl(test.mediaUrl || "");
                                 setEditingTestMediaName(test.mediaName || "");
                                 setEditingTestMediaType(test.mediaType || "");
@@ -2511,8 +2568,9 @@ export default function HomePage() {
                             Modalidad de participación
                           </h4>
                           <p className="mt-1 text-xs text-[#829487]">
-                            Podrás combinar modalidades distintas según la
-                            prueba cuando preparemos el directo.
+                            Es la modalidad por defecto de la sesión. Cada
+                            prueba puede elegir la suya en su editor y combinar
+                            modalidades dentro del mismo concurso.
                           </p>
                           <div className="mt-5 grid gap-3 sm:grid-cols-3">
                             {["Por equipos", "Individual", "Oral / manual"].map(
@@ -2634,7 +2692,7 @@ export default function HomePage() {
                       <div className="space-y-5">
                         <div className="rounded-2xl bg-[#173F32] p-6 text-[#F6EEDC]">
                           <p className="text-[10px] font-black uppercase tracking-widest text-[#9BB6A0]">
-                            Configuración actual
+                            Modalidad por defecto
                           </p>
                           <h4 className="mt-2 text-2xl font-black">
                             {participantSettings.mode}
@@ -2827,6 +2885,47 @@ export default function HomePage() {
                         onChange={(e) => setEditingTestDuration(e.target.value)}
                         className="w-full rounded-xl border p-3 text-sm"
                       />
+                    </div>
+
+                    <div className="rounded-2xl border border-[#173F32]/10 bg-[#F6EEDC]/50 p-4">
+                      <p className="text-sm font-bold">
+                        Modalidad de participación
+                      </p>
+                      <p className="mt-1 text-xs text-[#829487]">
+                        Esta prueba puede usar su propia modalidad. Si eliges
+                        «Según el concurso», se aplicará la configuración
+                        general de Participantes.
+                      </p>
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {testParticipationOptions.map((option) => (
+                          <button
+                            key={option.value || "inherit"}
+                            type="button"
+                            onClick={() =>
+                              setEditingTestParticipationMode(option.value)
+                            }
+                            className={`rounded-xl border p-3 text-left transition ${
+                              editingTestParticipationMode === option.value
+                                ? "border-[#173F32] bg-[#173F32] text-white"
+                                : "border-[#173F32]/10 bg-white/70 hover:bg-white"
+                            }`}
+                          >
+                            <span className="text-xl">{option.icon}</span>
+                            <span className="mt-2 block text-sm font-black">
+                              {option.label}
+                            </span>
+                            <span
+                              className={`mt-1 block text-xs leading-relaxed ${
+                                editingTestParticipationMode === option.value
+                                  ? "text-[#D7E1D8]"
+                                  : "text-[#829487]"
+                              }`}
+                            >
+                              {option.description}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 )}
