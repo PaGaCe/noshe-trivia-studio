@@ -891,6 +891,63 @@ export default function HomePage() {
     }
   }
 
+  async function saveAiDraftAsTest() {
+    if (!aiOutput || !featured) return;
+
+    const name = `Borrador IA: ${aiTopic.trim().slice(0, 50)}${aiTopic.trim().length > 50 ? "…" : ""}`;
+    const order = tests.length;
+    const localId = Date.now();
+    let firestoreId: string | undefined;
+
+    if (authUser && featured.firestoreId) {
+      try {
+        const document = await addDoc(collection(db, "contests", featured.firestoreId, "tests"), {
+          name,
+          type: aiMechanic,
+          icon: "✨",
+          description: "Borrador generado con el Laboratorio IA. Revisar antes de usar.",
+          duration: "5",
+          content: aiOutput,
+          solution: "",
+          order,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        firestoreId = document.id;
+        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: order + 1, updatedAt: serverTimestamp() }, { merge: true });
+      } catch (error) {
+        console.error(error);
+        setAiError("No se pudo guardar el borrador como prueba.");
+        return;
+      }
+    }
+
+    setTests((previous) => [...previous, {
+      id: localId,
+      firestoreId,
+      name,
+      type: aiMechanic,
+      icon: "✨",
+      description: "Borrador generado con el Laboratorio IA. Revisar antes de usar.",
+      duration: "5",
+      content: aiOutput,
+      solution: "",
+      order,
+    }]);
+    setSelectedTestId(localId);
+    setEditingTestName(name);
+    setEditingTestType(aiMechanic);
+    setEditingTestDescription("Borrador generado con el Laboratorio IA. Revisar antes de usar.");
+    setEditingTestDuration("5");
+    setEditingTestContent(aiOutput);
+    setEditingTestSolution("");
+    setEditingTestMediaUrl("");
+    setEditingTestMediaName("");
+    setEditingTestMediaType("");
+    setTestTab("Contenido");
+    setActiveSection("Editor de prueba");
+  }
+
   return (
     <main className="min-h-screen bg-[#F6EEDC] text-[#173F32]">
       <div className="flex min-h-screen">
@@ -2659,6 +2716,7 @@ export default function HomePage() {
                         <textarea value={aiOutput} onChange={(event) => setAiOutput(event.target.value)} aria-label="Borrador generado por IA" className="mt-5 min-h-80 w-full resize-y rounded-2xl bg-[#F6EEDC] p-5 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-[#E8BE50]" />
                         <div className="mt-3 flex flex-wrap items-center gap-3">
                           <button type="button" onClick={copyAiDraft} className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white">Copiar borrador</button>
+                          <button type="button" onClick={saveAiDraftAsTest} disabled={!featured} className="rounded-xl bg-[#E8BE50] px-4 py-2 text-xs font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">Usar en una prueba</button>
                           {aiMessage && <span role="status" className="text-xs font-bold text-[#37664B]">{aiMessage}</span>}
                         </div>
                       </>
