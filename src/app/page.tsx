@@ -252,6 +252,7 @@ export default function HomePage() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
   const [aiOutput, setAiOutput] = useState("");
+  const [aiMessage, setAiMessage] = useState("");
 
   const selectedTest = tests.find((test) => test.id === selectedTestId);
 
@@ -857,6 +858,7 @@ export default function HomePage() {
 
     setAiBusy(true);
     setAiError("");
+    setAiMessage("");
     setAiOutput("");
     try {
       const response = await fetch("/api/ai/generate", {
@@ -876,6 +878,16 @@ export default function HomePage() {
       setAiError(error instanceof Error ? error.message : "No se pudo generar el borrador.");
     } finally {
       setAiBusy(false);
+    }
+  }
+
+  async function copyAiDraft() {
+    if (!aiOutput) return;
+    try {
+      await navigator.clipboard.writeText(aiOutput);
+      setAiMessage("Borrador copiado al portapapeles.");
+    } catch {
+      setAiMessage("No se pudo copiar automáticamente. Selecciona el texto y cópialo manualmente.");
     }
   }
 
@@ -2643,7 +2655,13 @@ export default function HomePage() {
                     </div>
                     {aiError && <p role="alert" className="mt-5 rounded-xl bg-[#FBE5DF] p-4 text-sm font-bold text-[#9B4E3D]">{aiError}</p>}
                     {aiOutput ? (
-                      <div className="mt-5 max-h-[34rem] overflow-auto rounded-2xl bg-[#F6EEDC] p-5 text-sm leading-relaxed whitespace-pre-wrap">{aiOutput}</div>
+                      <>
+                        <textarea value={aiOutput} onChange={(event) => setAiOutput(event.target.value)} aria-label="Borrador generado por IA" className="mt-5 min-h-80 w-full resize-y rounded-2xl bg-[#F6EEDC] p-5 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-[#E8BE50]" />
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                          <button type="button" onClick={copyAiDraft} className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white">Copiar borrador</button>
+                          {aiMessage && <span role="status" className="text-xs font-bold text-[#37664B]">{aiMessage}</span>}
+                        </div>
+                      </>
                     ) : (
                       <div className="mt-5 flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-[#173F32]/15 bg-[#F6EEDC] p-6 text-center text-sm text-[#829487]">Configura un tema y genera un borrador para empezar.</div>
                     )}
