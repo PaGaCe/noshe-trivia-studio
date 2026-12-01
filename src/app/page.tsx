@@ -51,6 +51,8 @@ import {
   Trophy,
 } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
+import { getDownloadURL, getMetadata, listAll, ref } from "firebase/storage";
+import { storage } from "@/lib/firebase";
 import { QRCodeSVG } from "qrcode.react";
 
 type Contest = {
@@ -109,6 +111,8 @@ type Test = {
   content: string;
   solution: string;
   order?: number;
+  mediaUrl?: string;
+  mediaName?: string;
 };
 
 const initialTests: Test[] = [
@@ -236,10 +240,46 @@ export default function HomePage() {
   const [editingTestDuration, setEditingTestDuration] = useState("5");
   const [editingTestContent, setEditingTestContent] = useState("");
   const [editingTestSolution, setEditingTestSolution] = useState("");
+  const [editingTestMediaUrl, setEditingTestMediaUrl] = useState("");
+  const [editingTestMediaName, setEditingTestMediaName] = useState("");
+  const [mediaAssets, setMediaAssets] = useState<{ name: string; url: string; contentType: string }[]>([]);
 
   const selectedTest = tests.find((test) => test.id === selectedTestId);
 
   useEffect(() => onAuthStateChanged(auth, setAuthUser), []);
+
+  useEffect(() => {
+    if (!authUser) return;
+
+    const user = authUser;
+    let active = true;
+    async function loadMediaAssets() {
+      try {
+        const entries = await listAll(ref(storage, `users/${user.uid}/media`));
+        const assets = await Promise.all(
+          entries.items.map(async (entry) => {
+            const [url, metadata] = await Promise.all([
+              getDownloadURL(entry),
+              getMetadata(entry),
+            ]);
+            return {
+              name: entry.name,
+              url,
+              contentType: metadata.contentType || "application/octet-stream",
+            };
+          }),
+        );
+        if (active) setMediaAssets(assets);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    loadMediaAssets();
+    return () => {
+      active = false;
+    };
+  }, [authUser]);
 
   useEffect(() => {
     if (!authUser) return;
@@ -343,6 +383,8 @@ export default function HomePage() {
       duration: editingTestDuration,
       content: editingTestContent,
       solution: editingTestSolution,
+      mediaUrl: editingTestMediaUrl,
+      mediaName: editingTestMediaName,
     };
 
     setTests((previous) =>
@@ -367,6 +409,8 @@ export default function HomePage() {
           duration: updatedTest.duration,
           content: updatedTest.content,
           solution: updatedTest.solution,
+          mediaUrl: updatedTest.mediaUrl || "",
+          mediaName: updatedTest.mediaName || "",
           icon: updatedTest.icon,
           updatedAt: serverTimestamp(),
         },
@@ -529,6 +573,8 @@ export default function HomePage() {
               duration: String(data.duration || "5"),
               content: data.content || "",
               solution: data.solution || "",
+              mediaUrl: data.mediaUrl || "",
+              mediaName: data.mediaName || "",
               order: data.order ?? index,
             };
           })
@@ -1476,6 +1522,8 @@ export default function HomePage() {
                                 setEditingTestDuration(test.duration);
                                 setEditingTestContent(test.content);
                                 setEditingTestSolution(test.solution);
+                                setEditingTestMediaUrl(test.mediaUrl || "");
+                                setEditingTestMediaName(test.mediaName || "");
                                 setTestTab("General");
                                 setActiveSection("Editor de prueba");
                               }}
@@ -2347,6 +2395,30 @@ export default function HomePage() {
                         placeholder="Escribe aquí la respuesta correcta..."
                         className="min-h-28 w-full rounded-xl border p-3 text-sm"
                       />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-bold">
+                        Recurso multimedia
+                      </label>
+                      <select
+                        value={editingTestMediaUrl}
+                        onChange={(event) => {
+                          const asset = mediaAssets.find((item) => item.url === event.target.value);
+                          setEditingTestMediaUrl(event.target.value);
+                          setEditingTestMediaName(asset?.name || "");
+                        }}
+                        className="w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm"
+                      >
+                        <option value="">Sin recurso seleccionado</option>
+                        {mediaAssets.map((asset) => (
+                          <option key={asset.url} value={asset.url}>{asset.name}</option>
+                        ))}
+                      </select>
+                      {mediaAssets.length === 0 && (
+                        <p className="mt-2 text-xs text-[#829487]">
+                          Sube recursos desde la Biblioteca multimedia para poder seleccionarlos aquí.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
