@@ -1,0 +1,170 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { signInAnonymously } from "firebase/auth";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  where,
+} from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+
+type SessionStatus = "waiting" | "live" | "finished";
+type Phase = "introduction" | "test" | "solution";
+
+export default function TvPage() {
+  const [sessionCode, setSessionCode] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [status, setStatus] = useState<SessionStatus>("waiting");
+  const [phase, setPhase] = useState<Phase | null>(null);
+  const [test, setTest] = useState<{
+    name: string;
+    type: string;
+    description: string;
+    content: string;
+    solution: string;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!sessionId) return;
+
+    return onSnapshot(
+      doc(db, "sessions", sessionId),
+      (snapshot) => {
+        const data = snapshot.data();
+        if (!data) return;
+
+        if (data.status === "waiting" || data.status === "live" || data.status === "finished") {
+          setStatus(data.status);
+        }
+        if (data.activePhase === "introduction" || data.activePhase === "test" || data.activePhase === "solution") {
+          setPhase(data.activePhase);
+        } else {
+          setPhase(null);
+        }
+
+        if (!data.activeTestId || !data.contestId) {
+          setTest(null);
+          return;
+        }
+
+        void getDoc(doc(db, "contests", data.contestId, "tests", data.activeTestId)).then(
+          (testSnapshot) => {
+            if (!testSnapshot.exists()) return;
+            const testData = testSnapshot.data();
+            setTest({
+              name: testData.name || "Prueba activa",
+              type: testData.type || "",
+              description: testData.description || "",
+              content: testData.content || "",
+              solution: testData.solution || "",
+            });
+          },
+        );
+      },
+      () => setError("Se perdió la conexión con la sesión."),
+    );
+  }, [sessionId]);
+
+  async function connectToSession(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sessionCode.length !== 6) return;
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await signInAnonymously(auth);
+      const sessionSnapshot = await getDocs(
+        query(
+          collection(db, "sessions"),
+          where("accessCode", "==", sessionCode),
+          where("status", "in", ["waiting", "live"]),
+        ),
+      );
+      const session = sessionSnapshot.docs[0];
+
+      if (!session) {
+        setError("No encontramos una sesión abierta con ese código.");
+        return;
+      }
+
+      setSessionId(session.id);
+    } catch (connectError) {
+      console.error(connectError);
+      setError("No se pudo conectar con la sesión.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!sessionId) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#173F32] px-5 text-[#F6EEDC]">
+        <form onSubmit={connectToSession} className="w-full max-w-md rounded-3xl bg-white/10 p-8 text-center backdrop-blur">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8BE50] text-3xl">🎬</div>
+          <p className="mt-6 text-xs font-black uppercase tracking-widest text-[#9BB6A0]">¡Noshe de Trivia!</p>
+          <h1 className="mt-2 text-3xl font-black">Pantalla de proyección</h1>
+          <p className="mt-3 text-sm text-[#D7E1D8]">Introduce el código de la sesión que quieres mostrar.</p>
+          <input
+            required
+            value={sessionCode}
+            onChange={(event) => setSessionCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+            inputMode="numeric"
+            placeholder="000000"
+            className="mt-7 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-4 text-center text-3xl font-black tracking-[0.3em] text-white outline-none placeholder:text-white/30"
+          />
+          <button
+            type="submit"
+            disabled={busy || sessionCode.length !== 6}
+            className="mt-4 w-full rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] disabled:opacity-40"
+          >
+            {busy ? "Conectando..." : "Conectar pantalla"}
+          </button>
+          {error && <p className="mt-4 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">{error}</p>}
+        </form>
+      </main>
+    );
+  }
+
+  const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : "Solución";
+  const phaseContent = phase === "solution" ? test?.solution : phase === "test" ? test?.content : test?.description;
+
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#173F32] px-8 py-12 text-center text-[#F6EEDC]">
+      {status === "waiting" && (
+        <>
+          <span className="text-7xl">🎉</span>
+          <p className="mt-8 text-sm font-black uppercase tracking-[0.3em] text-[#9BB6A0]">Sesión preparada</p>
+          <h1 className="mt-4 text-5xl font-black md:text-7xl">¡Enseguida empezamos!</h1>
+          <p className="mt-5 max-w-2xl text-xl text-[#D7E1D8]">El presentador está preparando la primera prueba.</p>
+        </>
+      )}
+
+      {status === "live" && test && (
+        <div className="w-full max-w-5xl">
+          <p className="text-sm font-black uppercase tracking-[0.3em] text-[#E8BE50]">{phaseLabel}</p>
+          <h1 className="mt-5 text-5xl font-black md:text-8xl">{test.name}</h1>
+          {test.type && <p className="mt-4 text-lg text-[#9BB6A0]">{test.type}</p>}
+          <div className="mx-auto mt-12 max-w-4xl rounded-[2rem] bg-[#E8BE50] px-8 py-12 text-3xl font-black text-[#173F32] shadow-2xl md:text-5xl">
+            {phaseContent || "El presentador está preparando esta fase."}
+          </div>
+        </div>
+      )}
+
+      {status === "finished" && (
+        <>
+          <span className="text-7xl">🏆</span>
+          <h1 className="mt-8 text-5xl font-black md:text-7xl">¡Gracias por jugar!</h1>
+          <p className="mt-5 text-xl text-[#D7E1D8]">La sesión ha terminado.</p>
+        </>
+      )}
+    </main>
+  );
+}

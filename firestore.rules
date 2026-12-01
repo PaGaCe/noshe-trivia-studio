@@ -31,7 +31,10 @@ service cloud.firestore {
     match /sessions/{sessionId} {
       allow create: if signedIn() && request.resource.data.hostId == request.auth.uid;
       allow read: if signedIn()
-        && (resource.data.hostId == request.auth.uid || resource.data.status == 'waiting');
+        && (resource.data.hostId == request.auth.uid
+          || resource.data.status == 'waiting'
+          || resource.data.status == 'live'
+          || resource.data.status == 'finished');
       allow update, delete: if signedIn() && resource.data.hostId == request.auth.uid;
     }
 
@@ -60,7 +63,12 @@ service cloud.firestore {
     }
 
     match /sessions/{sessionId}/answers/{answerId} {
-      allow read, write: if signedIn()
+      allow read: if signedIn()
+        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;
+      allow create: if signedIn()
+        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'live'
+        && request.resource.data.authUid == request.auth.uid;
+      allow update, delete: if signedIn()
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;
     }
 

@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signInAnonymously } from "firebase/auth";
 import {
   addDoc,
   collection,
+  doc,
+  getDoc,
   getDocs,
+  onSnapshot,
   query,
   serverTimestamp,
   where,
@@ -23,6 +26,84 @@ export default function JoinPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [sessionStatus, setSessionStatus] = useState<"waiting" | "live" | "finished">("waiting");
+  const [joined, setJoined] = useState(false);
+  const [activeTest, setActiveTest] = useState<{
+    name: string;
+    type: string;
+    description: string;
+    content: string;
+    solution: string;
+  } | null>(null);
+  const [activePhase, setActivePhase] = useState("introduction");
+  const [participationMode, setParticipationMode] = useState("team");
+  const [answer, setAnswer] = useState("");
+  const [answerSent, setAnswerSent] = useState(false);
+
+  useEffect(() => {
+    if (!sessionId) return;
+
+    return onSnapshot(
+      doc(db, "sessions", sessionId),
+      (snapshot) => {
+        const data = snapshot.data();
+        const status = data?.status;
+        if (status === "waiting" || status === "live" || status === "finished") {
+          setSessionStatus(status);
+        }
+        if (data?.activePhase) setActivePhase(data.activePhase);
+        if (data?.settings?.participationMode) {
+          setParticipationMode(data.settings.participationMode);
+        }
+
+        if (!data?.activeTestId || !data?.contestId) {
+          setActiveTest(null);
+          return;
+        }
+
+        void getDoc(doc(db, "contests", data.contestId, "tests", data.activeTestId)).then(
+          (testSnapshot) => {
+            if (!testSnapshot.exists()) return;
+            const test = testSnapshot.data();
+            setActiveTest({
+              name: test.name || "Prueba activa",
+              type: test.type || "",
+              description: test.description || "",
+              content: test.content || "",
+              solution: test.solution || "",
+            });
+            setAnswer("");
+            setAnswerSent(false);
+          },
+        );
+      },
+      () => setError("Se perdió la conexión con la sesión."),
+    );
+  }, [sessionId]);
+
+  async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!answer.trim() || !sessionId || !auth.currentUser || answerSent) return;
+
+    setBusy(true);
+    try {
+      await addDoc(collection(db, "sessions", sessionId, "answers"), {
+        sessionId,
+        authUid: auth.currentUser.uid,
+        value: answer.trim(),
+        submittedAt: serverTimestamp(),
+        reviewed: false,
+      });
+      setAnswerSent(true);
+      setMessage("Respuesta enviada. Espera la decisión del presentador.");
+    } catch (submitError) {
+      console.error(submitError);
+      setError("No se pudo enviar la respuesta.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function joinSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,6 +155,8 @@ export default function JoinPage() {
         },
       );
 
+      setSessionId(sessionDocument.id);
+      setJoined(true);
       setMessage("Te has unido correctamente. Espera las instrucciones del presentador.");
     } catch (joinError) {
       console.error(joinError);
@@ -138,6 +221,65 @@ export default function JoinPage() {
             {busy ? "Entrando..." : "Unirme a la sesión"}
           </button>
         </form>
+
+        {joined && (
+          <div className="mt-6 rounded-2xl bg-[#173F32] p-5 text-left text-[#F6EEDC]">
+            <p className="text-[10px] font-black uppercase tracking-widest text-[#9BB6A0]">
+              Estado de la sesión
+            </p>
+            <p className="mt-2 text-xl font-black">
+              {sessionStatus === "waiting"
+                ? "Esperando al presentador"
+                : sessionStatus === "live"
+                  ? "¡La sesión está en directo!"
+                  : "Sesión finalizada"}
+            </p>
+            <p className="mt-2 text-xs leading-relaxed text-[#D7E1D8]">
+              Esta pantalla se actualizará automáticamente cuando cambie el estado del concurso.
+            </p>
+          </div>
+        )}
+
+        {joined && sessionStatus === "live" && activeTest && (
+          <section className="mt-5 rounded-2xl border border-[#173F32]/10 bg-[#E8BE50] p-5 text-left">
+            <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
+              {activePhase === "solution" ? "Solución" : activePhase === "test" ? "Prueba activa" : "Introducción"}
+            </p>
+            <h2 className="mt-2 text-2xl font-black">{activeTest.name}</h2>
+            {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
+            <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
+              {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content : activeTest.description}
+            </p>
+
+            {activePhase === "test" && participationMode !== "oral" && (
+              <form onSubmit={submitAnswer} className="mt-5">
+                <label className="block text-xs font-black uppercase tracking-wider text-[#6F5A20]">
+                  Tu respuesta
+                  <textarea
+                    required
+                    value={answer}
+                    onChange={(event) => setAnswer(event.target.value)}
+                    disabled={answerSent}
+                    placeholder="Escribe tu respuesta..."
+                    className="mt-2 min-h-24 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy || answerSent || !answer.trim()}
+                  className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
+                >
+                  {answerSent ? "Respuesta enviada" : busy ? "Enviando..." : "Enviar respuesta"}
+                </button>
+              </form>
+            )}
+            {activePhase === "test" && participationMode === "oral" && (
+              <p className="mt-5 rounded-xl bg-white/50 p-3 text-xs font-bold text-[#4C472B]">
+                Esta prueba se responde de forma oral. Espera las indicaciones del presentador.
+              </p>
+            )}
+          </section>
+        )}
 
         {(message || error) && (
           <p className={`mt-4 rounded-xl p-3 text-xs font-bold ${message ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
