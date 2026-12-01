@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signInAnonymously } from "firebase/auth";
 import {
   addDoc,
@@ -45,6 +45,9 @@ export default function JoinPage() {
   const [activePhase, setActivePhase] = useState("introduction");
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
   const [transitionStyle, setTransitionStyle] = useState("Fundido suave");
+  const [mediaVolume, setMediaVolume] = useState(0.7);
+  const [mediaMuted, setMediaMuted] = useState(false);
+  const mediaRef = useRef<HTMLMediaElement | null>(null);
   const [participationMode, setParticipationMode] = useState("team");
   const [answer, setAnswer] = useState("");
   const [answerSent, setAnswerSent] = useState(false);
@@ -107,6 +110,8 @@ export default function JoinPage() {
         }
         setAnimationsEnabled(data?.settings?.ambience?.animations !== false);
         setTransitionStyle(data?.settings?.ambience?.transition || "Fundido suave");
+        setMediaVolume(Math.min(1, Math.max(0, Number(data?.settings?.ambience?.volume ?? 70) / 100)));
+        setMediaMuted(data?.settings?.ambience?.muted === true);
         setShowLeaderboard(data?.settings?.showLeaderboard !== false);
 
         if (!data?.activeTestId || !data?.contestId) {
@@ -136,6 +141,10 @@ export default function JoinPage() {
       () => setError("Se perdió la conexión con la sesión."),
     );
   }, [sessionId]);
+
+  useEffect(() => {
+    if (mediaRef.current) mediaRef.current.volume = mediaVolume;
+  }, [mediaVolume, activeTest?.mediaUrl]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -385,9 +394,9 @@ export default function JoinPage() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={activeTest.mediaUrl} alt={activeTest.mediaName || "Recurso de la prueba"} className="max-h-64 w-full rounded-lg object-contain" />
                 ) : activeTest.mediaType.startsWith("audio/") ? (
-                  <audio controls className="w-full" src={activeTest.mediaUrl} />
+                  <audio ref={(element) => { mediaRef.current = element; }} controls className="w-full" src={activeTest.mediaUrl} muted={mediaMuted} />
                 ) : (
-                  <video controls className="max-h-64 w-full rounded-lg" src={activeTest.mediaUrl} />
+                  <video ref={(element) => { mediaRef.current = element; }} controls className="max-h-64 w-full rounded-lg" src={activeTest.mediaUrl} muted={mediaMuted} />
                 )}
               </div>
             )}
