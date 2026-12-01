@@ -41,7 +41,7 @@ service cloud.firestore {
     match /sessions/{sessionId}/teams/{teamId} {
       allow read: if signedIn()
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
-          || resource.data.createdBy == request.auth.uid);
+          || get(/databases/$(database)/documents/sessions/$(sessionId)).data.status in ['waiting', 'live', 'finished']);
       allow create: if signedIn()
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'waiting'
         && request.resource.data.createdBy == request.auth.uid;

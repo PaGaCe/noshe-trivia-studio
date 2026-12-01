@@ -176,6 +176,7 @@ export default function HomePage() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [contestsLoading, setContestsLoading] = useState(false);
   const [contests, setContests] = useState(initialContests);
   const [featuredId, setFeaturedId] = useState(1);
   const [showModal, setShowModal] = useState(false);
@@ -244,6 +245,7 @@ export default function HomePage() {
     let active = true;
 
     async function loadContests() {
+      setContestsLoading(true);
       try {
         const contestsQuery = query(
           collection(db, "contests"),
@@ -276,6 +278,8 @@ export default function HomePage() {
       } catch (error) {
         console.error(error);
         setAuthError("No se pudieron cargar tus concursos guardados.");
+      } finally {
+        setContestsLoading(false);
       }
     }
 
@@ -315,7 +319,18 @@ export default function HomePage() {
   }
 
   async function saveTest() {
-    if (!selectedTest || !editingTestName.trim()) return;
+    if (!selectedTest) {
+      setAuthError("Selecciona una prueba antes de guardarla.");
+      return;
+    }
+    if (!editingTestName.trim()) {
+      setAuthError("La prueba necesita un nombre.");
+      return;
+    }
+    if (!editingTestDuration || Number(editingTestDuration) < 1) {
+      setAuthError("La duración debe ser de al menos 1 minuto.");
+      return;
+    }
 
     const updatedTest: Test = {
       ...selectedTest,
@@ -361,7 +376,10 @@ export default function HomePage() {
   }
 
   async function addTest() {
-    if (!newTestName.trim()) return;
+    if (!newTestName.trim()) {
+      setAuthError("Escribe un nombre para la nueva prueba.");
+      return;
+    }
 
     const name = newTestName.trim();
     const order = tests.length;
@@ -894,9 +912,38 @@ export default function HomePage() {
             </div>
           </header>
 
+          <nav
+            aria-label="Navegación principal móvil"
+            className="flex gap-2 overflow-x-auto border-b border-[#173F32]/10 px-5 py-3 md:hidden"
+          >
+            {navigation.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.label}
+                  onClick={() => setActiveSection(item.label)}
+                  aria-current={activeSection === item.label ? "page" : undefined}
+                  className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold ${
+                    activeSection === item.label
+                      ? "bg-[#173F32] text-white"
+                      : "bg-white/60 text-[#718176]"
+                  }`}
+                >
+                  <Icon size={15} />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
           {authError && (
-            <div className="border-b border-[#C76D5B]/20 bg-[#FBE5DF] px-5 py-3 text-center text-xs font-bold text-[#9B4E3D] md:px-10">
+            <div role="alert" className="border-b border-[#C76D5B]/20 bg-[#FBE5DF] px-5 py-3 text-center text-xs font-bold text-[#9B4E3D] md:px-10">
               {authError}
+            </div>
+          )}
+          {contestsLoading && (
+            <div role="status" className="border-b border-[#173F32]/10 bg-[#DCE9DF] px-5 py-3 text-center text-xs font-bold text-[#37664B] md:px-10">
+              Cargando tus concursos guardados...
             </div>
           )}
 

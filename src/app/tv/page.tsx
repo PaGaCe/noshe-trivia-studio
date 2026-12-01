@@ -21,6 +21,8 @@ export default function TvPage() {
   const [sessionId, setSessionId] = useState("");
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
+  const [showScores, setShowScores] = useState(true);
+  const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [test, setTest] = useState<{
     name: string;
     type: string;
@@ -34,7 +36,7 @@ export default function TvPage() {
   useEffect(() => {
     if (!sessionId) return;
 
-    return onSnapshot(
+    const unsubscribeSession = onSnapshot(
       doc(db, "sessions", sessionId),
       (snapshot) => {
         const data = snapshot.data();
@@ -48,6 +50,7 @@ export default function TvPage() {
         } else {
           setPhase(null);
         }
+        setShowScores(data.settings?.showScoresOnTv !== false);
 
         if (!data.activeTestId || !data.contestId) {
           setTest(null);
@@ -70,6 +73,26 @@ export default function TvPage() {
       },
       () => setError("Se perdió la conexión con la sesión."),
     );
+
+    const unsubscribeTeams = onSnapshot(
+      collection(db, "sessions", sessionId, "teams"),
+      (snapshot) =>
+        setTeams(
+          snapshot.docs
+            .map((team) => ({
+              id: team.id,
+              name: team.data().name || "Equipo",
+              score: team.data().score || 0,
+            }))
+            .sort((first, second) => second.score - first.score),
+        ),
+      () => setError("No se pudo cargar el marcador."),
+    );
+
+    return () => {
+      unsubscribeSession();
+      unsubscribeTeams();
+    };
   }, [sessionId]);
 
   async function connectToSession(event: React.FormEvent<HTMLFormElement>) {
@@ -112,14 +135,17 @@ export default function TvPage() {
           <p className="mt-6 text-xs font-black uppercase tracking-widest text-[#9BB6A0]">¡Noshe de Trivia!</p>
           <h1 className="mt-2 text-3xl font-black">Pantalla de proyección</h1>
           <p className="mt-3 text-sm text-[#D7E1D8]">Introduce el código de la sesión que quieres mostrar.</p>
-          <input
-            required
-            value={sessionCode}
-            onChange={(event) => setSessionCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-            inputMode="numeric"
-            placeholder="000000"
-            className="mt-7 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-4 text-center text-3xl font-black tracking-[0.3em] text-white outline-none placeholder:text-white/30"
-          />
+          <label className="mt-7 block text-left text-xs font-black uppercase tracking-wider text-[#9BB6A0]">
+            Código de sesión
+            <input
+              required
+              value={sessionCode}
+              onChange={(event) => setSessionCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric"
+              placeholder="000000"
+              className="mt-2 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-4 text-center text-3xl font-black tracking-[0.3em] text-white outline-none placeholder:text-white/30"
+            />
+          </label>
           <button
             type="submit"
             disabled={busy || sessionCode.length !== 6}
@@ -138,6 +164,19 @@ export default function TvPage() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#173F32] px-8 py-12 text-center text-[#F6EEDC]">
+      {showScores && teams.length > 0 && (
+        <div className="absolute right-6 top-6 rounded-2xl bg-white/10 p-4 text-left backdrop-blur">
+          <p className="text-[10px] font-black uppercase tracking-widest text-[#9BB6A0]">Clasificación</p>
+          <div className="mt-2 space-y-1">
+            {teams.slice(0, 5).map((team, index) => (
+              <p key={team.id} className="flex min-w-48 justify-between gap-5 text-sm font-bold">
+                <span>{index + 1}. {team.name}</span>
+                <span className="text-[#E8BE50]">{team.score}</span>
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
       {status === "waiting" && (
         <>
           <span className="text-7xl">🎉</span>

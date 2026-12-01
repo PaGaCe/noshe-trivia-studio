@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ¡Noshe de Trivia! Studio
 
-## Getting Started
+Studio para crear, preparar y presentar concursos de trivia en eventos presenciales.
 
-First, run the development server:
+## Desarrollo local
+
+Requisitos: Node.js y npm.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abre [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Para probarlo desde otro dispositivo de la misma red:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run dev -- --hostname 0.0.0.0
+```
 
-## Learn More
+Después abre desde el móvil la IP del ordenador, por ejemplo `http://192.168.1.20:3000`.
 
-To learn more about Next.js, take a look at the following resources:
+## Variables de entorno
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Copia `.env.example` como `.env.local` y completa la configuración de la aplicación web de Firebase. `.env.local` está excluido de Git.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Firebase
 
-## Deploy on Vercel
+El proyecto utiliza Google Authentication para el Studio, Authentication anónima para participantes y pantallas, Cloud Firestore para los datos y Firebase Storage para futuros recursos multimedia.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Después de cambiar `firestore.rules`, publícalas desde Firebase Console en **Firestore Database → Rules**.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Authentication debe tener habilitados los proveedores **Google** y **Anonymous**. Para despliegues públicos, añade el dominio de Vercel en **Authentication → Settings → Authorized domains**.
+
+## Rutas disponibles
+
+- `/`: Studio.
+- `/join`: entrada de participantes mediante código o QR.
+- `/host`: control del presentador.
+- `/tv`: pantalla de proyección.
+
+## Comprobaciones
+
+```bash
+npm run lint
+npm exec -- tsc --noEmit
+npm run build
+```
+
+## Despliegue en Vercel
+
+Añade en el entorno **Production** las variables de `.env.local` y despliega:
+
+```bash
+vercel --prod
+```
+
+No subas `.env.local`, credenciales privadas ni cuentas de servicio al repositorio.
+
+## Estado actual
+
+La aplicación permite crear y editar concursos y pruebas, guardar la configuración en Firestore, abrir sesiones, generar QR, recibir participantes, activar pruebas, recibir respuestas y asignar puntos desde Host. La prueba simultánea con varios dispositivos y la auditoría final de producción siguen pendientes.

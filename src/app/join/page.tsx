@@ -23,12 +23,15 @@ export default function JoinPage() {
   );
   const [displayName, setDisplayName] = useState("");
   const [teamName, setTeamName] = useState("");
+  const [availableTeams, setAvailableTeams] = useState<{ id: string; name: string }[]>([]);
+  const [selectedTeamId, setSelectedTeamId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [sessionStatus, setSessionStatus] = useState<"waiting" | "live" | "finished">("waiting");
   const [joined, setJoined] = useState(false);
+  const [joinedTeamId, setJoinedTeamId] = useState<string | null>(null);
   const [activeTest, setActiveTest] = useState<{
     name: string;
     type: string;
@@ -40,6 +43,47 @@ export default function JoinPage() {
   const [participationMode, setParticipationMode] = useState("team");
   const [answer, setAnswer] = useState("");
   const [answerSent, setAnswerSent] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(true);
+  const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
+
+  useEffect(() => {
+    if (sessionCode.length !== 6) return;
+
+    let active = true;
+
+    async function loadAvailableTeams() {
+      try {
+        await signInAnonymously(auth);
+        const sessionSnapshot = await getDocs(
+          query(
+            collection(db, "sessions"),
+            where("accessCode", "==", sessionCode),
+            where("status", "==", "waiting"),
+          ),
+        );
+        const sessionDocument = sessionSnapshot.docs[0];
+        if (!sessionDocument) return;
+
+        const teamSnapshot = await getDocs(
+          collection(db, "sessions", sessionDocument.id, "teams"),
+        );
+        if (!active) return;
+        setAvailableTeams(
+          teamSnapshot.docs.map((team) => ({
+            id: team.id,
+            name: team.data().name || "Equipo",
+          })),
+        );
+      } catch (lookupError) {
+        console.error(lookupError);
+      }
+    }
+
+    loadAvailableTeams();
+    return () => {
+      active = false;
+    };
+  }, [sessionCode]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -56,6 +100,7 @@ export default function JoinPage() {
         if (data?.settings?.participationMode) {
           setParticipationMode(data.settings.participationMode);
         }
+        setShowLeaderboard(data?.settings?.showLeaderboard !== false);
 
         if (!data?.activeTestId || !data?.contestId) {
           setActiveTest(null);
@@ -82,6 +127,25 @@ export default function JoinPage() {
     );
   }, [sessionId]);
 
+  useEffect(() => {
+    if (!sessionId) return;
+
+    return onSnapshot(
+      collection(db, "sessions", sessionId, "teams"),
+      (snapshot) =>
+        setTeams(
+          snapshot.docs
+            .map((team) => ({
+              id: team.id,
+              name: team.data().name || "Equipo",
+              score: team.data().score || 0,
+            }))
+            .sort((first, second) => second.score - first.score),
+        ),
+      () => setError("No se pudo cargar la clasificación."),
+    );
+  }, [sessionId]);
+
   async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!answer.trim() || !sessionId || !auth.currentUser || answerSent) return;
@@ -91,6 +155,7 @@ export default function JoinPage() {
       await addDoc(collection(db, "sessions", sessionId, "answers"), {
         sessionId,
         authUid: auth.currentUser.uid,
+        teamId: joinedTeamId,
         value: answer.trim(),
         submittedAt: serverTimestamp(),
         reviewed: false,
@@ -129,7 +194,9 @@ export default function JoinPage() {
       }
 
       let teamId: string | null = null;
-      if (teamName.trim()) {
+      if (selectedTeamId) {
+        teamId = selectedTeamId;
+      } else if (teamName.trim()) {
         const team = await addDoc(
           collection(db, "sessions", sessionDocument.id, "teams"),
           {
@@ -156,6 +223,7 @@ export default function JoinPage() {
       );
 
       setSessionId(sessionDocument.id);
+      setJoinedTeamId(teamId);
       setJoined(true);
       setMessage("Te has unido correctamente. Espera las instrucciones del presentador.");
     } catch (joinError) {
@@ -185,7 +253,11 @@ export default function JoinPage() {
             Código de sesión
             <input
               value={sessionCode}
-              onChange={(event) => setSessionCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(event) => {
+                setSessionCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                setAvailableTeams([]);
+                setSelectedTeamId("");
+              }}
               inputMode="numeric"
               placeholder="000000"
               className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-[#F6EEDC] px-4 py-4 text-center text-2xl font-black tracking-[0.3em] outline-none focus:border-[#173F32]"
@@ -205,9 +277,25 @@ export default function JoinPage() {
 
           <label className="mt-4 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
             Equipo (opcional)
+            {availableTeams.length > 0 && (
+              <select
+                value={selectedTeamId}
+                onChange={(event) => {
+                  setSelectedTeamId(event.target.value);
+                  if (event.target.value) setTeamName("");
+                }}
+                className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none focus:border-[#173F32]"
+              >
+                <option value="">Crear un equipo nuevo</option>
+                {availableTeams.map((team) => (
+                  <option key={team.id} value={team.id}>{`Unirse a ${team.name}`}</option>
+                ))}
+              </select>
+            )}
             <input
               value={teamName}
               onChange={(event) => setTeamName(event.target.value)}
+              disabled={Boolean(selectedTeamId)}
               placeholder="Ej. Los Trivialistas"
               className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none focus:border-[#173F32]"
             />
@@ -238,6 +326,20 @@ export default function JoinPage() {
               Esta pantalla se actualizará automáticamente cuando cambie el estado del concurso.
             </p>
           </div>
+        )}
+
+        {joined && showLeaderboard && teams.length > 0 && (
+          <section className="mt-5 rounded-2xl bg-white/80 p-5 text-left">
+            <h2 className="text-lg font-black">Clasificación</h2>
+            <div className="mt-3 space-y-2">
+              {teams.map((team, index) => (
+                <div key={team.id} className="flex items-center justify-between rounded-xl bg-[#F6EEDC] px-3 py-2 text-sm font-bold">
+                  <span>{index + 1}. {team.name}</span>
+                  <span className="text-[#E77D62]">{team.score} pts</span>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
 
         {joined && sessionStatus === "live" && activeTest && (
@@ -282,7 +384,7 @@ export default function JoinPage() {
         )}
 
         {(message || error) && (
-          <p className={`mt-4 rounded-xl p-3 text-xs font-bold ${message ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
+          <p role={error ? "alert" : "status"} className={`mt-4 rounded-xl p-3 text-xs font-bold ${message ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
             {message || error}
           </p>
         )}

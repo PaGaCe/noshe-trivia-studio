@@ -3,10 +3,14 @@
 import { useEffect, useState } from "react";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "firebase/auth";
 import {
+  addDoc,
   collection,
   doc,
   getDocs,
+  increment,
+  onSnapshot,
   query,
+  serverTimestamp,
   updateDoc,
   where,
 } from "firebase/firestore";
@@ -22,6 +26,10 @@ type HostTest = {
 type SessionState = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "solution";
 
+type HostTeam = { id: string; name: string; score: number };
+type HostParticipant = { id: string; displayName: string; teamId: string | null; connected: boolean };
+type HostAnswer = { id: string; value: string; authUid: string; teamId: string | null; reviewed: boolean };
+
 export default function HostPage() {
   const [userId, setUserId] = useState("");
   const [sessionCode, setSessionCode] = useState("");
@@ -30,11 +38,64 @@ export default function HostPage() {
   const [activeTestId, setActiveTestId] = useState("");
   const [activePhase, setActivePhase] = useState<Phase | null>(null);
   const [tests, setTests] = useState<HostTest[]>([]);
+  const [teams, setTeams] = useState<HostTeam[]>([]);
+  const [participants, setParticipants] = useState<HostParticipant[]>([]);
+  const [answers, setAnswers] = useState<HostAnswer[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid || "")), []);
+
+  useEffect(() => {
+    if (!sessionId) return;
+
+    const unsubscribeTeams = onSnapshot(
+      collection(db, "sessions", sessionId, "teams"),
+      (snapshot) =>
+        setTeams(
+          snapshot.docs.map((team) => ({
+            id: team.id,
+            name: team.data().name || "Equipo",
+            score: team.data().score || 0,
+          })),
+        ),
+      () => setError("No se pudieron cargar los equipos."),
+    );
+    const unsubscribeParticipants = onSnapshot(
+      collection(db, "sessions", sessionId, "participants"),
+      (snapshot) =>
+        setParticipants(
+          snapshot.docs.map((participant) => ({
+            id: participant.id,
+            displayName: participant.data().displayName || "Participante",
+            teamId: participant.data().teamId || null,
+            connected: participant.data().connected !== false,
+          })),
+        ),
+      () => setError("No se pudieron cargar los participantes."),
+    );
+    const unsubscribeAnswers = onSnapshot(
+      collection(db, "sessions", sessionId, "answers"),
+      (snapshot) =>
+        setAnswers(
+          snapshot.docs.map((answer) => ({
+            id: answer.id,
+            value: answer.data().value || "",
+            authUid: answer.data().authUid || "",
+            teamId: answer.data().teamId || null,
+            reviewed: answer.data().reviewed === true,
+          })),
+        ),
+      () => setError("No se pudieron cargar las respuestas."),
+    );
+
+    return () => {
+      unsubscribeTeams();
+      unsubscribeParticipants();
+      unsubscribeAnswers();
+    };
+  }, [sessionId]);
 
   async function loadSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,10 +107,10 @@ export default function HostPage() {
 
     try {
       const sessionSnapshot = await getDocs(
-        query(collection(db, "sessions"), where("accessCode", "==", sessionCode)),
+        query(collection(db, "sessions"), where("hostId", "==", userId)),
       );
       const sessionDocument = sessionSnapshot.docs.find(
-        (candidate) => candidate.data().hostId === userId,
+        (candidate) => candidate.data().accessCode === sessionCode,
       );
 
       if (!sessionDocument) {
@@ -107,6 +168,49 @@ export default function HostPage() {
       setError("No se pudo actualizar la sesión.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function assignPoints(teamId: string, points: number) {
+    if (!sessionId || !userId) return;
+
+    setBusy(true);
+    setError("");
+    try {
+      await addDoc(collection(db, "sessions", sessionId, "scores"), {
+        sessionId,
+        teamId,
+        testId: activeTestId || null,
+        points,
+        note: "Asignación manual del presentador",
+        assignedBy: userId,
+        createdAt: serverTimestamp(),
+      });
+      await updateDoc(doc(db, "sessions", sessionId, "teams", teamId), {
+        score: increment(points),
+      });
+    } catch (scoreError) {
+      console.error(scoreError);
+      setError("No se pudieron asignar los puntos.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reviewAnswer(answer: HostAnswer, points: number) {
+    if (!sessionId) return;
+
+    try {
+      await updateDoc(doc(db, "sessions", sessionId, "answers", answer.id), {
+        reviewed: true,
+        awardedPoints: points,
+      });
+      if (answer.teamId && points !== 0) {
+        await assignPoints(answer.teamId, points);
+      }
+    } catch (reviewError) {
+      console.error(reviewError);
+      setError("No se pudo revisar la respuesta.");
     }
   }
 
@@ -215,11 +319,88 @@ export default function HostPage() {
                 ))}
               </div>
             </section>
+            <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+              <section className="rounded-3xl bg-white/80 p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-black">Marcador</h2>
+                    <p className="mt-1 text-xs text-[#829487]">Asigna puntos manualmente al equipo seleccionado.</p>
+                  </div>
+                  <span className="rounded-full bg-[#DCE9DF] px-3 py-1 text-xs font-black text-[#37664B]">{teams.length} equipos</span>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {teams.map((team) => (
+                    <div key={team.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
+                      <div>
+                        <h3 className="font-black">{team.name}</h3>
+                        <p className="mt-1 text-2xl font-black text-[#E77D62]">{team.score} <span className="text-xs text-[#829487]">puntos</span></p>
+                      </div>
+                      <div className="flex gap-2">
+                        {[1, 2, 5, 10].map((points) => (
+                          <button key={points} onClick={() => assignPoints(team.id, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                            +{points}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {teams.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay equipos conectados.</p>}
+                </div>
+              </section>
+
+              <section className="rounded-3xl bg-white/80 p-6">
+                <h2 className="text-xl font-black">Participantes</h2>
+                <p className="mt-1 text-xs text-[#829487]">{participants.length} personas en la sesión.</p>
+                <div className="mt-4 space-y-2">
+                  {participants.map((participant) => (
+                    <div key={participant.id} className="flex items-center justify-between rounded-xl bg-[#F6EEDC] px-3 py-3 text-sm">
+                      <span className="font-bold">{participant.displayName}</span>
+                      <span className={`text-[10px] font-black uppercase ${participant.connected ? "text-[#37664B]" : "text-[#9B4E3D]"}`}>
+                        {participant.connected ? "Conectado" : "Desconectado"}
+                      </span>
+                    </div>
+                  ))}
+                  {participants.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay participantes.</p>}
+                </div>
+              </section>
+            </div>
+            <section className="mt-5 rounded-3xl bg-white/80 p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-black">Respuestas recibidas</h2>
+                  <p className="mt-1 text-xs text-[#829487]">Revisa las respuestas y asigna puntos al equipo.</p>
+                </div>
+                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#96732D]">{answers.length} respuestas</span>
+              </div>
+              <div className="mt-4 space-y-3">
+                {answers.map((answer) => (
+                  <div key={answer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold">{answer.value}</p>
+                      <p className="mt-1 text-[10px] uppercase tracking-wider text-[#829487]">
+                        {answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Individual"}
+                        {answer.reviewed ? " · Revisada" : " · Pendiente"}
+                      </p>
+                    </div>
+                    {!answer.reviewed && (
+                      <div className="flex gap-2">
+                        {[0, 1, 2, 5].map((points) => (
+                          <button key={points} onClick={() => reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                            {points === 0 ? "No" : `+${points}`}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {answers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay respuestas.</p>}
+              </div>
+            </section>
           </div>
         )}
 
         {(message || error) && (
-          <p className={`mt-5 max-w-xl rounded-xl p-3 text-xs font-bold ${message ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
+          <p role={error ? "alert" : "status"} className={`mt-5 max-w-xl rounded-xl p-3 text-xs font-bold ${message ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
             {message || error}
           </p>
         )}
