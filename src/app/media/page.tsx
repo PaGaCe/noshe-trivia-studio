@@ -9,7 +9,7 @@ import {
   getMetadata,
   listAll,
   ref,
-  uploadBytes,
+  uploadBytesResumable,
 } from "firebase/storage";
 import { auth, storage } from "@/lib/firebase";
 
@@ -19,6 +19,7 @@ export default function MediaPage() {
   const [user, setUser] = useState<User | null>(null);
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -72,13 +73,35 @@ export default function MediaPage() {
     const file = event.target.files?.[0];
     if (!file || !user) return;
 
+    if (file.size > 50 * 1024 * 1024) {
+      setError("El archivo supera el límite de 50 MB.");
+      event.target.value = "";
+      return;
+    }
+
     setBusy(true);
+    setUploadProgress(0);
     setMessage("");
     setError("");
     try {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
       const storageReference = ref(storage, `users/${user.uid}/media/${Date.now()}-${safeName}`);
-      await uploadBytes(storageReference, file, { contentType: file.type });
+      await new Promise<void>((resolve, reject) => {
+        const uploadTask = uploadBytesResumable(storageReference, file, {
+          contentType: file.type,
+        });
+
+        uploadTask.on(
+          "state_changed",
+          (snapshot) => {
+            setUploadProgress(
+              Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100),
+            );
+          },
+          reject,
+          resolve,
+        );
+      });
       const [url, metadata] = await Promise.all([
         getDownloadURL(storageReference),
         getMetadata(storageReference),
@@ -93,6 +116,7 @@ export default function MediaPage() {
       setError("No se pudo subir el recurso. Comprueba las reglas de Storage.");
     } finally {
       setBusy(false);
+      setUploadProgress(0);
       event.target.value = "";
     }
   }
@@ -130,6 +154,17 @@ export default function MediaPage() {
         </div>
 
         {(message || error) && <p role={error ? "alert" : "status"} className={`mt-5 rounded-xl p-3 text-xs font-bold ${error ? "bg-[#FBE5DF] text-[#9B4E3D]" : "bg-[#DCE9DF] text-[#37664B]"}`}>{message || error}</p>}
+        {busy && (
+          <div className="mt-5" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}>
+            <div className="mb-1 flex justify-between text-xs font-bold text-[#718176]">
+              <span>Subiendo recurso...</span>
+              <span>{uploadProgress}%</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-[#DCE9DF]">
+              <div className="h-full rounded-full bg-[#173F32] transition-all" style={{ width: `${uploadProgress}%` }} />
+            </div>
+          </div>
+        )}
 
         {!user ? (
           <div className="mt-10 rounded-3xl bg-white/70 p-10 text-center">
