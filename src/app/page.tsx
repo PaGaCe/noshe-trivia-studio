@@ -213,6 +213,7 @@ export default function HomePage() {
     animations: true,
     transition: "Fundido suave",
     music: "Sin música seleccionada",
+    musicUrl: "",
     musicEnabled: false,
     soundEffects: true,
     volume: 70,
@@ -735,6 +736,8 @@ export default function HomePage() {
             muted: ambienceSettings.muted,
             animations: ambienceSettings.animations,
             transition: ambienceSettings.transition,
+            musicUrl: ambienceSettings.musicUrl,
+            musicEnabled: ambienceSettings.musicEnabled,
           },
         },
         createdAt: serverTimestamp(),
@@ -1871,23 +1874,30 @@ export default function HomePage() {
 
                           <div className="mt-4 flex flex-wrap items-center gap-3">
                             <select
-                              value={ambienceSettings.music}
+                              value={ambienceSettings.musicUrl}
                               onChange={(event) =>
-                                setAmbienceSettings((previous) => ({
-                                  ...previous,
-                                  music: event.target.value,
-                                  musicEnabled:
-                                    event.target.value !==
-                                    "Sin música seleccionada",
-                                }))
+                                setAmbienceSettings((previous) => {
+                                  const asset = mediaAssets.find((item) => item.url === event.target.value);
+                                  return {
+                                    ...previous,
+                                    music: asset?.name || "Sin música seleccionada",
+                                    musicUrl: asset?.url || "",
+                                    musicEnabled: Boolean(asset),
+                                  };
+                                })
                               }
                               className="min-w-0 flex-1 rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm font-bold"
                             >
-                              <option>Sin música seleccionada</option>
-                              <option>Presentación festiva (pendiente)</option>
-                              <option>Misterio y suspense (pendiente)</option>
-                              <option>Victoria final (pendiente)</option>
+                              <option value="">Sin música seleccionada</option>
+                              {mediaAssets.filter((asset) => asset.contentType.startsWith("audio/")).map((asset) => (
+                                <option key={asset.url} value={asset.url}>{asset.name}</option>
+                              ))}
                             </select>
+                            {mediaAssets.every((asset) => !asset.contentType.startsWith("audio/")) && (
+                              <button type="button" onClick={() => router.push("/media")} className="text-xs font-bold text-[#173F32] underline">
+                                Subir audio
+                              </button>
+                            )}
                             <button
                               onClick={() =>
                                 setAmbienceSettings((previous) => ({
@@ -1896,8 +1906,7 @@ export default function HomePage() {
                                 }))
                               }
                               disabled={
-                                ambienceSettings.music ===
-                                "Sin música seleccionada"
+                                !ambienceSettings.musicUrl
                               }
                               className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40"
                             >

@@ -26,7 +26,10 @@ export default function TvPage() {
   const [mediaMuted, setMediaMuted] = useState(false);
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
   const [transitionStyle, setTransitionStyle] = useState("Fundido suave");
+  const [backgroundMusicUrl, setBackgroundMusicUrl] = useState("");
+  const [backgroundMusicEnabled, setBackgroundMusicEnabled] = useState(false);
   const mediaRef = useRef<HTMLMediaElement>(null);
+  const backgroundMusicRef = useRef<HTMLAudioElement>(null);
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [test, setTest] = useState<{
     name: string;
@@ -63,6 +66,8 @@ export default function TvPage() {
         setMediaMuted(data.settings?.ambience?.muted === true);
         setAnimationsEnabled(data.settings?.ambience?.animations !== false);
         setTransitionStyle(data.settings?.ambience?.transition || "Fundido suave");
+        setBackgroundMusicUrl(data.settings?.ambience?.musicUrl || "");
+        setBackgroundMusicEnabled(data.settings?.ambience?.musicEnabled === true);
 
         if (!data.activeTestId || !data.contestId) {
           setTest(null);
@@ -112,6 +117,7 @@ export default function TvPage() {
 
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
+    if (backgroundMusicRef.current) backgroundMusicRef.current.volume = mediaVolume;
   }, [mediaVolume, test?.mediaUrl]);
 
   async function connectToSession(event: React.FormEvent<HTMLFormElement>) {
@@ -219,6 +225,20 @@ export default function TvPage() {
 
       {status === "live" && test && (
         <div className="w-full max-w-5xl">
+          {backgroundMusicUrl && backgroundMusicEnabled && (
+            <div className="mx-auto mb-6 flex max-w-md items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-left backdrop-blur">
+              <span className="text-xl" aria-hidden="true">🎵</span>
+              <audio
+                ref={backgroundMusicRef}
+                autoPlay
+                loop
+                controls
+                muted={mediaMuted}
+                src={backgroundMusicUrl}
+                className="min-w-0 flex-1"
+              />
+            </div>
+          )}
           <p className="text-sm font-black uppercase tracking-[0.3em] text-[#E8BE50]">{phaseLabel}</p>
           <h1 className="mt-5 text-5xl font-black md:text-8xl">{test.name}</h1>
           {test.type && <p className="mt-4 text-lg text-[#9BB6A0]">{test.type}</p>}
