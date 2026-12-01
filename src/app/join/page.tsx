@@ -61,7 +61,7 @@ export default function JoinPage() {
           query(
             collection(db, "sessions"),
             where("accessCode", "==", sessionCode),
-            where("status", "==", "waiting"),
+            where("status", "in", ["waiting", "live"]),
           ),
         );
         const sessionDocument = sessionSnapshot.docs[0];
@@ -189,13 +189,19 @@ export default function JoinPage() {
       const sessionQuery = query(
         collection(db, "sessions"),
         where("accessCode", "==", sessionCode),
-        where("status", "==", "waiting"),
+        where("status", "in", ["waiting", "live"]),
       );
       const sessionSnapshot = await getDocs(sessionQuery);
       const sessionDocument = sessionSnapshot.docs[0];
 
       if (!sessionDocument) {
         setError("No encontramos una sesión abierta con ese código.");
+        return;
+      }
+
+      const sessionData = sessionDocument.data();
+      if (sessionData.status === "live" && sessionData.settings?.allowLateJoin === false) {
+        setError("El presentador ha cerrado las incorporaciones a esta sesión.");
         return;
       }
 
