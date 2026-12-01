@@ -31,6 +31,8 @@ El proyecto utiliza Google Authentication para el Studio, Authentication anónim
 
 Después de cambiar `firestore.rules`, publícalas desde Firebase Console en **Firestore Database → Rules**.
 
+Después de cambiar `storage.rules`, publícalas en **Storage → Rules**. La biblioteca limita cada archivo a 50 MB y solo permite imágenes, audios y vídeos del usuario autenticado.
+
 Authentication debe tener habilitados los proveedores **Google** y **Anonymous**. Para despliegues públicos, añade el dominio de Vercel en **Authentication → Settings → Authorized domains**.
 
 ## Rutas disponibles
@@ -39,6 +41,7 @@ Authentication debe tener habilitados los proveedores **Google** y **Anonymous**
 - `/join`: entrada de participantes mediante código o QR.
 - `/host`: control del presentador.
 - `/tv`: pantalla de proyección.
+- `/media`: biblioteca de recursos multimedia del usuario.
 
 ## Comprobaciones
 

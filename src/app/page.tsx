@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { User } from "firebase/auth";
 import {
   GoogleAuthProvider,
@@ -172,6 +173,7 @@ const navigation = [
 ];
 
 export default function HomePage() {
+  const router = useRouter();
   const [activeSection, setActiveSection] = useState("Inicio");
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
@@ -814,7 +816,11 @@ export default function HomePage() {
               return (
                 <button
                   key={item.label}
-                  onClick={() => setActiveSection(item.label)}
+                  onClick={() =>
+                    item.label === "Recursos multimedia"
+                      ? router.push("/media")
+                      : setActiveSection(item.label)
+                  }
                   className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${
                     active
                       ? "bg-[#F6EEDC] text-[#173F32]"
@@ -921,7 +927,11 @@ export default function HomePage() {
               return (
                 <button
                   key={item.label}
-                  onClick={() => setActiveSection(item.label)}
+                  onClick={() =>
+                    item.label === "Recursos multimedia"
+                      ? router.push("/media")
+                      : setActiveSection(item.label)
+                  }
                   aria-current={activeSection === item.label ? "page" : undefined}
                   className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold ${
                     activeSection === item.label
