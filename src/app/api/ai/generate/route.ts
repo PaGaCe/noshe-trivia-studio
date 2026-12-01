@@ -18,6 +18,25 @@ function extractOutputText(payload: { output?: { content?: { text?: string }[] }
 }
 
 export async function POST(request: Request) {
+  const authorization = request.headers.get("authorization");
+  const firebaseApiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+  if (!authorization?.startsWith("Bearer ") || !firebaseApiKey) {
+    return NextResponse.json({ error: "Debes iniciar sesión para usar el Laboratorio IA." }, { status: 401 });
+  }
+
+  try {
+    const identityResponse = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseApiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: authorization.slice("Bearer ".length) }),
+    });
+    if (!identityResponse.ok) {
+      return NextResponse.json({ error: "La sesión ya no es válida. Vuelve a iniciar sesión." }, { status: 401 });
+    }
+  } catch {
+    return NextResponse.json({ error: "No se pudo validar la sesión del usuario." }, { status: 401 });
+  }
+
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json(
       { error: "El Laboratorio IA necesita configurar OPENAI_API_KEY en el servidor." },

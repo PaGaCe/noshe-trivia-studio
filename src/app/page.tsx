@@ -866,9 +866,11 @@ export default function HomePage() {
     setAiReview("");
     setAiOutput("");
     try {
+      const token = await authUser?.getIdToken();
+      if (!token) throw new Error("Inicia sesión con Google para usar el Laboratorio IA.");
       const response = await fetch("/api/ai/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           topic: aiTopic,
           mechanic: aiMechanic,
@@ -901,9 +903,11 @@ export default function HomePage() {
     setAiReviewBusy(true);
     setAiError("");
     try {
+      const token = await authUser?.getIdToken();
+      if (!token) throw new Error("Inicia sesión con Google para usar el Laboratorio IA.");
       const response = await fetch("/api/ai/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ mode: "review", content: aiOutput }),
       });
       const payload = (await response.json()) as { output?: string; error?: string };
@@ -921,9 +925,11 @@ export default function HomePage() {
     setAiMechanicBusy(true);
     setAiError("");
     try {
+      const token = await authUser?.getIdToken();
+      if (!token) throw new Error("Inicia sesión con Google para usar el Laboratorio IA.");
       const response = await fetch("/api/ai/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ mode: "mechanic", topic: aiTopic, difficulty: aiDifficulty }),
       });
       const payload = (await response.json()) as { output?: string; error?: string };
