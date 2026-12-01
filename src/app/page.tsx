@@ -1079,6 +1079,71 @@ export default function HomePage() {
     setActiveSection("Editor de prueba");
   }
 
+  async function saveAiQuestionsAsTests() {
+    const blocks = aiOutput
+      .split(/\n(?=\s*\d+[.)]\s)/)
+      .map((block) => block.trim())
+      .filter(Boolean);
+    if (blocks.length < 2 || !featured) {
+      setAiMessage("Necesito al menos dos preguntas numeradas y un concurso seleccionado.");
+      return;
+    }
+
+    const orderStart = tests.length;
+    const localTests = blocks.map((block, index) => {
+      const withoutNumber = block.replace(/^\s*\d+[.)]\s*/, "");
+      const answerMatch = withoutNumber.match(/\n\s*Respuesta:\s*([\s\S]*?)(?=\n\s*Explicación:|$)/i);
+      const explanationMatch = withoutNumber.match(/\n\s*Explicación:\s*([\s\S]*)$/i);
+      const content = withoutNumber.split(/\n\s*Respuesta:/i)[0].trim();
+      const solution = answerMatch?.[1]?.trim() || "";
+      const explanation = explanationMatch?.[1]?.trim();
+      const id = Date.now() + index;
+      return {
+        id,
+        name: `${aiTopic.trim().slice(0, 42)} · ${index + 1}`,
+        type: aiMechanic,
+        icon: "✨",
+        description: explanation || "Pregunta generada con el Laboratorio IA. Revisar antes de usar.",
+        duration: "5",
+        content,
+        solution,
+        order: orderStart + index,
+        firestoreId: undefined as string | undefined,
+      };
+    });
+
+    if (authUser && featured.firestoreId) {
+      try {
+        const batch = writeBatch(db);
+        localTests.forEach((test) => {
+          const testRef = doc(collection(db, "contests", featured.firestoreId!, "tests"));
+          test.firestoreId = testRef.id;
+          batch.set(testRef, {
+            name: test.name,
+            type: test.type,
+            icon: test.icon,
+            description: test.description,
+            duration: test.duration,
+            content: test.content,
+            solution: test.solution,
+            order: test.order,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+        batch.set(doc(db, "contests", featured.firestoreId), { testCount: orderStart + localTests.length, updatedAt: serverTimestamp() }, { merge: true });
+        await batch.commit();
+      } catch (error) {
+        console.error(error);
+        setAiError("No se pudieron guardar las preguntas separadas.");
+        return;
+      }
+    }
+
+    setTests((previous) => [...previous, ...localTests]);
+    setAiMessage(`${localTests.length} preguntas añadidas al concurso.`);
+  }
+
   return (
     <main className="min-h-screen bg-[#F6EEDC] text-[#173F32]">
       <div className="flex min-h-screen">
@@ -2857,6 +2922,7 @@ export default function HomePage() {
                           <button type="button" onClick={copyAiDraft} className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white">Copiar borrador</button>
                           <button type="button" onClick={reviewAiDraft} disabled={aiReviewBusy} className="rounded-xl border border-[#173F32]/15 px-4 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">{aiReviewBusy ? "Revisando..." : "Revisar calidad"}</button>
                           <button type="button" onClick={saveAiDraftAsTest} disabled={!featured} className="rounded-xl bg-[#E8BE50] px-4 py-2 text-xs font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40">Usar en una prueba</button>
+                          <button type="button" onClick={saveAiQuestionsAsTests} disabled={!featured} className="rounded-xl border border-[#E8BE50] px-4 py-2 text-xs font-black text-[#96732D] disabled:opacity-40">Separar preguntas</button>
                           {aiMessage && <span role="status" className="text-xs font-bold text-[#37664B]">{aiMessage}</span>}
                         </div>
                         {aiReview && <div className="mt-4 rounded-2xl border border-[#E8BE50]/60 bg-[#FFF8E6] p-5 text-sm leading-relaxed whitespace-pre-wrap"><p className="mb-2 text-xs font-black uppercase tracking-wider text-[#96732D]">Informe de revisión</p>{aiReview}</div>}
