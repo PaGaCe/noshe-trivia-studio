@@ -16,7 +16,7 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { isLogoGuessTest } from "@/lib/domain";
+import { isImageGuessTest } from "@/lib/domain";
 
 type HostTest = {
   id: string;
@@ -56,9 +56,9 @@ function publicTestForPhase(test: HostTest, phase: Phase) {
     type: test.type,
     description: test.description,
     content: test.content,
-    participationMode: isLogoGuessTest(test.name) ? "team" : test.participationMode,
-    isLogoGuess: isLogoGuessTest(test.name),
-    ...(isLogoGuessTest(test.name)
+    participationMode: isImageGuessTest(test.name) ? "team" : test.participationMode,
+    isImageGuess: isImageGuessTest(test.name),
+    ...(isImageGuessTest(test.name)
       ? {}
       : {
           mediaUrl: test.mediaUrl,
@@ -283,7 +283,7 @@ export default function HostPage() {
       !sessionId ||
       activePhase !== "test" ||
       !activeTest ||
-      !isLogoGuessTest(activeTest.name) ||
+      !isImageGuessTest(activeTest.name) ||
       teams.length === 0
     ) return;
 
@@ -301,7 +301,7 @@ export default function HostPage() {
       !sessionId ||
       activePhase !== "answers" ||
       !activeTest ||
-      !isLogoGuessTest(activeTest.name) ||
+      !isImageGuessTest(activeTest.name) ||
       orderedTeamAnswers.length === 0
     ) return;
 
@@ -470,7 +470,7 @@ export default function HostPage() {
                         })}
                         disabled={
                           busy ||
-                          (isLogoGuessTest(test.name) &&
+                          (isImageGuessTest(test.name) &&
                             (!test.logoMysteryImageUrl ||
                               !test.logoSolutionImageUrl ||
                               !test.solution.trim()))
@@ -493,7 +493,7 @@ export default function HostPage() {
                         {test.mediaName && <p className="mt-2 truncate px-1 text-xs text-[#829487]">{test.mediaName}</p>}
                       </div>
                     )}
-                    {isLogoGuessTest(test.name) && (
+                    {isImageGuessTest(test.name) && (
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         {[
                           { label: "Imagen por descubrir", url: test.logoMysteryImageUrl },
@@ -511,7 +511,7 @@ export default function HostPage() {
                         ))}
                         {(!test.logoMysteryImageUrl || !test.logoSolutionImageUrl || !test.solution.trim()) && (
                           <p className="text-xs font-bold text-[#9B4E3D] sm:col-span-2">
-                            Para activar esta prueba, selecciona las dos imágenes y escribe la marca correcta en el campo Solución.
+                            Para activar esta prueba, selecciona las dos imágenes y escribe la respuesta correcta en el campo Solución.
                           </p>
                         )}
                       </div>
@@ -519,7 +519,7 @@ export default function HostPage() {
                     {activeTestId === test.id && (
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
                         <div className="flex flex-wrap gap-2">
-                        {(["introduction", "test", ...(isLogoGuessTest(test.name) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
+                        {(["introduction", "test", ...(isImageGuessTest(test.name) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
@@ -530,12 +530,12 @@ export default function HostPage() {
                           </button>
                         ))}
                         </div>
-                        {isLogoGuessTest(test.name) && activePhase === "test" && (
+                        {isImageGuessTest(test.name) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Equipos que han respondido: {new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/{teams.length}. La pantalla avanzará sola cuando todos contesten.
                           </p>
                         )}
-                        {isLogoGuessTest(test.name) && activePhase === "answers" && (
+                        {isImageGuessTest(test.name) && activePhase === "answers" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}; después se revelará la solución.
                           </p>

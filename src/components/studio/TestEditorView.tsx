@@ -1,4 +1,9 @@
 import { testParticipationOptions } from "./data";
+import {
+  defaultImageGuessPrompt,
+  imageGuessKind,
+  isImageGuessTest,
+} from "@/lib/domain";
 import type { MediaAsset, Test, TestParticipationMode } from "./types";
 
 type TestEditorViewProps = {
@@ -68,6 +73,8 @@ export function TestEditorView({
   onBack,
   onSave,
 }: TestEditorViewProps) {
+  const imageGuess = imageGuessKind(editingTestName);
+
   return (
     <div className="space-y-6">
       <button
@@ -172,9 +179,9 @@ export function TestEditorView({
               Esta prueba puede usar su propia modalidad. Si eliges «Según el
               concurso», se aplicará la configuración general de Participantes.
             </p>
-            {editingTestName.trim().toLocaleLowerCase("es") === "tu logo me suena" ? (
+            {isImageGuessTest(editingTestName) ? (
               <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
-                👥 Por equipos — esta mecánica muestra las respuestas de cada equipo antes de revelar el logo.
+                👥 Por equipos — cada grupo responde antes de revelar la imagen y la solución.
               </p>
             ) : (
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -216,14 +223,18 @@ export function TestEditorView({
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>
             <label className="mb-2 block text-sm font-bold">
-              Pregunta o contenido
+              {imageGuess ? "Frase de la pregunta" : "Pregunta o contenido"}
             </label>
             <textarea
               value={editingTestContent}
               onChange={(event) =>
                 onEditingTestContentChange(event.target.value)
               }
-              placeholder="Escribe aquí el contenido de la prueba..."
+              placeholder={
+                imageGuess
+                  ? defaultImageGuessPrompt(editingTestName)
+                  : "Escribe aquí el contenido de la prueba..."
+              }
               className="min-h-40 w-full rounded-xl border p-3 text-sm"
             />
           </div>
@@ -328,18 +339,20 @@ export function TestEditorView({
               </div>
             )}
           </div>
-          {selectedTest?.name.trim().toLocaleLowerCase("es") === "tu logo me suena" && (
+          {isImageGuessTest(editingTestName) && (
             <div className="grid gap-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4 md:grid-cols-2">
               {[
                 {
-                  label: "Logo por descubrir",
-                  hint: "Se muestra durante la prueba, antes de responder.",
+                  label: imageGuess === "logo" ? "Logo por descubrir" : "Imagen por descubrir",
+                  hint: imageGuess === "logo"
+                    ? "Se muestra durante la prueba, antes de responder."
+                    : "Se muestra durante la prueba, antes de responder quién es.",
                   value: editingLogoMysteryImageUrl,
                   name: editingLogoMysteryImageName,
                   onChange: onEditingLogoMysteryImageChange,
                 },
                 {
-                  label: "Logo real (solución)",
+                  label: imageGuess === "logo" ? "Logo real (solución)" : "Imagen de solución",
                   hint: "Se revela al final, junto con la respuesta correcta.",
                   value: editingLogoSolutionImageUrl,
                   name: editingLogoSolutionImageName,

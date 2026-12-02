@@ -47,6 +47,7 @@ import type {
   TestParticipationMode,
 } from "@/components/studio/types";
 import { auth, db, storage } from "@/lib/firebase";
+import { defaultImageGuessPrompt, isImageGuessTest } from "@/lib/domain";
 
 export default function HomePage() {
   const router = useRouter();
@@ -317,7 +318,7 @@ export default function HomePage() {
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
       participationMode:
-        editingTestName.trim().toLocaleLowerCase("es") === "tu logo me suena"
+        isImageGuessTest(editingTestName)
           ? "team"
           : editingTestParticipationMode || undefined,
     };
@@ -668,7 +669,11 @@ export default function HomePage() {
     setEditingTestType(test.type);
     setEditingTestDescription(test.description);
     setEditingTestDuration(test.duration);
-    setEditingTestContent(test.content);
+    setEditingTestContent(
+      isImageGuessTest(test.name) && !test.content.trim()
+        ? defaultImageGuessPrompt(test.name)
+        : test.content,
+    );
     setEditingTestSolution(test.solution);
     setEditingTestParticipationMode(test.participationMode || "");
     setEditingTestMediaUrl(test.mediaUrl || "");

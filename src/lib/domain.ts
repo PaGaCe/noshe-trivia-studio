@@ -14,8 +14,23 @@ export type SessionStatus = "waiting" | "live" | "finished";
 
 export type LivePhase = "introduction" | "test" | "answers" | "solution";
 
-export function isLogoGuessTest(name: string) {
-  return name.trim().toLocaleLowerCase("es") === "tu logo me suena";
+export type ImageGuessKind = "logo" | "person";
+
+export function imageGuessKind(name: string): ImageGuessKind | null {
+  const normalizedName = name.trim().toLocaleLowerCase("es");
+  if (normalizedName === "tu logo me suena") return "logo";
+  if (normalizedName === "tiene los ojos de la madre") return "person";
+  return null;
+}
+
+export function isImageGuessTest(name: string) {
+  return imageGuessKind(name) !== null;
+}
+
+export function defaultImageGuessPrompt(name: string) {
+  return imageGuessKind(name) === "logo"
+    ? "¿Qué marca es?"
+    : "¿Quién es esta persona?";
 }
 
 export type FirestoreDate = string;

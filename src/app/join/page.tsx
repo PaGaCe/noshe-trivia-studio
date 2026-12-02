@@ -14,7 +14,7 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { isLogoGuessTest } from "@/lib/domain";
+import { defaultImageGuessPrompt, isImageGuessTest } from "@/lib/domain";
 
 function readParticipationMode(value: unknown) {
   return value === "team" || value === "individual" || value === "oral"
@@ -68,7 +68,7 @@ export default function JoinPage() {
     useState("team");
   const [testParticipationMode, setTestParticipationMode] = useState("");
   const participationMode =
-    activeTest && isLogoGuessTest(activeTest.name)
+    activeTest && isImageGuessTest(activeTest.name)
       ? "team"
       : testParticipationMode || sessionParticipationMode;
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
@@ -363,15 +363,15 @@ export default function JoinPage() {
       : transitionStyle === "Rebote divertido"
         ? "noshe-phase-transition-bounce"
         : "noshe-phase-transition";
-  const logoTest = isLogoGuessTest(activeTest?.name || "");
-  const phaseMediaUrl = logoTest
+  const imageGuess = isImageGuessTest(activeTest?.name || "");
+  const phaseMediaUrl = imageGuess
     ? activePhase === "test"
       ? activeTest?.logoMysteryImageUrl
       : activePhase === "solution"
         ? activeTest?.logoSolutionImageUrl
         : ""
     : activeTest?.mediaUrl;
-  const phaseMediaName = logoTest
+  const phaseMediaName = imageGuess
     ? activePhase === "test"
       ? activeTest?.logoMysteryImageName
       : activeTest?.logoSolutionImageName
@@ -511,9 +511,9 @@ export default function JoinPage() {
             {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
             {phaseMediaUrl && (
               <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
-                {logoTest || activeTest.mediaType.startsWith("image/") ? (
+                {imageGuess || activeTest.mediaType.startsWith("image/") ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={phaseMediaUrl} alt={phaseMediaName || (activePhase === "solution" ? "Logo real" : "Logo por descubrir")} className="max-h-64 w-full rounded-lg object-contain" />
+                  <img src={phaseMediaUrl} alt={phaseMediaName || (activePhase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className="max-h-64 w-full rounded-lg object-contain" />
                 ) : activeTest.mediaType.startsWith("audio/") ? (
                   <audio ref={(element) => { mediaRef.current = element; }} controls className="w-full" src={phaseMediaUrl} muted={mediaMuted} />
                 ) : (
@@ -521,7 +521,7 @@ export default function JoinPage() {
                 )}
               </div>
             )}
-            {activePhase === "answers" && logoTest ? (
+            {activePhase === "answers" && imageGuess ? (
               <div className="mt-5 space-y-3">
                 <h3 className="text-center text-lg font-black">Respuestas de los equipos</h3>
                 <ol className="space-y-2">
@@ -539,7 +539,7 @@ export default function JoinPage() {
               </div>
             ) : (
               <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
-                {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content || (logoTest ? "¿Qué marca es?" : "") : activeTest.description}
+                {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content || (imageGuess ? defaultImageGuessPrompt(activeTest.name) : "") : activeTest.description}
               </p>
             )}
 

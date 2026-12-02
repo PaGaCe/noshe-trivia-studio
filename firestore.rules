@@ -76,7 +76,8 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
         && request.resource.data.teamId
           == get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId
-        && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestData.isLogoGuess != true
+        && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestData.isImageGuess != true
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestData.isLogoGuess != true
           || (request.resource.data.teamId != null
             && answerId == request.resource.data.testId + '_' + request.resource.data.teamId));
       allow update, delete: if signedIn()

@@ -11,7 +11,7 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { isLogoGuessTest } from "@/lib/domain";
+import { defaultImageGuessPrompt, isImageGuessTest } from "@/lib/domain";
 
 type SessionStatus = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
@@ -330,21 +330,21 @@ export default function TvPage() {
   }
 
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
-  const logoTest = isLogoGuessTest(test?.name || "");
+  const imageGuess = isImageGuessTest(test?.name || "");
   const phaseContent =
     phase === "solution"
       ? test?.solution
       : phase === "test"
-        ? test?.content || (logoTest ? "¿Qué marca es?" : "")
+        ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.name || "") : "")
         : test?.description;
-  const phaseMediaUrl = logoTest
+  const phaseMediaUrl = imageGuess
     ? phase === "test"
       ? test?.logoMysteryImageUrl
       : phase === "solution"
         ? test?.logoSolutionImageUrl
         : ""
     : test?.mediaUrl;
-  const phaseMediaName = logoTest
+  const phaseMediaName = imageGuess
     ? phase === "test"
       ? test?.logoMysteryImageName
       : test?.logoSolutionImageName
@@ -446,9 +446,9 @@ export default function TvPage() {
           {test.type && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
           {phaseMediaUrl && (
             <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] bg-black/20 p-3 shadow-2xl">
-              {logoTest || test.mediaType.startsWith("image/") ? (
+              {imageGuess || test.mediaType.startsWith("image/") ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Logo real" : "Logo por descubrir")} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
+                <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
               ) : test.mediaType.startsWith("audio/") ? (
                 <audio ref={(element) => { mediaRef.current = element; }} controls className="mx-auto w-full max-w-2xl" src={phaseMediaUrl} muted={mediaMuted} />
               ) : (
@@ -456,9 +456,9 @@ export default function TvPage() {
               )}
             </div>
           )}
-          {phase === "answers" && logoTest ? (
+          {phase === "answers" && imageGuess ? (
             <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl px-8 py-8 text-left`} style={phasePanelStyle}>
-              <h2 className="text-center text-3xl font-black md:text-5xl">¿Qué marcas han dicho?</h2>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los equipos</h2>
               <ol className="mt-7 space-y-3">
                 {displayedAnswers.map((answer, index) => (
                   <li key={answer.id} className={`${phaseTransitionClass} flex items-center gap-4 rounded-2xl bg-black/10 px-5 py-4 text-2xl font-black md:text-3xl`}>

@@ -41,13 +41,15 @@ Desde **Laboratorio IA** puedes generar borradores de preguntas indicando tema, 
 
 Authentication debe tener habilitados los proveedores **Google** y **Anonymous**. Para despliegues públicos, añade el dominio de Vercel en **Authentication → Settings → Authorized domains**.
 
-## Prueba piloto: «Tu logo me suena»
+## Mecánicas de identificación por imagen
 
-1. En el editor de la prueba, abre **Contenido** y selecciona una imagen de la biblioteca para «Logo por descubrir» y otra para «Logo real (solución)». Escribe la marca en el campo **Solución**.
-2. Guarda la prueba y crea una sesión desde Studio.
-3. Abre `/host` con el código de sesión y `/tv` para la proyección. Los participantes entran desde `/join` y deben elegir un equipo.
-4. En Host, activa «Tu logo me suena» y pulsa **Prueba**. Los móviles muestran el logo por descubrir y permiten enviar la respuesta del equipo.
-5. Al recibir una respuesta de cada equipo, Host y TV pasan a **Respuestas**: se muestra la primera respuesta de cada equipo, en orden de envío, con una pausa animada entre respuestas. Después se revela automáticamente la imagen real y la solución.
+«Tu logo me suena» y «Tiene los ojos de la madre» usan el mismo flujo: una imagen por descubrir, una pregunta editable, respuestas por equipo y una imagen de solución.
+
+1. En el editor, abre **Contenido**. Escribe la frase que verán los equipos; por ejemplo, «¿Qué marca es?» o «¿Quién es esta persona?».
+2. Selecciona la imagen por descubrir y la imagen de solución desde la biblioteca. Escribe la respuesta correcta en **Solución**.
+3. Guarda la prueba y crea una sesión desde Studio.
+4. Abre `/host` con el código de sesión y `/tv` para la proyección. Los participantes entran desde `/join` y deben elegir un equipo.
+5. Activa la prueba y pulsa **Prueba**. Al recibir una respuesta de cada equipo, Host y TV pasan a **Respuestas**: aparece la primera respuesta de cada equipo en orden de envío, con una pausa animada. Después se revelan la imagen y la solución correspondientes.
 
 Las respuestas quedan ocultas a los participantes hasta la fase de revelación. Tras modificar `firestore.rules`, publica las reglas en Firebase Console (**Firestore Database → Rules**) antes de probar la lectura en TV y móviles.
 
