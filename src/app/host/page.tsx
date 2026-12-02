@@ -60,7 +60,6 @@ const [showAnswers, setShowAnswers] = useState(false);
   const [message, setMessage] = useState("");
 const [solutionIndex, setSolutionIndex] = useState(0);
 const [fadeOpacity, setFadeOpacity] = useState(1);
-const [showAnswers, setShowAnswers] = useState(false);
 
   useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid || "")), []);
 
