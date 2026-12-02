@@ -117,6 +117,7 @@ export default function TvPage() {
   const [accessCode, setAccessCode] = useState("");
   const [contestName, setContestName] = useState("");
   const [showJoinQr, setShowJoinQr] = useState(false);
+  const [showWelcomeScreen, setShowWelcomeScreen] = useState(false);
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
   const [activeTestId, setActiveTestId] = useState("");
@@ -186,6 +187,7 @@ export default function TvPage() {
         setAccessCode(data.accessCode || "");
         setContestName(data.contestName || "");
         setShowJoinQr(data.showJoinQr === true);
+        setShowWelcomeScreen(data.showWelcomeScreen === true);
         setAnswerRevealIndex(Math.max(0, Number(data.answerRevealIndex) || 0));
         setShowScores(data.settings?.showScoresOnTv !== false);
         setDesign(readDesignSettings(data.settings?.design));
@@ -522,7 +524,68 @@ export default function TvPage() {
           </div>
         </div>
       )}
-      {status === "waiting" && (
+      {status === "waiting" && showWelcomeScreen && (
+        <section
+          aria-label="Bienvenida al concurso"
+          className="absolute inset-0 z-0 isolate flex min-h-screen flex-col items-center overflow-hidden bg-[#FCFCE7] px-5 text-center text-[#3D704F]"
+        >
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-70"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(23,63,50,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(23,63,50,0.08) 1px, transparent 1px)",
+              backgroundSize: "60px 60px",
+            }}
+          />
+          <div aria-hidden="true" className="absolute -left-32 bottom-[-8rem] h-80 w-80 rounded-full bg-[#FFE49A]" />
+          <div aria-hidden="true" className="absolute -right-36 -top-20 h-[30rem] w-[30rem] rounded-full bg-[#FFE49A]" />
+          <Image
+            aria-hidden="true"
+            src="/images/bienvenida-tv/mascota-rosa.png"
+            alt=""
+            width={654}
+            height={874}
+            sizes="(max-width: 768px) 48vw, 36vw"
+            className="absolute -bottom-[12vh] left-[-3vw] z-0 h-[68vh] max-h-[42rem] w-auto max-w-[48vw] object-contain object-bottom mix-blend-multiply md:left-[3vw] md:max-w-[36vw]"
+          />
+          <Image
+            aria-hidden="true"
+            src="/images/bienvenida-tv/mascota-azul.png"
+            alt=""
+            width={803}
+            height={944}
+            sizes="(max-width: 768px) 48vw, 40vw"
+            className="absolute -bottom-[10vh] right-[-8vw] z-0 h-[82vh] max-h-[52rem] w-auto max-w-[48vw] object-contain object-bottom mix-blend-multiply md:right-[-5vw] md:max-w-[40vw]"
+          />
+
+          <div className="relative z-10 mx-auto w-full max-w-5xl pt-[12vh]">
+            <h1 className="text-5xl font-black leading-[0.92] tracking-tight md:text-7xl">
+              <span className="block">¡Bienvenidos a</span>
+              <span className="mt-2 block">Noshe de Trivia!</span>
+            </h1>
+            <p className="mx-auto mt-[9vh] max-w-2xl px-2 text-base font-bold leading-relaxed text-[#111111] md:text-2xl">
+              *No vale insultar al presentador. Competir no para ganar,
+              <span className="block">sino para evitar perder.</span>
+            </p>
+            <svg
+              aria-hidden="true"
+              className="mx-auto mt-5 w-48 text-[#F29A9E] md:w-56"
+              viewBox="0 0 220 50"
+              fill="none"
+            >
+              <path
+                d="M5 33c11 0 18-21 29-21s13 21 25 21 13-21 26-21 13 21 26 21 14-21 27-21 12 21 24 21 15-21 28-21 13 21 25 21"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeWidth="9"
+              />
+            </svg>
+          </div>
+        </section>
+      )}
+
+      {status === "waiting" && !showWelcomeScreen && (
         <section
           aria-label="Sala de espera del concurso"
           className="absolute inset-0 z-0 flex min-h-screen flex-col items-center overflow-hidden bg-[#FCFCE7] px-5 text-center text-[#173F32]"
@@ -705,24 +768,26 @@ export default function TvPage() {
               </ol>
               {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">Preparando las respuestas…</p>}
             </div>
-          ) : (
+          ) : wordChainTest && (phase === "test" || phase === "solution") ? (
             <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
-              {wordChainTest && (phase === "test" || phase === "solution") ? (
-                <WordChainPresentation
-                  content={test.content}
-                  solution={test.solution}
-                  revealSolution={phase === "solution"}
-                />
-              ) : orderingTest && phase === "solution" ? (
-                <LetterSequencePresentation
-                  value={test.solution}
-                  className="text-4xl md:text-6xl"
-                />
-              ) : (
-                phaseContent || "El presentador está preparando esta fase."
-              )}
+              <WordChainPresentation
+                content={test.content}
+                solution={test.solution}
+                revealSolution={phase === "solution"}
+              />
             </div>
-          )}
+          ) : orderingTest && phase === "solution" ? (
+            <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
+              <LetterSequencePresentation
+                value={test.solution}
+                className="text-4xl md:text-6xl"
+              />
+            </div>
+          ) : phaseContent ? (
+            <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
+              {phaseContent}
+            </div>
+          ) : null}
         </div>
       )}
 

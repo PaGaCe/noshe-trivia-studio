@@ -118,6 +118,7 @@ export default function HostPage() {
   const [autoSessionCode, setAutoSessionCode] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [showJoinQr, setShowJoinQr] = useState(false);
+  const [showWelcomeScreen, setShowWelcomeScreen] = useState(false);
   const [sessionStatus, setSessionStatus] = useState<SessionState>("waiting");
   const [activeTestId, setActiveTestId] = useState("");
   const [activePhase, setActivePhase] = useState<Phase | null>(null);
@@ -254,6 +255,7 @@ export default function HostPage() {
       setSessionCode(code);
       setSessionStatus(session.status);
       setShowJoinQr(session.showJoinQr === true);
+      setShowWelcomeScreen(session.showWelcomeScreen === true);
       setActiveTestId(session.activeTestId || "");
       setActivePhase(session.activePhase || null);
       setAnswerRevealIndex(Number(session.answerRevealIndex) || 0);
@@ -307,6 +309,7 @@ export default function HostPage() {
   const updateSession = useCallback(async (updates: {
     status?: SessionState;
     showJoinQr?: boolean;
+    showWelcomeScreen?: boolean;
     activeTestId?: string | null;
     activePhase?: Phase | null;
     activeTestData?: Record<string, unknown>;
@@ -323,6 +326,7 @@ export default function HostPage() {
       });
       if (updates.status) setSessionStatus(updates.status);
       if (updates.showJoinQr !== undefined) setShowJoinQr(updates.showJoinQr);
+      if (updates.showWelcomeScreen !== undefined) setShowWelcomeScreen(updates.showWelcomeScreen);
       if (updates.activeTestId !== undefined) setActiveTestId(updates.activeTestId || "");
       if (updates.activePhase !== undefined) setActivePhase(updates.activePhase);
       if (updates.answerRevealIndex !== undefined) setAnswerRevealIndex(updates.answerRevealIndex);
@@ -486,7 +490,9 @@ export default function HostPage() {
             <section className="rounded-3xl bg-[#173F32] p-6 text-[#F6EEDC]">
               <p className="text-[10px] font-black uppercase tracking-widest text-[#9BB6A0]">Sesión {sessionCode}</p>
               <h2 className="mt-2 text-3xl font-black">
-                {sessionStatus === "waiting" ? "Esperando jugadores" : sessionStatus === "live" ? "En directo" : "Finalizada"}
+                {sessionStatus === "waiting"
+                  ? showWelcomeScreen ? "Bienvenida en TV" : "Esperando jugadores"
+                  : sessionStatus === "live" ? "En directo" : "Finalizada"}
               </h2>
               <p className="mt-2 text-sm text-[#D7E1D8]">{tests.length} pruebas disponibles.</p>
               <div className="mt-6 flex flex-wrap gap-2">
@@ -502,9 +508,24 @@ export default function HostPage() {
                 >
                   {showJoinQr ? "Ocultar QR en TV" : "Mostrar QR en TV"}
                 </button>
+                {sessionStatus === "waiting" && (
+                  <button
+                    onClick={() => updateSession({ showWelcomeScreen: !showWelcomeScreen })}
+                    disabled={busy}
+                    aria-pressed={showWelcomeScreen}
+                    className={`rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-40 ${
+                      showWelcomeScreen
+                        ? "bg-[#E8BE50] text-[#173F32]"
+                        : "border border-white/20 hover:bg-white/10"
+                    }`}
+                  >
+                    {showWelcomeScreen ? "Volver a sala de espera" : "Mostrar bienvenida en TV"}
+                  </button>
+                )}
                 <button
                   onClick={() => updateSession({
                     status: "finished",
+                    showWelcomeScreen: false,
                     activeTestId: null,
                     activePhase: null,
                     activeTestData: {},
@@ -547,6 +568,7 @@ export default function HostPage() {
                       <button
                         onClick={() => updateSession({
                           status: "live",
+                          showWelcomeScreen: false,
                           activeTestId: test.id,
                           activePhase: "introduction",
                           activeTestData: publicTestForPhase(test, "introduction"),

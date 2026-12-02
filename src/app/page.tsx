@@ -824,6 +824,7 @@ export default function HomePage() {
         hostId: authUser.uid,
         accessCode,
         status: "waiting",
+        showWelcomeScreen: false,
         activeTestId: null,
         activePhase: null,
         settings: {

@@ -64,6 +64,8 @@ Al abrir una sesión desde el editor del concurso, los enlaces **Abrir Host** y 
 Desde Host puedes alternar **Mostrar QR en TV / Ocultar QR en TV** en cualquier momento. TV presenta u oculta una pantalla con el QR de acceso y el código, superpuesta a la fase actual; así los participantes pueden incorporarse durante el concurso.
 
 Mientras la sesión espera, TV muestra el nombre del concurso junto a las tres ilustraciones del proyecto, sobre un fondo de cuadrícula en tonos crema, verde y amarillo.
+Desde Host se puede mostrar una pantalla de bienvenida antes de activar la primera prueba; al activar una prueba, TV pasa automáticamente a su introducción.
+Las fases de TV sin contenido configurado ya no muestran un mensaje de relleno.
 
 Las reglas de Firestore permiten incorporarse durante una sesión en directo solo cuando **Permitir incorporaciones tardías** esté activado, y respetan también la opción **Permitir crear equipos nuevos**. Publica los cambios de `firestore.rules` en Firebase Console (**Firestore Database → Rules**) para habilitar este comportamiento.
 
