@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { signInAnonymously } from "firebase/auth";
 import {
@@ -550,52 +551,31 @@ export default function TvPage() {
             </p>
           </div>
 
-          <div className="relative mt-auto h-[45vh] min-h-64 w-full max-w-6xl">
-            <svg
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-full w-full"
-              viewBox="0 0 1120 460"
-              preserveAspectRatio="xMidYMax meet"
-              fill="none"
-            >
-              <g>
-                <path d="M126 392c-34-4-77 11-126 43v25h225c10-40-26-63-99-68Z" fill="#FF9852" />
-                <path d="M145 358c29-32 31-73 14-99" stroke="#FF9852" strokeWidth="25" strokeLinecap="round" />
-                <path d="M150 270c-11-8-19-20-19-34" stroke="#FF9852" strokeWidth="20" strokeLinecap="round" />
-                <rect x="134" y="188" width="79" height="79" rx="8" transform="rotate(-42 134 188)" fill="#51D4D3" />
-                <ellipse cx="70" cy="359" rx="20" ry="25" fill="white" />
-                <ellipse cx="123" cy="359" rx="20" ry="25" fill="white" />
-                <ellipse cx="73" cy="361" rx="9" ry="13" fill="#111111" />
-                <ellipse cx="126" cy="361" rx="9" ry="13" fill="#111111" />
-                <path d="M83 405c13 12 30 12 43 0" stroke="#111111" strokeWidth="6" strokeLinecap="round" />
-                <circle cx="45" cy="397" r="13" fill="#E95C3F" />
-                <circle cx="151" cy="397" r="13" fill="#E95C3F" />
-              </g>
-
-              <g>
-                <path d="M426 278c-76-9-112-67-88-126" stroke="#FFBC59" strokeWidth="38" strokeLinecap="round" />
-                <path d="M695 280c79-12 111-65 89-122" stroke="#FFBC59" strokeWidth="38" strokeLinecap="round" />
-                <circle cx="339" cy="143" r="31" fill="#FFF0EE" />
-                <circle cx="782" cy="143" r="31" fill="#FFF0EE" />
-                <path d="m423 103 127-63 127 63-127 64-127-64Z" fill="#123E51" />
-                <path d="m469 126 81 15 81-15v41H469v-41Z" fill="#123E51" stroke="#0B2C3B" strokeWidth="6" />
-                <ellipse cx="550" cy="383" rx="204" ry="190" fill="#FFBC59" />
-                <path d="m445 281 56-10 48 10" stroke="#111111" strokeWidth="10" strokeLinecap="round" />
-                <path d="m607 281 48-10 56 10" stroke="#111111" strokeWidth="10" strokeLinecap="round" />
-                <path d="M487 316c29 51 98 62 128 0 5-10-2-21-14-20l-101 2c-12 0-19 9-13 18Z" fill="#111111" />
-                <path d="M514 345c22-17 63-17 86 0-9 25-27 37-44 37s-34-12-42-37Z" fill="#FF654D" />
-              </g>
-
-              <g>
-                <path d="M922 390c-27-50-19-107 21-141 38-33 113-35 152 0 33 29 37 94 13 151l-16 60H914l8-70Z" fill="#9CD967" />
-                <path d="M920 273c-27-20-24-56 4-70 2-38 50-54 76-29 17-44 77-46 97-4 38-1 57 42 32 69 25 24 7 63-28 63-20 34-66 37-91 8-29 25-77 8-79-29-31 7-51-26-31-48Z" fill="#29B778" />
-                <path d="M971 339c8-20 26-21 34 0m24 0c8-20 26-21 34 0" stroke="#111111" strokeWidth="7" strokeLinecap="round" />
-                <path d="M987 381c24 20 52 21 76 0" stroke="#111111" strokeWidth="8" strokeLinecap="round" />
-                <rect x="844" y="395" width="119" height="68" rx="4" fill="#FF6B5E" />
-                <path d="M844 411h119m-119 23h119m-119 23h119" stroke="#FFFFFF" strokeWidth="8" />
-                <path d="m843 407 119 0" stroke="#111111" strokeWidth="5" />
-              </g>
-            </svg>
+          <div aria-hidden="true" className="relative mt-auto flex h-[45vh] min-h-64 w-full max-w-6xl items-end justify-center">
+            <Image
+              src="/images/espera-tv/¡Noshe de Trivia!.png"
+              alt=""
+              width={595}
+              height={487}
+              sizes="(max-width: 768px) 30vw, 30vw"
+              className="w-[30%] max-h-full object-contain object-bottom mix-blend-multiply md:h-[78%] md:w-auto"
+            />
+            <Image
+              src="/images/espera-tv/¡Noshe de Trivia! (1).png"
+              alt=""
+              width={874}
+              height={809}
+              sizes="(max-width: 768px) 42vw, 42vw"
+              className="z-10 w-[42%] max-h-full object-contain object-bottom mix-blend-multiply md:h-full md:w-auto"
+            />
+            <Image
+              src="/images/espera-tv/¡Noshe de Trivia! (2).png"
+              alt=""
+              width={545}
+              height={784}
+              sizes="(max-width: 768px) 25vw, 25vw"
+              className="w-[25%] max-h-full object-contain object-bottom mix-blend-multiply md:h-[95%] md:w-auto"
+            />
           </div>
 
           <p className="relative z-10 mb-5 rounded-full bg-white/80 px-5 py-3 text-xs font-bold text-[#55745D] shadow-sm md:text-sm">
