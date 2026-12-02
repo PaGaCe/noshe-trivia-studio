@@ -825,8 +825,11 @@ export default function HomePage() {
         accessCode,
         status: "waiting",
         showWelcomeScreen: false,
+        pilotCompleted: false,
         activeTestId: null,
         activePhase: null,
+        orderingPlaybackIndex: 0,
+        orderingPlaybackStartedAt: 0,
         settings: {
           participationMode: participantSettings.mode === "Individual" ? "individual" : participantSettings.mode === "Oral / manual" ? "oral" : "team",
           allowTeamCreation: participantSettings.allowTeamCreation,

@@ -14,19 +14,26 @@ import {
   query,
   setDoc,
   serverTimestamp,
+  updateDoc,
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import {
   defaultImageGuessPrompt,
   isImageGuessTest,
+  isMobilePilotOption,
   isMovieEmojiTest,
   isOrderingTest,
   isWordChainTest,
+  MOBILE_PILOT_OPTIONS,
+  MOBILE_PILOT_QUESTION,
+  MOBILE_PILOT_TEST_ID,
   orderingLetters,
+  readMobilePilotResponses,
   readTestPoints,
   singleWord,
 } from "@/lib/domain";
+import type { MobilePilotOption, MobilePilotResponse } from "@/lib/domain";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 
 function readParticipationMode(value: unknown) {
@@ -43,7 +50,13 @@ export default function JoinPage() {
   );
   const [displayName, setDisplayName] = useState("");
   const [teamName, setTeamName] = useState("");
-  const [availableTeams, setAvailableTeams] = useState<{ id: string; name: string }[]>([]);
+  const [availableTeams, setAvailableTeams] = useState<{
+    id: string;
+    name: string;
+    createdBy: string;
+    captainUid: string;
+    captainName: string;
+  }[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -52,8 +65,14 @@ export default function JoinPage() {
   const [sessionStatus, setSessionStatus] = useState<"waiting" | "live" | "finished">("waiting");
   const [joined, setJoined] = useState(false);
   const [joinedTeamId, setJoinedTeamId] = useState<string | null>(null);
+  const [isJoinedTeamCreator, setIsJoinedTeamCreator] = useState(false);
+  const [teamCaptainUid, setTeamCaptainUid] = useState("");
+  const [teamCaptainName, setTeamCaptainName] = useState("");
+  const [teamMembers, setTeamMembers] = useState<{ id: string; displayName: string }[]>([]);
+  const [selectedCaptainUid, setSelectedCaptainUid] = useState("");
   const [activeTestId, setActiveTestId] = useState("");
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
+  const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
   const [revealedAnswers, setRevealedAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; submittedAt: number }[]>([]);
   const loadedTestIdRef = useRef("");
   const lastPhaseRef = useRef("");
@@ -71,6 +90,9 @@ export default function JoinPage() {
     logoMysteryImageName: string;
     logoSolutionImageUrl: string;
     logoSolutionImageName: string;
+    isMobilePilot: boolean;
+    pilotCorrectOption: MobilePilotOption | null;
+    pilotResponses: MobilePilotResponse[];
   } | null>(null);
   const [activePhase, setActivePhase] = useState<"introduction" | "test" | "answers" | "solution">("introduction");
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
@@ -83,12 +105,26 @@ export default function JoinPage() {
   const [testParticipationMode, setTestParticipationMode] = useState("");
   const participationMode =
     activeTest &&
-    (isImageGuessTest(activeTest.name) || isOrderingTest(activeTest.name))
+    (isImageGuessTest(activeTest.name) ||
+      isOrderingTest(activeTest.name) ||
+      activeTestId === MOBILE_PILOT_TEST_ID)
       ? "team"
       : testParticipationMode || sessionParticipationMode;
+  const isTeamCaptain = Boolean(
+    auth.currentUser && teamCaptainUid === auth.currentUser.uid,
+  );
+  const joinedTeamName =
+    availableTeams.find((team) => team.id === joinedTeamId)?.name ||
+    teamName.trim() ||
+    "Equipo";
+  const resolvedCaptainName =
+    teamCaptainName ||
+    teamMembers.find((member) => member.id === teamCaptainUid)?.displayName ||
+    "";
   const wordChainActive = Boolean(
     activeTest && isWordChainTest(activeTest.name),
   );
+  const mobilePilotActive = activeTestId === MOBILE_PILOT_TEST_ID;
   const orderingActive = Boolean(
     activeTest && isOrderingTest(activeTest.name),
   );
@@ -129,6 +165,9 @@ export default function JoinPage() {
           teamSnapshot.docs.map((team) => ({
             id: team.id,
             name: team.data().name || "Equipo",
+            createdBy: team.data().createdBy || "",
+            captainUid: team.data().captainUid || "",
+            captainName: team.data().captainName || "",
           })),
         );
       } catch (lookupError) {
@@ -164,6 +203,9 @@ export default function JoinPage() {
           lastPhaseRef.current = data.activePhase;
         }
         setAnswerRevealIndex(Math.max(0, Number(data?.answerRevealIndex) || 0));
+        setOrderingPlaybackIndex(
+          Math.min(orderingLetters.length, Math.max(0, Number(data?.orderingPlaybackIndex) || 0)),
+        );
         const sessionMode = readParticipationMode(
           data?.settings?.participationMode,
         );
@@ -202,6 +244,11 @@ export default function JoinPage() {
           logoMysteryImageName: test.logoMysteryImageName || "",
           logoSolutionImageUrl: test.logoSolutionImageUrl || "",
           logoSolutionImageName: test.logoSolutionImageName || "",
+          isMobilePilot: test.isMobilePilot === true || nextTestId === MOBILE_PILOT_TEST_ID,
+          pilotCorrectOption: isMobilePilotOption(test.pilotCorrectOption)
+            ? test.pilotCorrectOption
+            : null,
+          pilotResponses: readMobilePilotResponses(test.pilotResponses),
         });
         if (loadedTestIdRef.current !== nextTestId) {
           loadedTestIdRef.current = nextTestId;
@@ -214,6 +261,41 @@ export default function JoinPage() {
       () => setError("Se perdió la conexión con la sesión."),
     );
   }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || !joinedTeamId) return;
+
+    const unsubscribeTeam = onSnapshot(
+      doc(db, "sessions", sessionId, "teams", joinedTeamId),
+      (snapshot) => {
+        const data = snapshot.data();
+        const captainUid = data?.captainUid || "";
+        setTeamCaptainUid(captainUid);
+        setTeamCaptainName(data?.captainName || "");
+        setSelectedCaptainUid(captainUid);
+      },
+      () => setError("No se pudo cargar el anfitrión del equipo."),
+    );
+    const unsubscribeMembers = onSnapshot(
+      query(
+        collection(db, "sessions", sessionId, "participants"),
+        where("teamId", "==", joinedTeamId),
+      ),
+      (snapshot) =>
+        setTeamMembers(
+          snapshot.docs.map((participant) => ({
+            id: participant.id,
+            displayName: participant.data().displayName || "Participante",
+          })),
+        ),
+      () => setError("No se pudieron cargar las personas del equipo."),
+    );
+
+    return () => {
+      unsubscribeTeam();
+      unsubscribeMembers();
+    };
+  }, [sessionId, joinedTeamId]);
 
   useEffect(() => {
     if (!sessionId || activePhase !== "answers" || !activeTestId) return;
@@ -264,12 +346,24 @@ export default function JoinPage() {
 
   async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (orderingActive && orderingPlaybackIndex < orderingLetters.length) {
+      setError("Espera a que se muestren los cinco fragmentos antes de enviar el orden.");
+      return;
+    }
     const answerValue = orderingActive
       ? orderingAnswer
       : wordChainActive
         ? singleWord(answer)
         : answer.trim();
     if (!answerValue || !sessionId || !auth.currentUser || answerSent || (participationMode === "team" && !joinedTeamId)) return;
+    if (participationMode === "team" && !isTeamCaptain) {
+        setError("Solo el anfitrión designado puede responder en nombre del equipo.");
+      return;
+    }
+    if (mobilePilotActive && !isMobilePilotOption(answerValue)) {
+      setError("Elige una opción entre A y D.");
+      return;
+    }
 
     setBusy(true);
     try {
@@ -304,8 +398,40 @@ export default function JoinPage() {
           ? submitError.code
           : "";
       setError(errorCode === "permission-denied"
-        ? "Tu equipo ya envió una respuesta o la prueba ya se cerró."
+        ? "Solo el anfitrión designado puede responder, el equipo ya contestó o la prueba se ha cerrado."
         : "No se pudo enviar la respuesta.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function assignTeamCaptain() {
+    if (
+      !sessionId ||
+      !joinedTeamId ||
+      !isJoinedTeamCreator ||
+      sessionStatus !== "waiting" ||
+      !selectedCaptainUid
+    ) return;
+
+    const captain = teamMembers.find((member) => member.id === selectedCaptainUid);
+    if (!captain) {
+      setError("El anfitrión debe formar parte de este equipo.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await updateDoc(doc(db, "sessions", sessionId, "teams", joinedTeamId), {
+        captainUid: captain.id,
+        captainName: captain.displayName,
+      });
+      setMessage(`${captain.displayName} será el anfitrión del equipo.`);
+    } catch (captainError) {
+      console.error(captainError);
+      setError("No se pudo guardar el anfitrión del equipo.");
     } finally {
       setBusy(false);
     }
@@ -314,6 +440,10 @@ export default function JoinPage() {
   async function joinSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!sessionCode || (requireName && !displayName.trim())) return;
+    if (!selectedTeamId && !teamName.trim()) {
+      setError("Crea un equipo o selecciona uno existente para unirte al concurso.");
+      return;
+    }
 
     setBusy(true);
     setError("");
@@ -345,8 +475,16 @@ export default function JoinPage() {
       }
 
       let teamId: string | null = null;
+      let teamCreatorId = "";
+      let teamCaptain = { uid: "", name: "" };
       if (selectedTeamId) {
         teamId = selectedTeamId;
+        const selectedTeam = availableTeams.find((team) => team.id === selectedTeamId);
+        teamCreatorId = selectedTeam?.createdBy || "";
+        teamCaptain = {
+          uid: selectedTeam?.captainUid || "",
+          name: selectedTeam?.captainName || "",
+        };
       } else if (teamName.trim()) {
         const team = await addDoc(
           collection(db, "sessions", sessionDocument.id, "teams"),
@@ -355,10 +493,13 @@ export default function JoinPage() {
             name: teamName.trim(),
             score: 0,
             createdBy: credential.user.uid,
+            captainUid: "",
+            captainName: "",
             createdAt: serverTimestamp(),
           },
         );
         teamId = team.id;
+        teamCreatorId = credential.user.uid;
       }
 
       await setDoc(
@@ -375,6 +516,10 @@ export default function JoinPage() {
 
       setSessionId(sessionDocument.id);
       setJoinedTeamId(teamId);
+      setIsJoinedTeamCreator(Boolean(teamId && teamCreatorId === credential.user.uid));
+      setTeamCaptainUid(teamCaptain.uid);
+      setTeamCaptainName(teamCaptain.name);
+      setSelectedCaptainUid(teamCaptain.uid);
       setJoined(true);
       setMessage("Te has unido correctamente. Espera las instrucciones del presentador.");
     } catch (joinError) {
@@ -492,7 +637,7 @@ export default function JoinPage() {
           </label>
 
           <label className="mt-4 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
-            Equipo (opcional)
+            Elige o crea tu equipo
             {availableTeams.length > 0 && (
               <select
                 value={selectedTeamId}
@@ -518,14 +663,16 @@ export default function JoinPage() {
               />
             ) : (
               <p className="mt-2 rounded-xl bg-[#F6EEDC] px-3 py-2 text-xs text-[#829487]">
-                La creación de equipos nuevos está cerrada. Puedes unirte a uno existente.
+                {availableTeams.length > 0
+                  ? "La creación de equipos nuevos está cerrada. Elige un equipo existente."
+                  : "No hay equipos disponibles. Pide al presentador que permita crear uno."}
               </p>
             )}
           </label>
 
           <button
             type="submit"
-            disabled={busy || sessionCode.length !== 6 || (requireName && !displayName.trim())}
+            disabled={busy || sessionCode.length !== 6 || (requireName && !displayName.trim()) || (!selectedTeamId && !teamName.trim())}
             className="mt-6 w-full rounded-xl bg-[#173F32] px-5 py-3 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? "Entrando..." : "Unirme a la sesión"}
@@ -548,6 +695,50 @@ export default function JoinPage() {
               Esta pantalla se actualizará automáticamente cuando cambie el estado del concurso.
             </p>
           </div>
+        )}
+
+        {joined && joinedTeamId && (
+          <section className="mt-5 rounded-2xl bg-white/80 p-5 text-left">
+            <p className="text-[10px] font-black uppercase tracking-widest text-[#829487]">Tu equipo</p>
+            <h2 className="mt-1 text-xl font-black">{joinedTeamName}</h2>
+            {resolvedCaptainName ? (
+              <p className="mt-2 text-sm text-[#718176]">
+                Anfitrión: <span className="font-black text-[#173F32]">{resolvedCaptainName}</span>
+                {isTeamCaptain ? " · Tú enviarás las respuestas del equipo." : " · Esta persona responderá por el equipo."}
+              </p>
+            ) : isJoinedTeamCreator && sessionStatus === "waiting" ? (
+              <div className="mt-4">
+                <label className="block text-xs font-black uppercase tracking-wider text-[#829487]">
+                  Elige quién responderá por el equipo
+                  <select
+                    value={selectedCaptainUid}
+                    onChange={(event) => setSelectedCaptainUid(event.target.value)}
+                    className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm font-bold text-[#173F32]"
+                  >
+                    <option value="">Selecciona una persona</option>
+                    {teamMembers.map((member) => (
+                      <option key={member.id} value={member.id}>{member.displayName}</option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void assignTeamCaptain()}
+                  disabled={busy || !selectedCaptainUid}
+                  className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
+                >
+                  Confirmar anfitrión
+                </button>
+                <p className="mt-2 text-xs text-[#829487]">Puedes elegirte a ti o a cualquier otra persona que ya se haya unido.</p>
+              </div>
+            ) : (
+              <p className="mt-2 rounded-xl bg-[#F7EBCB] p-3 text-xs font-bold text-[#6F5A20]">
+                {sessionStatus === "waiting"
+                  ? "Quien creó el equipo debe elegir a la persona que responderá."
+                  : "Este equipo aún no tiene anfitrión asignado. Avisa al presentador."}
+              </p>
+            )}
+          </section>
         )}
 
         {joined && showLeaderboard && teams.length > 0 && (
@@ -586,9 +777,11 @@ export default function JoinPage() {
               className="mt-2 text-2xl sm:text-3xl"
             />
             {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
-            <p className="mt-3 w-fit rounded-full bg-[#173F32] px-4 py-2 text-sm font-black text-[#F6EEDC]">
-              {activeTest.points} {activeTest.points === 1 ? "punto" : "puntos"}
-            </p>
+            {!activeTest.isMobilePilot && (
+              <p className="mt-3 w-fit rounded-full bg-[#173F32] px-4 py-2 text-sm font-black text-[#F6EEDC]">
+                {activeTest.points} {activeTest.points === 1 ? "punto" : "puntos"}
+              </p>
+            )}
             {phaseMediaUrl && (
               <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
                 {imageGuess || activeTest.mediaType.startsWith("image/") ? (
@@ -601,7 +794,61 @@ export default function JoinPage() {
                 )}
               </div>
             )}
-            {activePhase === "answers" && imageGuess ? (
+            {activePhase === "test" && mobilePilotActive && (
+              <div className="mt-5 rounded-2xl bg-white/70 p-4">
+                <h3 className="text-center text-lg font-black">{MOBILE_PILOT_QUESTION}</h3>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  {MOBILE_PILOT_OPTIONS.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={answer === option}
+                      onClick={() => setAnswer(option)}
+                      disabled={answerSent || !isTeamCaptain}
+                      className={`rounded-xl px-5 py-4 text-2xl font-black text-white disabled:opacity-40 ${answer === option ? "bg-[#E77D62]" : "bg-[#173F32]"}`}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+                {!isTeamCaptain && (
+                  <p className="mt-3 text-center text-xs font-bold text-[#9B4E3D]">
+                    Solo el anfitrión designado puede responder desde su móvil.
+                  </p>
+                )}
+              </div>
+            )}
+            {activePhase === "answers" && mobilePilotActive ? (
+              <div className="mt-5 space-y-3">
+                <h3 className="text-center text-lg font-black">Respuestas de los equipos</h3>
+                {visibleTeamAnswers.map((entry, index) => (
+                  <article key={entry.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/70 p-3">
+                    <span className="text-xs font-black text-[#829487]">{index + 1}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-bold">{teams.find((team) => team.id === entry.teamId)?.name || "Equipo"}</span>
+                    <span className="text-right text-lg font-black">{entry.value}</span>
+                  </article>
+                ))}
+                {visibleTeamAnswers.length === 0 && <p className="text-center text-sm text-[#829487]">Preparando las respuestas…</p>}
+              </div>
+            ) : activePhase === "solution" && activeTest.isMobilePilot ? (
+              <div className="mt-5 space-y-4">
+                <h3 className="text-center text-lg font-black">Así respondió cada equipo</h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {activeTest.pilotResponses.map((response) => (
+                    <article key={response.teamId} className="flex items-center justify-between gap-3 rounded-xl bg-white/70 p-3">
+                      <span className="text-sm font-bold">{response.teamName}</span>
+                      <span className="rounded-lg bg-[#E8BE50] px-3 py-1 text-lg font-black">{response.option}</span>
+                    </article>
+                  ))}
+                </div>
+                {activeTest.pilotResponses.length === 0 && <p className="text-center text-sm">No se recibieron respuestas de equipos.</p>}
+                <div className="rounded-xl bg-[#173F32] p-4 text-center text-white">
+                  <p className="text-xs font-bold">Respuesta correcta</p>
+                  <p className="mt-1 text-4xl font-black">{activeTest.pilotCorrectOption || "B"}</p>
+                </div>
+              </div>
+            ) : activePhase === "test" && mobilePilotActive ? null
+            : activePhase === "answers" && imageGuess ? (
               <div className="mt-5 space-y-3">
                 <h3 className="text-center text-lg font-black">Respuestas de los equipos</h3>
                 <ol className="space-y-2">
@@ -671,14 +918,28 @@ export default function JoinPage() {
 
             {activePhase === "test" && participationMode !== "oral" && (
               <form onSubmit={submitAnswer} className="mt-5">
+                {orderingActive && orderingPlaybackIndex < orderingLetters.length && (
+                  <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
+                    Escucha los cinco fragmentos. El orden se habilitará cuando aparezca el mosaico de repaso.
+                  </p>
+                )}
                 {participationMode === "team" && !joinedTeamId && (
                   <p className="mb-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
                     Para responder a esta prueba, vuelve a entrar con un equipo seleccionado.
                   </p>
                 )}
+                {participationMode === "team" && joinedTeamId && !isTeamCaptain && !mobilePilotActive && (
+                  <p className="mb-3 rounded-xl bg-[#F7EBCB] p-3 text-xs font-bold text-[#6F5A20]">
+                    Responde desde el móvil de {resolvedCaptainName || "la persona designada como anfitrión"}.
+                  </p>
+                )}
                 <label className="block text-xs font-black uppercase tracking-wider text-[#6F5A20]">
                   {participationMode === "team" ? "Respuesta de tu equipo" : "Tu respuesta"}
-                  {orderingActive ? (
+                  {mobilePilotActive ? (
+                    <p className="mt-2 text-sm font-bold normal-case tracking-normal">
+                      Elige una de las cuatro opciones para practicar.
+                    </p>
+                  ) : orderingActive ? (
                     <>
                       <span className="mb-3 mt-2 block text-xs font-bold normal-case tracking-normal text-[#D7E1D8]">
                         Arrastra las letras para ordenarlas de más antiguo a más
@@ -687,7 +948,7 @@ export default function JoinPage() {
                       <LetterOrderInput
                         key={activeTestId}
                         value={orderingAnswer}
-                        disabled={answerSent || (participationMode === "team" && !joinedTeamId)}
+                        disabled={answerSent || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                         onOrderChange={(value) =>
                           setOrderingAnswers((previous) => ({
                             ...previous,
@@ -708,7 +969,7 @@ export default function JoinPage() {
                       onChange={(event) =>
                         setAnswer(singleWord(event.target.value))
                       }
-                      disabled={answerSent || (participationMode === "team" && !joinedTeamId)}
+                      disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                       placeholder="Escribe una sola palabra..."
                       className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
@@ -717,7 +978,7 @@ export default function JoinPage() {
                       required
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
-                      disabled={answerSent || (participationMode === "team" && !joinedTeamId)}
+                      disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                       placeholder="Escribe tu respuesta..."
                       className="mt-2 min-h-24 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
@@ -725,7 +986,7 @@ export default function JoinPage() {
                 </label>
                 <button
                   type="submit"
-                  disabled={busy || answerSent || !answer.trim() || (participationMode === "team" && !joinedTeamId)}
+                  disabled={busy || answerSent || !answer.trim() || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                   className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                 >
                   {answerSent ? "Respuesta enviada" : busy ? "Enviando..." : "Enviar respuesta"}

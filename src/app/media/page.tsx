@@ -73,6 +73,8 @@ export default function MediaPage() {
     const file = event.target.files?.[0];
     if (!file || !user) return;
 
+    setMessage("");
+    setError("");
     if (file.size > 50 * 1024 * 1024) {
       setError("El archivo supera el límite de 50 MB.");
       event.target.value = "";
@@ -81,8 +83,6 @@ export default function MediaPage() {
 
     setBusy(true);
     setUploadProgress(0);
-    setMessage("");
-    setError("");
     try {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
       const storageReference = ref(storage, `users/${user.uid}/media/${Date.now()}-${safeName}`);
@@ -124,6 +124,8 @@ export default function MediaPage() {
   async function removeMedia(asset: MediaAsset) {
     if (!user || !window.confirm(`¿Eliminar «${asset.name}»?`)) return;
 
+    setMessage("");
+    setError("");
     try {
       await deleteObject(ref(storage, `users/${user.uid}/media/${asset.name}`));
       setAssets((previous) => previous.filter((item) => item.name !== asset.name));
@@ -153,7 +155,7 @@ export default function MediaPage() {
           )}
         </div>
 
-        {(message || error) && <p role={error ? "alert" : "status"} className={`mt-5 rounded-xl p-3 text-xs font-bold ${error ? "bg-[#FBE5DF] text-[#9B4E3D]" : "bg-[#DCE9DF] text-[#37664B]"}`}>{message || error}</p>}
+        {(message || error) && <p role={error ? "alert" : "status"} className={`mt-5 rounded-xl p-3 text-xs font-bold ${error ? "bg-[#FBE5DF] text-[#9B4E3D]" : "bg-[#DCE9DF] text-[#37664B]"}`}>{error || message}</p>}
         {busy && (
           <div className="mt-5" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}>
             <div className="mb-1 flex justify-between text-xs font-bold text-[#718176]">

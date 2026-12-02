@@ -14,6 +14,44 @@ export type SessionStatus = "waiting" | "live" | "finished";
 
 export type LivePhase = "introduction" | "test" | "answers" | "solution";
 
+export const MOBILE_PILOT_TEST_ID = "mobile-answer-pilot";
+export const MOBILE_PILOT_QUESTION = "¿Dónde suele dormir Eloy?";
+export const MOBILE_PILOT_OPTIONS = ["A", "B", "C", "D"] as const;
+
+export type MobilePilotOption = (typeof MOBILE_PILOT_OPTIONS)[number];
+
+export type MobilePilotResponse = {
+  teamId: string;
+  teamName: string;
+  option: MobilePilotOption;
+};
+
+export function isMobilePilotOption(value: unknown): value is MobilePilotOption {
+  return value === "A" || value === "B" || value === "C" || value === "D";
+}
+
+export function readMobilePilotResponses(value: unknown): MobilePilotResponse[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const response = entry as Record<string, unknown>;
+    if (
+      typeof response.teamId !== "string" ||
+      typeof response.teamName !== "string" ||
+      !isMobilePilotOption(response.option)
+    ) {
+      return [];
+    }
+
+    return [{
+      teamId: response.teamId,
+      teamName: response.teamName,
+      option: response.option,
+    }];
+  });
+}
+
 export type ImageGuessKind = "logo" | "person";
 
 export function imageGuessKind(name: string): ImageGuessKind | null {
@@ -80,6 +118,7 @@ export function singleWord(value: string) {
 }
 
 export const orderingLetters = ["A", "B", "C", "D", "E"] as const;
+export const ORDERING_CLIP_DURATION_MS = 20_000;
 
 export type OrderingVideo = {
   letter: (typeof orderingLetters)[number];

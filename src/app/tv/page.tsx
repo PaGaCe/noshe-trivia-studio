@@ -21,11 +21,17 @@ import {
   isImageGuessTest,
   isMovieEmojiTest,
   isOrderingTest,
+  isMobilePilotOption,
+  MOBILE_PILOT_OPTIONS,
+  MOBILE_PILOT_QUESTION,
+  MOBILE_PILOT_TEST_ID,
+  orderingLetters,
+  readMobilePilotResponses,
   readOrderingItems,
   readTestPoints,
   isWordChainTest,
 } from "@/lib/domain";
-import type { OrderingVideo } from "@/lib/domain";
+import type { MobilePilotOption, MobilePilotResponse, OrderingVideo } from "@/lib/domain";
 
 type SessionStatus = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
@@ -122,6 +128,7 @@ export default function TvPage() {
   const [phase, setPhase] = useState<Phase | null>(null);
   const [activeTestId, setActiveTestId] = useState("");
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
+  const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
   const [showScores, setShowScores] = useState(true);
   const [design, setDesign] = useState<DesignSettings>(defaultDesignSettings);
   const [mediaVolume, setMediaVolume] = useState(0.7);
@@ -152,6 +159,9 @@ export default function TvPage() {
     logoSolutionImageUrl: string;
     logoSolutionImageName: string;
     orderingItems: OrderingVideo[];
+    isMobilePilot: boolean;
+    pilotCorrectOption: MobilePilotOption | null;
+    pilotResponses: MobilePilotResponse[];
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -189,6 +199,10 @@ export default function TvPage() {
         setShowJoinQr(data.showJoinQr === true);
         setShowWelcomeScreen(data.showWelcomeScreen === true);
         setAnswerRevealIndex(Math.max(0, Number(data.answerRevealIndex) || 0));
+        setOrderingPlaybackIndex(Math.min(
+          orderingLetters.length,
+          Math.max(0, Number(data.orderingPlaybackIndex) || 0),
+        ));
         setShowScores(data.settings?.showScoresOnTv !== false);
         setDesign(readDesignSettings(data.settings?.design));
         setMediaVolume(Math.min(1, Math.max(0, Number(data.settings?.ambience?.volume ?? 70) / 100)));
@@ -219,6 +233,11 @@ export default function TvPage() {
           logoSolutionImageUrl: activeTest.logoSolutionImageUrl || "",
           logoSolutionImageName: activeTest.logoSolutionImageName || "",
           orderingItems: readOrderingItems(activeTest.orderingItems),
+          isMobilePilot: activeTest.isMobilePilot === true || data.activeTestId === MOBILE_PILOT_TEST_ID,
+          pilotCorrectOption: isMobilePilotOption(activeTest.pilotCorrectOption)
+            ? activeTest.pilotCorrectOption
+            : null,
+          pilotResponses: readMobilePilotResponses(activeTest.pilotResponses),
         });
       },
       () => setError("Se perdió la conexión con la sesión."),
@@ -272,7 +291,7 @@ export default function TvPage() {
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
     if (backgroundMusicRef.current) backgroundMusicRef.current.volume = mediaVolume;
-  }, [mediaVolume, test?.mediaUrl]);
+  }, [mediaVolume, test?.mediaUrl, orderingPlaybackIndex]);
 
   useEffect(() => {
     const previousPhase = previousPhaseRef.current;
@@ -392,6 +411,7 @@ export default function TvPage() {
   const movieEmojiTest = isMovieEmojiTest(test?.name || "");
   const wordChainTest = isWordChainTest(test?.name || "");
   const orderingTest = isOrderingTest(test?.name || "");
+  const isMobilePilot = test?.isMobilePilot === true;
   const phaseContent =
     phase === "solution"
       ? test?.solution
@@ -673,47 +693,96 @@ export default function TvPage() {
             className="mt-5 text-5xl md:text-8xl"
           />
           {test.type && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
-          <p
-            className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
-            style={{ backgroundColor: design.accentColor, color: "#173F32" }}
-          >
-            {test.points} {test.points === 1 ? "punto" : "puntos"}
-          </p>
+          {!isMobilePilot && (
+            <p
+              className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
+              style={{ backgroundColor: design.accentColor, color: "#173F32" }}
+            >
+              {test.points} {test.points === 1 ? "punto" : "puntos"}
+            </p>
+          )}
           {phase === "test" && orderingTest && (
-            <div className="mx-auto mt-8 grid max-w-5xl grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-              {test.orderingItems.map((item) => (
-                <article
-                  key={item.letter}
-                  className="overflow-hidden rounded-2xl p-2 text-left"
-                  style={{ backgroundColor: softPanelColor }}
-                >
-                  <p className="mb-2 flex items-center gap-2 px-1 text-sm font-black">
-                    <span
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[#173F32]"
-                      style={{ backgroundColor: design.accentColor }}
+            orderingPlaybackIndex < test.orderingItems.length ? (
+              (() => {
+                const item = test.orderingItems[orderingPlaybackIndex];
+                return item ? (
+                  <div
+                    key={`${activeTestId}-${item.letter}`}
+                    className={`${phaseTransitionClass} mx-auto mt-8 w-full max-w-6xl rounded-[2rem] p-5 md:p-8`}
+                    style={{ backgroundColor: softPanelColor }}
+                  >
+                    <p className="mb-4 flex items-center justify-center gap-3 text-xl font-black md:text-3xl">
+                      <span
+                        className="flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-[#173F32] md:h-16 md:w-16 md:text-4xl"
+                        style={{ backgroundColor: design.accentColor }}
+                      >
+                        {item.letter}
+                      </span>
+                      Fragmento {item.letter} · {orderingPlaybackIndex + 1} de {test.orderingItems.length}
+                    </p>
+                    {item.mediaUrl ? (
+                      <video
+                        ref={(element) => { mediaRef.current = element; }}
+                        src={item.mediaUrl}
+                        autoPlay
+                        controls
+                        playsInline
+                        muted={mediaMuted}
+                        aria-label={`Fragmento de vídeo ${item.letter}`}
+                        className="mx-auto max-h-[62vh] w-full rounded-2xl bg-black object-contain"
+                      />
+                    ) : (
+                      <div className="flex aspect-video items-center justify-center rounded-2xl bg-black/10 px-2 text-center text-xl">
+                        Falta configurar el vídeo {item.letter}
+                      </div>
+                    )}
+                    <p className="mt-4 text-sm font-bold md:text-lg" style={{ color: mutedTextColor }}>
+                      El siguiente fragmento aparecerá en unos 20 segundos.
+                    </p>
+                  </div>
+                ) : null;
+              })()
+            ) : (
+              <div className="mx-auto mt-8 w-full max-w-6xl">
+                <p className="mb-4 text-base font-bold md:text-xl" style={{ color: mutedTextColor }}>
+                  Ya están todos. Recordad los fragmentos y ordenadlos de más antiguo a más nuevo.
+                </p>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+                  {test.orderingItems.map((item) => (
+                    <article
+                      key={item.letter}
+                      className="overflow-hidden rounded-2xl p-2 text-left"
+                      style={{ backgroundColor: softPanelColor }}
                     >
-                      {item.letter}
-                    </span>
-                    Fragmento {item.letter}
-                  </p>
-                  {item.mediaUrl ? (
-                    <video
-                      src={item.mediaUrl}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      aria-label={`Fragmento de vídeo ${item.letter}`}
-                      className="aspect-video w-full rounded-xl object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-video items-center justify-center rounded-xl bg-black/10 px-2 text-center text-xs">
-                      Falta configurar este vídeo
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
+                      <p className="mb-2 flex items-center gap-2 px-1 text-sm font-black">
+                        <span
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#173F32]"
+                          style={{ backgroundColor: design.accentColor }}
+                        >
+                          {item.letter}
+                        </span>
+                        Fragmento {item.letter}
+                      </p>
+                      {item.mediaUrl ? (
+                        <video
+                          src={item.mediaUrl}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          aria-label={`Fragmento de vídeo ${item.letter}`}
+                          className="aspect-video w-full rounded-xl object-cover"
+                        />
+                      ) : (
+                        <div className="flex aspect-video items-center justify-center rounded-xl bg-black/10 px-2 text-center text-xs">
+                          Falta configurar este vídeo
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )
           )}
           {phaseMediaUrl && (
             <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] bg-black/20 p-3 shadow-2xl">
@@ -727,7 +796,72 @@ export default function TvPage() {
               )}
             </div>
           )}
-          {phase === "answers" && orderingTest ? (
+          {isMobilePilot && phase === "test" ? (
+            <div className={`${phaseTransitionClass} relative isolate mx-auto mt-10 max-w-3xl overflow-hidden rounded-[2rem] px-8 py-8`} style={phasePanelStyle}>
+              <Image
+                aria-hidden="true"
+                src="/images/pregunta-piloto/mascota-celeste.png"
+                alt=""
+                width={420}
+                height={500}
+                className="pointer-events-none absolute -bottom-4 -left-5 z-0 h-28 w-auto object-contain opacity-75 mix-blend-multiply md:h-44"
+              />
+              <Image
+                aria-hidden="true"
+                src="/images/pregunta-piloto/mascota-marron.png"
+                alt=""
+                width={420}
+                height={500}
+                className="pointer-events-none absolute -bottom-4 -right-5 z-0 h-28 w-auto object-contain opacity-75 mix-blend-multiply md:h-44"
+              />
+              <p className="relative z-10 text-center text-2xl font-black md:text-4xl">{MOBILE_PILOT_QUESTION}</p>
+              <div className="relative z-10 mt-7 grid grid-cols-2 gap-4">
+                {MOBILE_PILOT_OPTIONS.map((option) => (
+                  <span
+                    key={option}
+                    className="flex aspect-square items-center justify-center rounded-3xl text-5xl font-black md:text-7xl"
+                    style={{ backgroundColor: design.accentColor, color: "#173F32" }}
+                  >
+                    {option}
+                  </span>
+                ))}
+              </div>
+              <p className="relative z-10 mt-6 text-center text-lg font-bold">Elegid una opción desde el móvil de vuestro equipo.</p>
+            </div>
+          ) : isMobilePilot && phase === "answers" ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-[2rem] px-8 py-8 text-left`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los equipos</h2>
+              <ol className="mt-7 space-y-3">
+                {displayedAnswers.map((answer, index) => (
+                  <li key={answer.id} className={`${phaseTransitionClass} flex items-center gap-4 rounded-2xl bg-black/10 px-5 py-4 text-2xl font-black md:text-3xl`}>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg">{index + 1}</span>
+                    <span className="min-w-0 flex-1 truncate">{teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}</span>
+                    <span className="text-right">{answer.value}</span>
+                  </li>
+                ))}
+              </ol>
+              {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">Preparando las respuestas…</p>}
+            </div>
+          ) : isMobilePilot && phase === "solution" ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-[2rem] px-8 py-8`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Así respondió cada equipo</h2>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {test.pilotResponses.map((response) => (
+                  <article key={response.teamId} className="flex items-center justify-between gap-4 rounded-2xl bg-black/10 p-4 text-xl font-black">
+                    <span>{response.teamName}</span>
+                    <span className="rounded-xl bg-white/60 px-4 py-2">{response.option}</span>
+                  </article>
+                ))}
+              </div>
+              {test.pilotResponses.length === 0 && <p className="mt-5 text-center">No se recibieron respuestas de equipos.</p>}
+              <div className="mt-8 border-t border-current/15 pt-6">
+                <p className="text-center text-lg font-bold">La respuesta correcta era</p>
+                <p className="mt-3 text-center text-7xl font-black" style={{ color: design.accentColor }}>
+                  {test.pilotCorrectOption || "B"}
+                </p>
+              </div>
+            </div>
+          ) : phase === "answers" && orderingTest ? (
             <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">
                 Orden de cada equipo

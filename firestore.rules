@@ -19,6 +19,14 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/sessions/$(sessionId)).data;
     }
 
+    function activeParticipationMode(sessionId) {
+      let session = sessionDocument(sessionId);
+      let testMode = session.get('activeTestData', {}).get('participationMode', '');
+      return testMode == ''
+        ? session.get('settings', {}).get('participationMode', 'team')
+        : testMode;
+    }
+
     function canJoinSession(sessionId) {
       let session = sessionDocument(sessionId);
       return session.status == 'waiting'
@@ -56,16 +64,41 @@ service cloud.firestore {
       allow create: if signedIn()
         && canJoinSession(sessionId)
         && sessionDocument(sessionId).get('settings', {}).get('allowTeamCreation', true) != false
-        && request.resource.data.createdBy == request.auth.uid;
-      allow update, delete: if signedIn()
-        && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.captainUid == ''
+        && request.resource.data.captainName == '';
+      allow update: if signedIn()
+        && (
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
+          || (
+            resource.data.createdBy == request.auth.uid
+            && sessionDocument(sessionId).status == 'waiting'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainUid', 'captainName'])
+            && (
+              request.resource.data.captainUid == ''
+              || (
+                request.resource.data.captainUid is string
+                && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.resource.data.captainUid))
+                && get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.resource.data.captainUid)).data.teamId == teamId
+                && request.resource.data.captainName
+                  == get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.resource.data.captainUid)).data.displayName
+              )
+            )
+          )
+        );
+      allow delete: if signedIn()
+        && (sessionDocument(sessionId).hostId == request.auth.uid
           || resource.data.createdBy == request.auth.uid);
     }
 
     match /sessions/{sessionId}/participants/{participantId} {
       allow read: if signedIn()
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
-          || resource.data.authUid == request.auth.uid);
+          || resource.data.authUid == request.auth.uid
+          || (exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
+            && resource.data.teamId != null
+            && resource.data.teamId
+              == get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId));
       allow create: if signedIn()
         && canJoinSession(sessionId)
         && request.resource.data.authUid == request.auth.uid;
@@ -88,10 +121,35 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
         && request.resource.data.teamId
           == get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId
-        && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestData.isImageGuess != true
-          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestData.isLogoGuess != true
-          || (request.resource.data.teamId != null
-            && answerId == request.resource.data.testId + '_' + request.resource.data.teamId));
+        && (
+          activeParticipationMode(sessionId) != 'team'
+          || (
+            request.resource.data.teamId != null
+            && exists(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId))
+            && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId)).data.captainUid == request.auth.uid
+          )
+        )
+        && (
+          (
+            sessionDocument(sessionId).get('activeTestData', {}).get('isMobilePilot', false) == true
+            && request.resource.data.teamId != null
+            && request.resource.data.value in ['A', 'B', 'C', 'D']
+            && answerId == request.resource.data.testId + '_' + request.resource.data.teamId
+            && exists(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId))
+            && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId)).data.captainUid == request.auth.uid
+          )
+          || (
+            sessionDocument(sessionId).get('activeTestData', {}).get('isMobilePilot', false) != true
+            && (
+              (
+                sessionDocument(sessionId).get('activeTestData', {}).get('isImageGuess', false) != true
+                && sessionDocument(sessionId).get('activeTestData', {}).get('isLogoGuess', false) != true
+              )
+              || (request.resource.data.teamId != null
+                && answerId == request.resource.data.testId + '_' + request.resource.data.teamId)
+            )
+          )
+        );
       allow update, delete: if signedIn()
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;
     }

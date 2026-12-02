@@ -41,6 +41,10 @@ Desde **Laboratorio IA** puedes generar borradores de preguntas indicando tema, 
 
 Authentication debe tener habilitados los proveedores **Google** y **Anonymous**. Para despliegues públicos, añade el dominio de Vercel en **Authentication → Settings → Authorized domains**.
 
+Al entrar desde `/join`, cada participante debe crear un equipo o unirse a uno existente. Quien creó el equipo elige, antes de empezar, qué integrante será su anfitrión. Solo esa persona puede enviar las respuestas del equipo desde el móvil. Las reglas de Firestore también validan la elección y el envío.
+
+Antes de las pruebas del concurso, Host ofrece una pregunta piloto de cuatro opciones (A–D), con respuesta correcta B. Cada equipo la responde desde el móvil de su anfitrión; se revelan las respuestas y la correcta, sin asignar puntos. Host no permite empezar la piloto hasta que cada equipo tenga un anfitrión.
+
 ## Biblioteca de pruebas
 
 En **Biblioteca de pruebas** puedes añadir mecánicas al concurso seleccionado sin salir de esa vista. Las pruebas que ya están incluidas aparecen marcadas como **Ya añadida** y no se pueden duplicar desde el catálogo. También puedes abrir **Añadir desde biblioteca** dentro de **Editor de concurso → Pruebas** para explorar y añadir mecánicas sin abandonar el editor.
@@ -77,7 +81,9 @@ Las reglas de Firestore permiten incorporarse durante una sesión en directo sol
 
 En el editor de esta prueba, selecciona cinco vídeos cortos de la Biblioteca multimedia, uno para cada letra A–E. Escribe la combinación correcta en **Solución** (por ejemplo, `C-A-E-B-D`).
 
-Al activar la prueba, la TV muestra los cinco clips a la vez, identificados con sus letras. Cada equipo usa `/join` para ordenar las cinco letras de más antiguo a más nuevo; puede arrastrarlas o usar los botones de flecha. En Host, avanza a **Respuestas** para mostrar las combinaciones enviadas en TV y en los móviles. Al pasar a **Solución**, se revela el orden correcto. La participación está configurada por equipos y Host no permite activar esta prueba si falta un vídeo o la secuencia correcta no contiene A–E una sola vez.
+Al pasar a **Prueba**, TV reproduce cada clip por separado, en grande y con sonido durante unos 20 segundos, en orden A–E. Al acabar, muestra los cinco clips juntos como recordatorio y entonces habilita el envío del orden en los móviles. Cada equipo usa `/join` para ordenar las letras de más antiguo a más nuevo; puede arrastrarlas o usar los botones de flecha. En Host, avanza a **Respuestas** para mostrar las combinaciones enviadas en TV y en los móviles. Al pasar a **Solución**, se revela el orden correcto. La participación está configurada por equipos y Host no permite activar esta prueba si falta un vídeo o la secuencia correcta no contiene A–E una sola vez.
+
+La biblioteca multimedia limpia los avisos anteriores al iniciar una acción y da prioridad a los errores; por ejemplo, un archivo demasiado grande ya no puede mostrar un mensaje de subida correcta obsoleto.
 
 ## Rutas disponibles
 
