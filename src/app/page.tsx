@@ -30,6 +30,7 @@ import { ContestsView } from "@/components/studio/ContestsView";
 import {
   initialContests,
   initialTests,
+  isCatalogTestInContest,
   readTestParticipationMode,
 } from "@/components/studio/data";
 import { HomeView } from "@/components/studio/HomeView";
@@ -47,7 +48,14 @@ import type {
   TestParticipationMode,
 } from "@/components/studio/types";
 import { auth, db, storage } from "@/lib/firebase";
-import { defaultImageGuessPrompt, isImageGuessTest } from "@/lib/domain";
+import {
+  defaultImageGuessPrompt,
+  emptyOrderingItems,
+  isImageGuessTest,
+  isOrderingTest,
+  readOrderingItems,
+} from "@/lib/domain";
+import type { OrderingVideo } from "@/lib/domain";
 
 export default function HomePage() {
   const router = useRouter();
@@ -129,6 +137,8 @@ export default function HomePage() {
   const [editingLogoMysteryImageName, setEditingLogoMysteryImageName] = useState("");
   const [editingLogoSolutionImageUrl, setEditingLogoSolutionImageUrl] = useState("");
   const [editingLogoSolutionImageName, setEditingLogoSolutionImageName] = useState("");
+  const [editingOrderingItems, setEditingOrderingItems] =
+    useState<OrderingVideo[]>(emptyOrderingItems);
   const [mediaAssets, setMediaAssets] = useState<{ name: string; url: string; contentType: string }[]>([]);
   const [aiTopic, setAiTopic] = useState("");
   const [aiMechanic, setAiMechanic] = useState("Preguntas de respuesta libre");
@@ -310,17 +320,20 @@ export default function HomePage() {
       duration: editingTestDuration,
       content: editingTestContent,
       solution: editingTestSolution,
-      mediaUrl: editingTestMediaUrl,
-      mediaName: editingTestMediaName,
-      mediaType: editingTestMediaType,
+      mediaUrl: isOrderingTest(editingTestName) ? "" : editingTestMediaUrl,
+      mediaName: isOrderingTest(editingTestName) ? "" : editingTestMediaName,
+      mediaType: isOrderingTest(editingTestName) ? "" : editingTestMediaType,
       logoMysteryImageUrl: editingLogoMysteryImageUrl,
       logoMysteryImageName: editingLogoMysteryImageName,
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
       participationMode:
-        isImageGuessTest(editingTestName)
+        isImageGuessTest(editingTestName) || isOrderingTest(editingTestName)
           ? "team"
           : editingTestParticipationMode || undefined,
+      ...(isOrderingTest(editingTestName)
+        ? { orderingItems: editingOrderingItems }
+        : {}),
     };
 
     setTestSaving(true);
@@ -349,6 +362,9 @@ export default function HomePage() {
           logoSolutionImageUrl: updatedTest.logoSolutionImageUrl || "",
           logoSolutionImageName: updatedTest.logoSolutionImageName || "",
           participationMode: updatedTest.participationMode || "",
+          ...(updatedTest.orderingItems
+            ? { orderingItems: updatedTest.orderingItems }
+            : {}),
           icon: updatedTest.icon,
           updatedAt: serverTimestamp(),
         },
@@ -570,6 +586,10 @@ export default function HomePage() {
               logoSolutionImageUrl: data.logoSolutionImageUrl || "",
               logoSolutionImageName: data.logoSolutionImageName || "",
               participationMode: readTestParticipationMode(data.participationMode) || undefined,
+              libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
+              ...(isOrderingTest(data.name || "")
+                ? { orderingItems: readOrderingItems(data.orderingItems) }
+                : {}),
               order: data.order ?? index,
             };
           })
@@ -683,6 +703,7 @@ export default function HomePage() {
     setEditingLogoMysteryImageName(test.logoMysteryImageName || "");
     setEditingLogoSolutionImageUrl(test.logoSolutionImageUrl || "");
     setEditingLogoSolutionImageName(test.logoSolutionImageName || "");
+    setEditingOrderingItems(readOrderingItems(test.orderingItems));
     setTestTab("General");
     setActiveSection("Editor de prueba");
   }
@@ -701,6 +722,10 @@ export default function HomePage() {
   function selectLogoSolutionImage(asset: MediaAsset | null) {
     setEditingLogoSolutionImageUrl(asset?.url || "");
     setEditingLogoSolutionImageName(asset?.name || "");
+  }
+
+  function updateOrderingItems(items: OrderingVideo[]) {
+    setEditingOrderingItems(items);
   }
 
   async function saveTestAndExit() {
@@ -1215,6 +1240,11 @@ export default function HomePage() {
       return;
     }
 
+    if (isCatalogTestInContest(test, tests)) {
+      setAuthError("Esta prueba ya está incluida en el concurso.");
+      return;
+    }
+
     setCatalogActionBusy(true);
 
     const order = tests.length;
@@ -1230,6 +1260,7 @@ export default function HomePage() {
           duration: test.duration,
           content: test.content,
           solution: test.solution,
+          libraryId: test.libraryId ?? test.id,
           order,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -1244,9 +1275,17 @@ export default function HomePage() {
       }
     }
 
-    setTests((previous) => [...previous, { ...test, id: localId, firestoreId, order }]);
+    setTests((previous) => [
+      ...previous,
+      {
+        ...test,
+        id: localId,
+        libraryId: test.libraryId ?? test.id,
+        firestoreId,
+        order,
+      },
+    ]);
     setAuthError("");
-    setActiveSection("Editor de concurso");
     setCatalogActionBusy(false);
   }
 
@@ -1366,6 +1405,8 @@ export default function HomePage() {
                 editingContestDescription={editingContestDescription}
                 editorTab={editorTab}
                 tests={tests}
+                librarySearch={librarySearch}
+                catalogActionBusy={catalogActionBusy}
                 showNewTestForm={showTestModal}
                 newTestName={newTestName}
                 designSettings={designSettings}
@@ -1379,6 +1420,8 @@ export default function HomePage() {
                 onToggleNewTestForm={() =>
                   setShowTestModal((visible) => !visible)
                 }
+                onLibrarySearchChange={setLibrarySearch}
+                onAddLibraryTest={addLibraryTest}
                 onNewTestNameChange={setNewTestName}
                 testAdding={testAdding}
                 deletingTestId={deletingTestId}
@@ -1416,6 +1459,7 @@ export default function HomePage() {
                 editingLogoMysteryImageName={editingLogoMysteryImageName}
                 editingLogoSolutionImageUrl={editingLogoSolutionImageUrl}
                 editingLogoSolutionImageName={editingLogoSolutionImageName}
+                editingOrderingItems={editingOrderingItems}
                 mediaAssets={mediaAssets}
                 onTestTabChange={setTestTab}
                 onEditingTestNameChange={setEditingTestName}
@@ -1430,6 +1474,7 @@ export default function HomePage() {
                 onEditingTestMediaChange={selectTestMedia}
                 onEditingLogoMysteryImageChange={selectLogoMysteryImage}
                 onEditingLogoSolutionImageChange={selectLogoSolutionImage}
+                onEditingOrderingItemsChange={updateOrderingItems}
                 onOpenMedia={() => router.push("/media")}
                 onBack={() => setActiveSection("Editor de concurso")}
                 onSave={saveTestAndExit}
@@ -1475,6 +1520,7 @@ export default function HomePage() {
             ) : activeSection === "Biblioteca de pruebas" ? (
               <LibraryView
                 featured={featured}
+                contestTests={tests}
                 librarySearch={librarySearch}
                 catalogActionBusy={catalogActionBusy}
                 onSearchChange={setLibrarySearch}

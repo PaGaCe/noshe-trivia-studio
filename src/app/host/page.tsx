@@ -16,7 +16,14 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { isImageGuessTest } from "@/lib/domain";
+import {
+  isImageGuessTest,
+  isCompleteLetterSequence,
+  isMovieEmojiTest,
+  isOrderingTest,
+  readOrderingItems,
+} from "@/lib/domain";
+import type { OrderingVideo } from "@/lib/domain";
 
 type HostTest = {
   id: string;
@@ -34,6 +41,7 @@ type HostTest = {
   logoSolutionImageUrl: string;
   logoSolutionImageName: string;
   participationMode: string;
+  orderingItems: OrderingVideo[];
 };
 
 function participationModeLabel(mode: string) {
@@ -51,20 +59,30 @@ type HostParticipant = { id: string; displayName: string; teamId: string | null;
 type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number };
 
 function publicTestForPhase(test: HostTest, phase: Phase) {
+  const movieEmojiTest = isMovieEmojiTest(test.name);
+  const orderingTest = isOrderingTest(test.name);
   const publicTest = {
     name: test.name,
     type: test.type,
     description: test.description,
     content: test.content,
-    participationMode: isImageGuessTest(test.name) ? "team" : test.participationMode,
+    participationMode:
+      isImageGuessTest(test.name) || orderingTest
+        ? "team"
+        : test.participationMode,
     isImageGuess: isImageGuessTest(test.name),
-    ...(isImageGuessTest(test.name)
+    ...(isImageGuessTest(test.name) || orderingTest
       ? {}
-      : {
+      : !movieEmojiTest || phase === "solution"
+        ? {
           mediaUrl: test.mediaUrl,
           mediaName: test.mediaName,
           mediaType: test.mediaType,
-        }),
+        }
+        : {}),
+    ...(orderingTest && phase === "test"
+      ? { orderingItems: test.orderingItems }
+      : {}),
     logoMysteryImageUrl: test.logoMysteryImageUrl,
     logoMysteryImageName: test.logoMysteryImageName,
   };
@@ -224,6 +242,7 @@ export default function HostPage() {
             logoSolutionImageUrl: testDocument.data().logoSolutionImageUrl || "",
             logoSolutionImageName: testDocument.data().logoSolutionImageName || "",
             participationMode: testDocument.data().participationMode || "",
+            orderingItems: readOrderingItems(testDocument.data().orderingItems),
           }))
           .sort((first, second) => first.order - second.order),
       );
@@ -240,7 +259,7 @@ export default function HostPage() {
     status?: SessionState;
     activeTestId?: string | null;
     activePhase?: Phase | null;
-    activeTestData?: Record<string, string | boolean>;
+    activeTestData?: Record<string, unknown>;
     answerRevealIndex?: number;
   }) => {
     if (!sessionId) return;
@@ -473,7 +492,10 @@ export default function HostPage() {
                           (isImageGuessTest(test.name) &&
                             (!test.logoMysteryImageUrl ||
                               !test.logoSolutionImageUrl ||
-                              !test.solution.trim()))
+                              !test.solution.trim())) ||
+                          (isOrderingTest(test.name) &&
+                            (test.orderingItems.some((item) => !item.mediaUrl) ||
+                              !isCompleteLetterSequence(test.solution)))
                         }
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
@@ -519,7 +541,7 @@ export default function HostPage() {
                     {activeTestId === test.id && (
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
                         <div className="flex flex-wrap gap-2">
-                        {(["introduction", "test", ...(isImageGuessTest(test.name) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
+                        {(["introduction", "test", ...(isImageGuessTest(test.name) || isOrderingTest(test.name) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
@@ -538,6 +560,11 @@ export default function HostPage() {
                         {isImageGuessTest(test.name) && activePhase === "answers" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}; después se revelará la solución.
+                          </p>
+                        )}
+                        {isOrderingTest(test.name) && activePhase === "answers" && (
+                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                            Mostrando las combinaciones enviadas. Pulsa «Solución» para revelar el orden correcto.
                           </p>
                         )}
                       </div>

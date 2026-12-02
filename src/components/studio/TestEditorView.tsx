@@ -3,7 +3,14 @@ import {
   defaultImageGuessPrompt,
   imageGuessKind,
   isImageGuessTest,
+  isMovieEmojiTest,
+  isOrderingTest,
+  isWordChainTest,
+  readWordChainWords,
+  singleWord,
+  writeWordChainWords,
 } from "@/lib/domain";
+import type { OrderingVideo } from "@/lib/domain";
 import type { MediaAsset, Test, TestParticipationMode } from "./types";
 
 type TestEditorViewProps = {
@@ -22,6 +29,7 @@ type TestEditorViewProps = {
   editingLogoMysteryImageName: string;
   editingLogoSolutionImageUrl: string;
   editingLogoSolutionImageName: string;
+  editingOrderingItems: OrderingVideo[];
   mediaAssets: MediaAsset[];
   onTestTabChange: (tab: string) => void;
   onEditingTestNameChange: (value: string) => void;
@@ -36,6 +44,7 @@ type TestEditorViewProps = {
   onEditingTestMediaChange: (asset: MediaAsset | null) => void;
   onEditingLogoMysteryImageChange: (asset: MediaAsset | null) => void;
   onEditingLogoSolutionImageChange: (asset: MediaAsset | null) => void;
+  onEditingOrderingItemsChange: (items: OrderingVideo[]) => void;
   onOpenMedia: () => void;
   onBack: () => void;
   onSave: () => void;
@@ -57,6 +66,7 @@ export function TestEditorView({
   editingLogoMysteryImageName,
   editingLogoSolutionImageUrl,
   editingLogoSolutionImageName,
+  editingOrderingItems,
   mediaAssets,
   onTestTabChange,
   onEditingTestNameChange,
@@ -69,11 +79,22 @@ export function TestEditorView({
   onEditingTestMediaChange,
   onEditingLogoMysteryImageChange,
   onEditingLogoSolutionImageChange,
+  onEditingOrderingItemsChange,
   onOpenMedia,
   onBack,
   onSave,
 }: TestEditorViewProps) {
   const imageGuess = imageGuessKind(editingTestName);
+  const movieEmoji = isMovieEmojiTest(editingTestName);
+  const wordChain = isWordChainTest(editingTestName);
+  const orderingTest = isOrderingTest(editingTestName);
+  const chainWords = readWordChainWords(editingTestContent);
+  const orderingVideoAssets = mediaAssets.filter((asset) =>
+    asset.contentType.startsWith("video/"),
+  );
+  const availableMediaAssets = movieEmoji
+    ? mediaAssets.filter((asset) => asset.contentType.startsWith("image/"))
+    : mediaAssets;
 
   return (
     <div className="space-y-6">
@@ -179,41 +200,50 @@ export function TestEditorView({
               Esta prueba puede usar su propia modalidad. Si eliges «Según el
               concurso», se aplicará la configuración general de Participantes.
             </p>
-            {isImageGuessTest(editingTestName) ? (
+            {isImageGuessTest(editingTestName) || orderingTest ? (
               <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
-                👥 Por equipos — cada grupo responde antes de revelar la imagen y la solución.
+                {orderingTest
+                  ? "👥 Por equipos — cada equipo ordena las cinco letras antes de revelar la combinación correcta."
+                  : "👥 Por equipos — cada grupo responde antes de revelar la imagen y la solución."}
               </p>
             ) : (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {testParticipationOptions.map((option) => (
-                <button
-                  key={option.value || "inherit"}
-                  type="button"
-                  onClick={() =>
-                    onEditingTestParticipationModeChange(option.value)
-                  }
-                  className={`rounded-xl border p-3 text-left transition ${
-                    editingTestParticipationMode === option.value
-                      ? "border-[#173F32] bg-[#173F32] text-white"
-                      : "border-[#173F32]/10 bg-white/70 hover:bg-white"
-                  }`}
-                >
-                  <span className="text-xl">{option.icon}</span>
-                  <span className="mt-2 block text-sm font-black">
-                    {option.label}
-                  </span>
-                  <span
-                    className={`mt-1 block text-xs leading-relaxed ${
-                      editingTestParticipationMode === option.value
-                        ? "text-[#D7E1D8]"
-                        : "text-[#829487]"
-                    }`}
-                  >
-                    {option.description}
-                  </span>
-                </button>
-              ))}
-            </div>
+              <>
+                {wordChain && (
+                  <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
+                    💬 Cada respuesta debe ser una sola palabra.
+                  </p>
+                )}
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {testParticipationOptions.map((option) => (
+                    <button
+                      key={option.value || "inherit"}
+                      type="button"
+                      onClick={() =>
+                        onEditingTestParticipationModeChange(option.value)
+                      }
+                      className={`rounded-xl border p-3 text-left transition ${
+                        editingTestParticipationMode === option.value
+                          ? "border-[#173F32] bg-[#173F32] text-white"
+                          : "border-[#173F32]/10 bg-white/70 hover:bg-white"
+                      }`}
+                    >
+                      <span className="text-xl">{option.icon}</span>
+                      <span className="mt-2 block text-sm font-black">
+                        {option.label}
+                      </span>
+                      <span
+                        className={`mt-1 block text-xs leading-relaxed ${
+                          editingTestParticipationMode === option.value
+                            ? "text-[#D7E1D8]"
+                            : "text-[#829487]"
+                        }`}
+                      >
+                        {option.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -223,36 +253,202 @@ export function TestEditorView({
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>
             <label className="mb-2 block text-sm font-bold">
-              {imageGuess ? "Frase de la pregunta" : "Pregunta o contenido"}
+              {movieEmoji
+                ? "Emoticonos de la película"
+                : wordChain
+                  ? "Palabras que verán los equipos"
+                  : orderingTest
+                    ? "Instrucciones"
+                    : imageGuess
+                      ? "Frase de la pregunta"
+                      : "Pregunta o contenido"}
             </label>
-            <textarea
-              value={editingTestContent}
-              onChange={(event) =>
-                onEditingTestContentChange(event.target.value)
-              }
-              placeholder={
-                imageGuess
-                  ? defaultImageGuessPrompt(editingTestName)
-                  : "Escribe aquí el contenido de la prueba..."
-              }
-              className="min-h-40 w-full rounded-xl border p-3 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-bold">Solución</label>
-            <textarea
-              value={editingTestSolution}
-              onChange={(event) =>
-                onEditingTestSolutionChange(event.target.value)
-              }
-              placeholder="Escribe aquí la respuesta correcta..."
-              className="min-h-28 w-full rounded-xl border p-3 text-sm"
-            />
+            {wordChain ? (
+              <>
+                <p className="mb-3 text-xs text-[#829487]">
+                  Los equipos verán estas dos palabras e intentarán adivinar la
+                  palabra que las conecta.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    value={chainWords.first}
+                    onChange={(event) =>
+                      onEditingTestContentChange(
+                        writeWordChainWords(
+                          singleWord(event.target.value),
+                          chainWords.last,
+                        ),
+                      )
+                    }
+                    placeholder="Primera palabra"
+                    className="w-full rounded-xl border p-3 text-sm"
+                  />
+                  <input
+                    value={chainWords.last}
+                    onChange={(event) =>
+                      onEditingTestContentChange(
+                        writeWordChainWords(
+                          chainWords.first,
+                          singleWord(event.target.value),
+                        ),
+                      )
+                    }
+                    placeholder="Segunda palabra"
+                    className="w-full rounded-xl border p-3 text-sm"
+                  />
+                </div>
+              </>
+            ) : orderingTest ? (
+              <>
+                <p className="mb-3 text-xs text-[#829487]">
+                  Indica qué deben ordenar; por ejemplo: «Ordena los fragmentos
+                  de más antiguo a más nuevo».
+                </p>
+                <textarea
+                  value={editingTestContent}
+                  onChange={(event) =>
+                    onEditingTestContentChange(event.target.value)
+                  }
+                  placeholder="Ordena los fragmentos de más antiguo a más nuevo."
+                  className="min-h-28 w-full rounded-xl border p-3 text-sm"
+                />
+              </>
+            ) : (
+              <textarea
+                value={editingTestContent}
+                onChange={(event) =>
+                  onEditingTestContentChange(event.target.value)
+                }
+                placeholder={
+                  movieEmoji
+                    ? "Escribe los emoticonos que representan la película, por ejemplo 🦁👑."
+                    : imageGuess
+                      ? defaultImageGuessPrompt(editingTestName)
+                      : "Escribe aquí el contenido de la prueba..."
+                }
+                className="min-h-40 w-full rounded-xl border p-3 text-sm"
+              />
+            )}
           </div>
           <div>
             <label className="mb-2 block text-sm font-bold">
-              Recurso multimedia
+              {movieEmoji
+                ? "Título de la película"
+                : wordChain
+                  ? "Palabra que conecta"
+                  : orderingTest
+                    ? "Combinación correcta (de más antiguo a más nuevo)"
+                    : "Solución"}
             </label>
+            {orderingTest ? (
+              <>
+                <p className="mb-3 text-xs text-[#829487]">
+                  Escribe las cinco letras en orden, separadas por guiones.
+                  Ejemplo: C-A-E-B-D.
+                </p>
+                <input
+                  value={editingTestSolution}
+                  onChange={(event) =>
+                    onEditingTestSolutionChange(event.target.value.toUpperCase())
+                  }
+                  placeholder="A-B-C-D-E"
+                  className="w-full rounded-xl border p-3 text-sm"
+                />
+              </>
+            ) : wordChain ? (
+              <input
+                value={editingTestSolution}
+                onChange={(event) =>
+                  onEditingTestSolutionChange(singleWord(event.target.value))
+                }
+                placeholder="Escribe una sola palabra..."
+                className="w-full rounded-xl border p-3 text-sm"
+              />
+            ) : (
+              <textarea
+                value={editingTestSolution}
+                onChange={(event) =>
+                  onEditingTestSolutionChange(event.target.value)
+                }
+                placeholder={
+                  movieEmoji
+                    ? "Escribe el título que se revelará al final..."
+                    : "Escribe aquí la respuesta correcta..."
+                }
+                className="min-h-28 w-full rounded-xl border p-3 text-sm"
+              />
+            )}
+          </div>
+          {orderingTest ? (
+            <div className="space-y-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4">
+              <div>
+                <h3 className="font-black">Cinco fragmentos de vídeo</h3>
+                <p className="mt-1 text-xs text-[#829487]">
+                  Selecciona un clip corto para cada letra. Los vídeos se
+                  mostrarán juntos durante la prueba.
+                </p>
+              </div>
+              {editingOrderingItems.map((item) => (
+                <label key={item.letter} className="grid gap-2 sm:grid-cols-[5rem_1fr] sm:items-center">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#173F32] text-lg font-black text-white">
+                    {item.letter}
+                  </span>
+                  <select
+                    value={item.mediaUrl}
+                    onChange={(event) => {
+                      const asset = orderingVideoAssets.find(
+                        (media) => media.url === event.target.value,
+                      );
+                      onEditingOrderingItemsChange(
+                        editingOrderingItems.map((current) =>
+                          current.letter === item.letter
+                            ? {
+                                letter: item.letter,
+                                mediaUrl: asset?.url || "",
+                                mediaName: asset?.name || "",
+                                mediaType: asset?.contentType || "",
+                              }
+                            : current,
+                        ),
+                      );
+                    }}
+                    className="w-full rounded-xl border border-[#173F32]/15 bg-white p-3 text-sm"
+                  >
+                    <option value="">Selecciona el vídeo {item.letter}…</option>
+                    {orderingVideoAssets.map((asset) => (
+                        <option key={asset.url} value={asset.url}>
+                          {asset.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ))}
+              {orderingVideoAssets.length === 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/70 p-3 text-xs text-[#829487]">
+                  <span>
+                    Sube primero los cinco vídeos a la Biblioteca multimedia.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onOpenMedia}
+                    className="font-bold text-[#173F32] underline"
+                  >
+                    Abrir biblioteca
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : !wordChain ? (
+            <div>
+            <label className="mb-2 block text-sm font-bold">
+              {movieEmoji ? "Portada de la película (solución)" : "Recurso multimedia"}
+            </label>
+            {movieEmoji && (
+              <p className="mb-3 text-xs text-[#829487]">
+                La portada se mostrará únicamente durante la solución, junto
+                con el título. Durante la prueba solo aparecerán los emoticonos.
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
@@ -267,13 +463,15 @@ export function TestEditorView({
                   ✕
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-bold">Sin recurso</span>
+                  <span className="block font-bold">
+                    {movieEmoji ? "Sin portada" : "Sin recurso"}
+                  </span>
                   <span className="mt-1 block text-xs text-[#829487]">
-                    Solo texto
+                    {movieEmoji ? "Se revelará solo el título" : "Solo texto"}
                   </span>
                 </span>
               </button>
-              {mediaAssets.map((asset) => {
+              {availableMediaAssets.map((asset) => {
                 const isSelected = editingTestMediaUrl === asset.url;
                 const isImage = asset.contentType.startsWith("image/");
                 const isAudio = asset.contentType.startsWith("audio/");
@@ -323,11 +521,12 @@ export function TestEditorView({
                 );
               })}
             </div>
-            {mediaAssets.length === 0 && (
+            {availableMediaAssets.length === 0 && (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-[#F1EBDD] px-3 py-2 text-xs text-[#829487]">
                 <span>
-                  Sube recursos desde la Biblioteca multimedia para poder
-                  seleccionarlos aquí.
+                  {movieEmoji
+                    ? "Sube una imagen de portada a la Biblioteca multimedia para poder seleccionarla aquí."
+                    : "Sube recursos desde la Biblioteca multimedia para poder seleccionarlos aquí."}
                 </span>
                 <button
                   type="button"
@@ -339,6 +538,7 @@ export function TestEditorView({
               </div>
             )}
           </div>
+          ) : null}
           {isImageGuessTest(editingTestName) && (
             <div className="grid gap-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4 md:grid-cols-2">
               {[

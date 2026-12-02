@@ -10,8 +10,19 @@ import {
   query,
   where,
 } from "firebase/firestore";
+import { TestPresentationTitle } from "@/components/TestPresentationTitle";
+import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
+import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
-import { defaultImageGuessPrompt, isImageGuessTest } from "@/lib/domain";
+import {
+  defaultImageGuessPrompt,
+  isImageGuessTest,
+  isMovieEmojiTest,
+  isOrderingTest,
+  readOrderingItems,
+  isWordChainTest,
+} from "@/lib/domain";
+import type { OrderingVideo } from "@/lib/domain";
 
 type SessionStatus = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
@@ -130,6 +141,7 @@ export default function TvPage() {
     logoMysteryImageName: string;
     logoSolutionImageUrl: string;
     logoSolutionImageName: string;
+    orderingItems: OrderingVideo[];
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -181,6 +193,7 @@ export default function TvPage() {
           logoMysteryImageName: activeTest.logoMysteryImageName || "",
           logoSolutionImageUrl: activeTest.logoSolutionImageUrl || "",
           logoSolutionImageName: activeTest.logoSolutionImageName || "",
+          orderingItems: readOrderingItems(activeTest.orderingItems),
         });
       },
       () => setError("Se perdió la conexión con la sesión."),
@@ -331,29 +344,49 @@ export default function TvPage() {
 
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
   const imageGuess = isImageGuessTest(test?.name || "");
+  const movieEmojiTest = isMovieEmojiTest(test?.name || "");
+  const wordChainTest = isWordChainTest(test?.name || "");
+  const orderingTest = isOrderingTest(test?.name || "");
   const phaseContent =
     phase === "solution"
       ? test?.solution
       : phase === "test"
         ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.name || "") : "")
         : test?.description;
-  const phaseMediaUrl = imageGuess
-    ? phase === "test"
-      ? test?.logoMysteryImageUrl
-      : phase === "solution"
-        ? test?.logoSolutionImageUrl
-        : ""
-    : test?.mediaUrl;
-  const phaseMediaName = imageGuess
-    ? phase === "test"
-      ? test?.logoMysteryImageName
-      : test?.logoSolutionImageName
-    : test?.mediaName;
+  const phaseMediaUrl = orderingTest
+    ? ""
+    : movieEmojiTest
+    ? phase === "solution"
+      ? test?.mediaUrl
+      : ""
+    : imageGuess
+      ? phase === "test"
+        ? test?.logoMysteryImageUrl
+        : phase === "solution"
+          ? test?.logoSolutionImageUrl
+          : ""
+      : test?.mediaUrl;
+  const phaseMediaName = orderingTest
+    ? ""
+    : movieEmojiTest
+    ? test?.mediaName
+    : imageGuess
+      ? phase === "test"
+        ? test?.logoMysteryImageName
+        : test?.logoSolutionImageName
+      : test?.mediaName;
   const displayedAnswers = answers
     .filter((answer) => answer.testId === activeTestId)
     .filter((answer) => answer.teamId)
     .filter((answer, index, list) => list.findIndex((entry) => entry.teamId === answer.teamId) === index)
     .slice(0, answerRevealIndex);
+  const orderingAnswers = answers
+    .filter((answer) => answer.testId === activeTestId && answer.teamId)
+    .sort((first, second) => first.submittedAt - second.submittedAt)
+    .filter(
+      (answer, index, list) =>
+        list.findIndex((entry) => entry.teamId === answer.teamId) === index,
+    );
   const mainTextColor = isLightColor(design.primaryColor) ? "#173F32" : "#F6EEDC";
   const mutedTextColor = mainTextColor === "#173F32" ? "rgba(23,63,50,0.7)" : "rgba(246,238,220,0.72)";
   const softPanelColor = mainTextColor === "#173F32" ? "rgba(23,63,50,0.08)" : "rgba(255,255,255,0.1)";
@@ -442,8 +475,51 @@ export default function TvPage() {
             </div>
           )}
           <p className="text-sm font-black uppercase tracking-[0.3em]" style={{ color: design.accentColor }}>{phaseLabel}</p>
-          <h1 className="mt-5 text-5xl font-black md:text-8xl">{test.name}</h1>
+          <TestPresentationTitle
+            key={`${activeTestId}-${phase || "pending"}`}
+            title={test.name}
+            type={test.type}
+            level="h1"
+            animate={Boolean(phaseTransitionClass)}
+            className="mt-5 text-5xl md:text-8xl"
+          />
           {test.type && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
+          {phase === "test" && orderingTest && (
+            <div className="mx-auto mt-8 grid max-w-5xl grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+              {test.orderingItems.map((item) => (
+                <article
+                  key={item.letter}
+                  className="overflow-hidden rounded-2xl p-2 text-left"
+                  style={{ backgroundColor: softPanelColor }}
+                >
+                  <p className="mb-2 flex items-center gap-2 px-1 text-sm font-black">
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[#173F32]"
+                      style={{ backgroundColor: design.accentColor }}
+                    >
+                      {item.letter}
+                    </span>
+                    Fragmento {item.letter}
+                  </p>
+                  {item.mediaUrl ? (
+                    <video
+                      src={item.mediaUrl}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      aria-label={`Fragmento de vídeo ${item.letter}`}
+                      className="aspect-video w-full rounded-xl object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-video items-center justify-center rounded-xl bg-black/10 px-2 text-center text-xs">
+                      Falta configurar este vídeo
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
           {phaseMediaUrl && (
             <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] bg-black/20 p-3 shadow-2xl">
               {imageGuess || test.mediaType.startsWith("image/") ? (
@@ -456,7 +532,34 @@ export default function TvPage() {
               )}
             </div>
           )}
-          {phase === "answers" && imageGuess ? (
+          {phase === "answers" && orderingTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">
+                Orden de cada equipo
+              </h2>
+              <div className="mt-7 grid gap-4 md:grid-cols-2">
+                {orderingAnswers.map((answer) => (
+                  <article
+                    key={answer.id}
+                    className="rounded-2xl bg-black/10 p-4 text-center"
+                  >
+                    <h3 className="mb-3 text-lg font-black">
+                      {teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}
+                    </h3>
+                    <LetterSequencePresentation
+                      value={answer.value}
+                      className="text-2xl md:text-3xl"
+                    />
+                  </article>
+                ))}
+              </div>
+              {orderingAnswers.length === 0 && (
+                <p className="mt-6 text-center text-xl">
+                  Todavía no hay combinaciones enviadas.
+                </p>
+              )}
+            </div>
+          ) : phase === "answers" && imageGuess ? (
             <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl px-8 py-8 text-left`} style={phasePanelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los equipos</h2>
               <ol className="mt-7 space-y-3">
@@ -472,7 +575,20 @@ export default function TvPage() {
             </div>
           ) : (
             <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
-              {phaseContent || "El presentador está preparando esta fase."}
+              {wordChainTest && (phase === "test" || phase === "solution") ? (
+                <WordChainPresentation
+                  content={test.content}
+                  solution={test.solution}
+                  revealSolution={phase === "solution"}
+                />
+              ) : orderingTest && phase === "solution" ? (
+                <LetterSequencePresentation
+                  value={test.solution}
+                  className="text-4xl md:text-6xl"
+                />
+              ) : (
+                phaseContent || "El presentador está preparando esta fase."
+              )}
             </div>
           )}
         </div>

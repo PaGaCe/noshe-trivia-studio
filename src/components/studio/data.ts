@@ -148,6 +148,24 @@ export const initialTests: Test[] = [
   },
 ];
 
+export function isCatalogTestInContest(
+  catalogTest: Test,
+  contestTests: Test[],
+): boolean {
+  return contestTests.some((test) => {
+    if (test.libraryId !== undefined) {
+      return test.libraryId === (catalogTest.libraryId ?? catalogTest.id);
+    }
+
+    return (
+      test.name.trim().toLocaleLowerCase() ===
+        catalogTest.name.trim().toLocaleLowerCase() &&
+      test.type.trim().toLocaleLowerCase() ===
+        catalogTest.type.trim().toLocaleLowerCase()
+    );
+  });
+}
+
 export const templates: Template[] = [
   {
     id: 1,

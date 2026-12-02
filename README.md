@@ -41,6 +41,10 @@ Desde **Laboratorio IA** puedes generar borradores de preguntas indicando tema, 
 
 Authentication debe tener habilitados los proveedores **Google** y **Anonymous**. Para despliegues públicos, añade el dominio de Vercel en **Authentication → Settings → Authorized domains**.
 
+## Biblioteca de pruebas
+
+En **Biblioteca de pruebas** puedes añadir mecánicas al concurso seleccionado sin salir de esa vista. Las pruebas que ya están incluidas aparecen marcadas como **Ya añadida** y no se pueden duplicar desde el catálogo. También puedes abrir **Añadir desde biblioteca** dentro de **Editor de concurso → Pruebas** para explorar y añadir mecánicas sin abandonar el editor.
+
 ## Mecánicas de identificación por imagen
 
 «Tu logo me suena» y «Tiene los ojos de la madre» usan el mismo flujo: una imagen por descubrir, una pregunta editable, respuestas por equipo y una imagen de solución.
@@ -52,6 +56,16 @@ Authentication debe tener habilitados los proveedores **Google** y **Anonymous**
 5. Activa la prueba y pulsa **Prueba**. Al recibir una respuesta de cada equipo, Host y TV pasan a **Respuestas**: aparece la primera respuesta de cada equipo en orden de envío, con una pausa animada. Después se revelan la imagen y la solución correspondientes.
 
 Las respuestas quedan ocultas a los participantes hasta la fase de revelación. Tras modificar `firestore.rules`, publica las reglas en Firebase Console (**Firestore Database → Rules**) antes de probar la lectura en TV y móviles.
+
+«Adivina la película» usa emoticonos como contenido de la prueba. En el editor puedes escribir el título como solución y elegir una portada en **Portada de la película (solución)**; la portada y el título solo aparecen durante la fase de solución.
+
+«Reacción en cadena» permite configurar una palabra al inicio y otra al final. Los equipos responden con una sola palabra; durante la prueba ven las dos palabras separadas por «¿?», y en la solución aparecen las tres conectadas. En TV y en la vista móvil, el título de cada fase entra con una animación breve y una ambientación gráfica adaptada a la mecánica.
+
+## «El orden de los factores»
+
+En el editor de esta prueba, selecciona cinco vídeos cortos de la Biblioteca multimedia, uno para cada letra A–E. Escribe la combinación correcta en **Solución** (por ejemplo, `C-A-E-B-D`).
+
+Al activar la prueba, la TV muestra los cinco clips a la vez, identificados con sus letras. Cada equipo usa `/join` para ordenar las cinco letras de más antiguo a más nuevo; puede arrastrarlas o usar los botones de flecha. En Host, avanza a **Respuestas** para mostrar las combinaciones enviadas en TV y en los móviles. Al pasar a **Solución**, se revela el orden correcto. La participación está configurada por equipos y Host no permite activar esta prueba si falta un vídeo o la secuencia correcta no contiene A–E una sola vez.
 
 ## Rutas disponibles
 

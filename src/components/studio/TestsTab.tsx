@@ -1,14 +1,21 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { ArrowDown, ArrowUp, Library, Plus, Trash2 } from "lucide-react";
+import { LibraryView } from "./LibraryView";
 import { participationModeLabel } from "./data";
-import type { Test } from "./types";
+import type { Contest, Test } from "./types";
 
 type TestsTabProps = {
+  featured?: Contest;
   tests: Test[];
   adding: boolean;
+  catalogActionBusy: boolean;
   deletingTestId: number | null;
+  librarySearch: string;
   showNewTestForm: boolean;
   newTestName: string;
   onToggleNewTestForm: () => void;
+  onLibrarySearchChange: (value: string) => void;
+  onAddLibraryTest: (test: Test) => void;
   onNewTestNameChange: (value: string) => void;
   onAddTest: () => void;
   onDeleteTest: (id: number) => void;
@@ -17,18 +24,25 @@ type TestsTabProps = {
 };
 
 export function TestsTab({
+  featured,
   tests,
   adding,
+  catalogActionBusy,
   deletingTestId,
+  librarySearch,
   showNewTestForm,
   newTestName,
   onToggleNewTestForm,
+  onLibrarySearchChange,
+  onAddLibraryTest,
   onNewTestNameChange,
   onAddTest,
   onDeleteTest,
   onMoveTest,
   onEditTest,
 }: TestsTabProps) {
+  const [showLibrary, setShowLibrary] = useState(false);
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -39,14 +53,36 @@ export function TestsTab({
           </p>
         </div>
 
-        <button
-          onClick={onToggleNewTestForm}
-          className="flex items-center gap-2 rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] hover:bg-[#F1D27B]"
-        >
-          <Plus size={18} />
-          Añadir prueba
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowLibrary((visible) => !visible)}
+            className="flex items-center gap-2 rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm font-black text-[#173F32] hover:bg-[#F6EEDC]"
+          >
+            <Library size={18} />
+            {showLibrary ? "Ocultar biblioteca" : "Añadir desde biblioteca"}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleNewTestForm}
+            className="flex items-center gap-2 rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] hover:bg-[#F1D27B]"
+          >
+            <Plus size={18} />
+            Crear prueba
+          </button>
+        </div>
       </div>
+
+      {showLibrary && (
+        <LibraryView
+          featured={featured}
+          contestTests={tests}
+          librarySearch={librarySearch}
+          catalogActionBusy={catalogActionBusy}
+          onSearchChange={onLibrarySearchChange}
+          onAddTest={onAddLibraryTest}
+        />
+      )}
 
       {showNewTestForm && (
         <div className="rounded-2xl border border-[#E8BE50] bg-white/80 p-5">

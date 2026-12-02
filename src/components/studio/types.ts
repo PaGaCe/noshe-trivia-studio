@@ -1,4 +1,4 @@
-import type { ParticipationMode } from "@/lib/domain";
+import type { OrderingVideo, ParticipationMode } from "@/lib/domain";
 
 export type Contest = {
   id: number;
@@ -17,6 +17,7 @@ export type TestParticipationMode = ParticipationMode | "";
 export type Test = {
   id: number;
   firestoreId?: string;
+  libraryId?: number;
   name: string;
   type: string;
   icon: string;
@@ -33,6 +34,7 @@ export type Test = {
   logoSolutionImageUrl?: string;
   logoSolutionImageName?: string;
   participationMode?: ParticipationMode;
+  orderingItems?: OrderingVideo[];
 };
 
 export type Template = {

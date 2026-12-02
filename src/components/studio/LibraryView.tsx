@@ -1,8 +1,9 @@
-import { initialTests } from "./data";
+import { initialTests, isCatalogTestInContest } from "./data";
 import type { Contest, Test } from "./types";
 
 type LibraryViewProps = {
   featured?: Contest;
+  contestTests: Test[];
   librarySearch: string;
   catalogActionBusy: boolean;
   onSearchChange: (value: string) => void;
@@ -11,6 +12,7 @@ type LibraryViewProps = {
 
 export function LibraryView({
   featured,
+  contestTests,
   librarySearch,
   catalogActionBusy,
   onSearchChange,
@@ -49,31 +51,44 @@ export function LibraryView({
         </p>
       )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {visibleTests.map((test) => (
-          <article
-            key={test.id}
-            className="flex flex-col rounded-3xl bg-white/80 p-5 shadow-sm"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <span className="text-3xl">{test.icon}</span>
-              <span className="rounded-full bg-[#DCE9DF] px-2 py-1 text-[10px] font-black text-[#37664B]">
-                {test.type}
-              </span>
-            </div>
-            <h3 className="mt-5 text-lg font-black">{test.name}</h3>
-            <p className="mt-2 flex-1 text-sm leading-relaxed text-[#718176]">
-              {test.description}
-            </p>
-            <button
-              type="button"
-              onClick={() => onAddTest(test)}
-              disabled={!featured || catalogActionBusy}
-              className="mt-5 rounded-xl bg-[#173F32] px-4 py-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
+        {visibleTests.map((test) => {
+          const alreadyAdded = isCatalogTestInContest(test, contestTests);
+
+          return (
+            <article
+              key={test.id}
+              className="flex flex-col rounded-3xl bg-white/80 p-5 shadow-sm"
             >
-              {catalogActionBusy ? "Añadiendo..." : "Añadir al concurso"}
-            </button>
-          </article>
-        ))}
+              <div className="flex items-start justify-between gap-3">
+                <span className="text-3xl">{test.icon}</span>
+                <span className="rounded-full bg-[#DCE9DF] px-2 py-1 text-[10px] font-black text-[#37664B]">
+                  {test.type}
+                </span>
+              </div>
+              <h3 className="mt-5 text-lg font-black">{test.name}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-[#718176]">
+                {test.description}
+              </p>
+              {alreadyAdded && (
+                <p className="mt-4 rounded-lg bg-[#DCE9DF] px-3 py-2 text-xs font-bold text-[#37664B]">
+                  Ya está en este concurso
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => onAddTest(test)}
+                disabled={!featured || catalogActionBusy || alreadyAdded}
+                className="mt-5 rounded-xl bg-[#173F32] px-4 py-3 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {alreadyAdded
+                  ? "Ya añadida"
+                  : catalogActionBusy
+                    ? "Añadiendo..."
+                    : "Añadir al concurso"}
+              </button>
+            </article>
+          );
+        })}
       </div>
     </div>
   );

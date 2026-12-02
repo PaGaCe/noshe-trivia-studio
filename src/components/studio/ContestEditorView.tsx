@@ -24,11 +24,13 @@ type ContestEditorViewProps = {
   authBusy: boolean;
   saving: boolean;
   testAdding: boolean;
+  catalogActionBusy: boolean;
   deletingTestId: number | null;
   editingContestName: string;
   editingContestDescription: string;
   editorTab: string;
   tests: Test[];
+  librarySearch: string;
   showNewTestForm: boolean;
   newTestName: string;
   designSettings: DesignSettings;
@@ -40,6 +42,8 @@ type ContestEditorViewProps = {
   onEditingContestDescriptionChange: (value: string) => void;
   onEditorTabChange: (tab: string) => void;
   onToggleNewTestForm: () => void;
+  onLibrarySearchChange: (value: string) => void;
+  onAddLibraryTest: (test: Test) => void;
   onNewTestNameChange: (value: string) => void;
   onAddTest: () => void;
   onDeleteTest: (id: number) => void;
@@ -66,11 +70,13 @@ export function ContestEditorView({
   authBusy,
   saving,
   testAdding,
+  catalogActionBusy,
   deletingTestId,
   editingContestName,
   editingContestDescription,
   editorTab,
   tests,
+  librarySearch,
   showNewTestForm,
   newTestName,
   designSettings,
@@ -82,6 +88,8 @@ export function ContestEditorView({
   onEditingContestDescriptionChange,
   onEditorTabChange,
   onToggleNewTestForm,
+  onLibrarySearchChange,
+  onAddLibraryTest,
   onNewTestNameChange,
   onAddTest,
   onDeleteTest,
@@ -264,12 +272,17 @@ export function ContestEditorView({
 
       {editorTab === "Pruebas" && (
         <TestsTab
+          featured={featured}
           tests={tests}
           adding={testAdding}
+          catalogActionBusy={catalogActionBusy}
           deletingTestId={deletingTestId}
+          librarySearch={librarySearch}
           showNewTestForm={showNewTestForm}
           newTestName={newTestName}
           onToggleNewTestForm={onToggleNewTestForm}
+          onLibrarySearchChange={onLibrarySearchChange}
+          onAddLibraryTest={onAddLibraryTest}
           onNewTestNameChange={onNewTestNameChange}
           onAddTest={onAddTest}
           onDeleteTest={onDeleteTest}

@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { signInAnonymously } from "firebase/auth";
+import { TestPresentationTitle } from "@/components/TestPresentationTitle";
+import { LetterOrderInput } from "@/components/LetterOrderInput";
+import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import {
   addDoc,
   collection,
@@ -14,7 +17,16 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { defaultImageGuessPrompt, isImageGuessTest } from "@/lib/domain";
+import {
+  defaultImageGuessPrompt,
+  isImageGuessTest,
+  isMovieEmojiTest,
+  isOrderingTest,
+  isWordChainTest,
+  orderingLetters,
+  singleWord,
+} from "@/lib/domain";
+import { WordChainPresentation } from "@/components/WordChainPresentation";
 
 function readParticipationMode(value: unknown) {
   return value === "team" || value === "individual" || value === "oral"
@@ -68,13 +80,22 @@ export default function JoinPage() {
     useState("team");
   const [testParticipationMode, setTestParticipationMode] = useState("");
   const participationMode =
-    activeTest && isImageGuessTest(activeTest.name)
+    activeTest &&
+    (isImageGuessTest(activeTest.name) || isOrderingTest(activeTest.name))
       ? "team"
       : testParticipationMode || sessionParticipationMode;
+  const wordChainActive = Boolean(
+    activeTest && isWordChainTest(activeTest.name),
+  );
+  const orderingActive = Boolean(
+    activeTest && isOrderingTest(activeTest.name),
+  );
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
   const [requireName, setRequireName] = useState(true);
   const [answer, setAnswer] = useState("");
   const [answerSent, setAnswerSent] = useState(false);
+  const [orderingAnswers, setOrderingAnswers] = useState<Record<string, string>>({});
+  const orderingAnswer = orderingAnswers[activeTestId] || orderingLetters.join("-");
   const [showLeaderboard, setShowLeaderboard] = useState(true);
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
 
@@ -240,7 +261,12 @@ export default function JoinPage() {
 
   async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!answer.trim() || !sessionId || !auth.currentUser || answerSent || (participationMode === "team" && !joinedTeamId)) return;
+    const answerValue = orderingActive
+      ? orderingAnswer
+      : wordChainActive
+        ? singleWord(answer)
+        : answer.trim();
+    if (!answerValue || !sessionId || !auth.currentUser || answerSent || (participationMode === "team" && !joinedTeamId)) return;
 
     setBusy(true);
     try {
@@ -249,7 +275,7 @@ export default function JoinPage() {
         authUid: auth.currentUser.uid,
         testId: activeTestId,
         teamId: joinedTeamId,
-        value: answer.trim(),
+        value: answerValue,
         submittedAt: serverTimestamp(),
         reviewed: false,
       };
@@ -364,23 +390,41 @@ export default function JoinPage() {
         ? "noshe-phase-transition-bounce"
         : "noshe-phase-transition";
   const imageGuess = isImageGuessTest(activeTest?.name || "");
-  const phaseMediaUrl = imageGuess
-    ? activePhase === "test"
-      ? activeTest?.logoMysteryImageUrl
-      : activePhase === "solution"
-        ? activeTest?.logoSolutionImageUrl
-        : ""
-    : activeTest?.mediaUrl;
-  const phaseMediaName = imageGuess
-    ? activePhase === "test"
-      ? activeTest?.logoMysteryImageName
-      : activeTest?.logoSolutionImageName
-    : activeTest?.mediaName;
+  const movieEmojiActive = isMovieEmojiTest(activeTest?.name || "");
+  const phaseMediaUrl = orderingActive
+    ? ""
+    : movieEmojiActive
+    ? activePhase === "solution"
+      ? activeTest?.mediaUrl
+      : ""
+    : imageGuess
+      ? activePhase === "test"
+        ? activeTest?.logoMysteryImageUrl
+        : activePhase === "solution"
+          ? activeTest?.logoSolutionImageUrl
+          : ""
+      : activeTest?.mediaUrl;
+  const phaseMediaName = orderingActive
+    ? ""
+    : movieEmojiActive
+    ? activeTest?.mediaName
+    : imageGuess
+      ? activePhase === "test"
+        ? activeTest?.logoMysteryImageName
+        : activeTest?.logoSolutionImageName
+      : activeTest?.mediaName;
   const visibleTeamAnswers = revealedAnswers
     .filter((entry) => entry.testId === activeTestId)
     .filter((entry) => entry.teamId)
     .filter((entry, index, list) => list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index)
     .slice(0, answerRevealIndex);
+  const orderingTeamAnswers = revealedAnswers
+    .filter((entry) => entry.testId === activeTestId && entry.teamId)
+    .sort((first, second) => first.submittedAt - second.submittedAt)
+    .filter(
+      (entry, index, list) =>
+        list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index,
+    );
   const liveTestScreen = joined && sessionStatus === "live" && activeTest !== null;
 
   return (
@@ -530,7 +574,14 @@ export default function JoinPage() {
             <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
               {activePhase === "solution" ? "Solución" : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
             </p>
-            <h2 className="mt-2 text-2xl font-black">{activeTest.name}</h2>
+            <TestPresentationTitle
+              key={`${activeTestId}-${activePhase}`}
+              title={activeTest.name}
+              type={activeTest.type}
+              level="h2"
+              animate={Boolean(phaseTransitionClass)}
+              className="mt-2 text-2xl sm:text-3xl"
+            />
             {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
             {phaseMediaUrl && (
               <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
@@ -560,10 +611,56 @@ export default function JoinPage() {
                   <p className="text-center text-sm text-[#829487]">Preparando las respuestas…</p>
                 )}
               </div>
-            ) : (
-              <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
-                {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content || (imageGuess ? defaultImageGuessPrompt(activeTest.name) : "") : activeTest.description}
-              </p>
+            ) : activePhase === "answers" && orderingActive ? null : (
+              (wordChainActive || orderingActive) &&
+              (activePhase === "test" || activePhase === "solution") ? (
+                wordChainActive ? (
+                  <WordChainPresentation
+                    content={activeTest.content}
+                    solution={activeTest.solution}
+                    revealSolution={activePhase === "solution"}
+                    className="mt-5 text-xl sm:text-2xl"
+                  />
+                ) : activePhase === "solution" ? (
+                  <LetterSequencePresentation
+                    value={activeTest.solution}
+                    className="mt-5 text-2xl"
+                  />
+                ) : (
+                  <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
+                    {activeTest.content || "Ordena los fragmentos de más antiguo a más nuevo."}
+                  </p>
+                )
+              ) : (
+                <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
+                  {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content || (imageGuess ? defaultImageGuessPrompt(activeTest.name) : "") : activeTest.description}
+                </p>
+              )
+            )}
+
+            {activePhase === "answers" && orderingActive && (
+              <div className="mt-5 space-y-3">
+                <h3 className="text-center text-lg font-black">
+                  Combinaciones de los equipos
+                </h3>
+                {orderingTeamAnswers.map((entry) => (
+                  <article
+                    key={entry.id}
+                    className="rounded-xl bg-white/70 p-3 text-center"
+                  >
+                    <p className="mb-2 text-sm font-black">
+                      {teams.find((team) => team.id === entry.teamId)?.name || "Equipo"}
+                    </p>
+                    <LetterSequencePresentation
+                      value={entry.value}
+                      className="text-lg"
+                    />
+                  </article>
+                ))}
+                {orderingTeamAnswers.length === 0 && (
+                  <p className="text-center text-sm">Todavía no hay respuestas.</p>
+                )}
+              </div>
             )}
 
             {activePhase === "test" && participationMode !== "oral" && (
@@ -575,14 +672,50 @@ export default function JoinPage() {
                 )}
                 <label className="block text-xs font-black uppercase tracking-wider text-[#6F5A20]">
                   {participationMode === "team" ? "Respuesta de tu equipo" : "Tu respuesta"}
-                  <textarea
-                    required
-                    value={answer}
-                    onChange={(event) => setAnswer(event.target.value)}
-                    disabled={answerSent || (participationMode === "team" && !joinedTeamId)}
-                    placeholder="Escribe tu respuesta..."
-                    className="mt-2 min-h-24 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
-                  />
+                  {orderingActive ? (
+                    <>
+                      <span className="mb-3 mt-2 block text-xs font-bold normal-case tracking-normal text-[#D7E1D8]">
+                        Arrastra las letras para ordenarlas de más antiguo a más
+                        nuevo.
+                      </span>
+                      <LetterOrderInput
+                        key={activeTestId}
+                        value={orderingAnswer}
+                        disabled={answerSent || (participationMode === "team" && !joinedTeamId)}
+                        onOrderChange={(value) =>
+                          setOrderingAnswers((previous) => ({
+                            ...previous,
+                            [activeTestId]: value,
+                          }))
+                        }
+                      />
+                      <LetterSequencePresentation
+                        value={orderingAnswer}
+                        className="mt-4 text-xl"
+                      />
+                    </>
+                  ) : wordChainActive ? (
+                    <input
+                      required
+                      type="text"
+                      value={answer}
+                      onChange={(event) =>
+                        setAnswer(singleWord(event.target.value))
+                      }
+                      disabled={answerSent || (participationMode === "team" && !joinedTeamId)}
+                      placeholder="Escribe una sola palabra..."
+                      className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
+                    />
+                  ) : (
+                    <textarea
+                      required
+                      value={answer}
+                      onChange={(event) => setAnswer(event.target.value)}
+                      disabled={answerSent || (participationMode === "team" && !joinedTeamId)}
+                      placeholder="Escribe tu respuesta..."
+                      className="mt-2 min-h-24 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
+                    />
+                  )}
                 </label>
                 <button
                   type="submit"
