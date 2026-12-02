@@ -69,9 +69,6 @@ export function StudioTopbar({
                       .toUpperCase()
                   )}
                 </button>
-                <span className="text-sm font-medium text-[#E8BE50]">
-                  {authUser.displayName || authUser.email || "Usuario"}
-                </span>
               </div>
               <button
                 onClick={onSignOut}
