@@ -54,14 +54,14 @@ export function StudioTopbar({
                   onClick={onSignOut}
                   disabled={authBusy}
                   title="Cerrar sesión"
-                  className="hidden"
+                  className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#E8BE50] text-sm font-black"
                 >
                   {authUser.photoURL ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={authUser.photoURL}
                       alt={authUser.displayName || "Usuario"}
-                      className="h-5 w-5 object-cover rounded-full"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     (authUser.displayName || authUser.email || "NT")
