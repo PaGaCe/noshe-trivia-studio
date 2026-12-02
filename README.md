@@ -56,7 +56,7 @@ Las respuestas quedan ocultas a los participantes hasta la fase de revelación. 
 ## Rutas disponibles
 
 - `/`: Studio.
-- `/join`: entrada de participantes mediante código o QR.
+- `/join`: entrada de participantes mediante código o QR; al comenzar, cambia a la prueba activa a pantalla completa.
 - `/host`: control del presentador.
 - `/tv`: pantalla de proyección.
 - `/media`: biblioteca de recursos multimedia del usuario.

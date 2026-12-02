@@ -381,22 +381,43 @@ export default function JoinPage() {
     .filter((entry) => entry.teamId)
     .filter((entry, index, list) => list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index)
     .slice(0, answerRevealIndex);
+  const liveTestScreen = joined && sessionStatus === "live" && activeTest !== null;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F6EEDC] px-5 py-10 text-[#173F32]">
-      <section className="w-full max-w-md rounded-3xl bg-white/80 p-7 text-center shadow-xl shadow-[#173F32]/10">
+    <main className={`min-h-screen text-[#173F32] ${
+      liveTestScreen
+        ? "bg-[#173F32] px-4 py-6 text-[#F6EEDC] sm:px-6 sm:py-8"
+        : "flex items-center justify-center bg-[#F6EEDC] px-5 py-10"
+    }`}>
+      <section className={liveTestScreen ? "mx-auto w-full max-w-2xl" : "w-full max-w-md rounded-3xl bg-white/80 p-7 text-center shadow-xl shadow-[#173F32]/10"}>
+        {!liveTestScreen && (
+          <>
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8BE50] text-3xl">
           🎉
         </div>
         <p className="mt-6 text-xs font-black uppercase tracking-widest text-[#829487]">
           ¡Noshe de Trivia!
         </p>
-        <h1 className="mt-2 text-3xl font-black">Únete a la sesión</h1>
+        <h1 className="mt-2 text-3xl font-black">
+          {joined
+            ? sessionStatus === "finished"
+              ? "Concurso terminado"
+              : sessionStatus === "live"
+                ? "En directo"
+                : "Ya estás dentro"
+            : "Únete a la sesión"}
+        </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#718176]">
-          Escanea el QR del presentador o introduce el código que aparece en pantalla.
+          {joined
+            ? sessionStatus === "waiting"
+              ? "Esperando a que el presentador empiece."
+              : sessionStatus === "live"
+                ? "El presentador está preparando la prueba."
+                : "Gracias por participar en el concurso."
+            : "Escanea el QR del presentador o introduce el código que aparece en pantalla."}
         </p>
 
-        <form onSubmit={joinSession}>
+        {!joined && <form onSubmit={joinSession}>
           <label className="mt-7 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
             Código de sesión
             <input
@@ -462,7 +483,7 @@ export default function JoinPage() {
           >
             {busy ? "Entrando..." : "Unirme a la sesión"}
           </button>
-        </form>
+        </form>}
 
         {joined && (
           <div className="mt-6 rounded-2xl bg-[#173F32] p-5 text-left text-[#F6EEDC]">
@@ -495,14 +516,16 @@ export default function JoinPage() {
             </div>
           </section>
         )}
+          </>
+        )}
 
-        {joined && sessionStatus === "live" && activeTest && (
-          <section key={`${activeTest.name}-${activePhase}`} className={`${phaseTransitionClass} mt-5 rounded-2xl border p-5 text-left ${
+        {liveTestScreen && activeTest && (
+          <section key={`${activeTest.name}-${activePhase}`} className={`${phaseTransitionClass} rounded-3xl border p-5 text-left shadow-xl sm:p-7 ${
             activePhase === "introduction"
-              ? "border-[#37664B]/20 bg-[#DCE9DF]"
+              ? "border-[#37664B]/20 bg-[#DCE9DF] text-[#173F32]"
               : activePhase === "solution"
-                ? "border-[#173F32]/15 bg-white"
-                : "border-[#173F32]/10 bg-[#E8BE50]"
+                ? "border-[#173F32]/15 bg-white text-[#173F32]"
+                : "border-[#173F32]/10 bg-[#E8BE50] text-[#173F32]"
           }`}>
             <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
               {activePhase === "solution" ? "Solución" : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
@@ -578,9 +601,9 @@ export default function JoinPage() {
           </section>
         )}
 
-        {(message || error) && (
+        {((liveTestScreen && error) || (!liveTestScreen && (message || error))) && (
           <p role={error ? "alert" : "status"} className={`mt-4 rounded-xl p-3 text-xs font-bold ${message ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
-            {message || error}
+            {liveTestScreen ? error : message || error}
           </p>
         )}
       </section>
