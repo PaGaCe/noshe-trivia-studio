@@ -24,6 +24,7 @@ import {
   isOrderingTest,
   isWordChainTest,
   orderingLetters,
+  readTestPoints,
   singleWord,
 } from "@/lib/domain";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
@@ -60,6 +61,7 @@ export default function JoinPage() {
     name: string;
     type: string;
     description: string;
+    points: number;
     content: string;
     solution: string;
     mediaUrl: string;
@@ -190,6 +192,7 @@ export default function JoinPage() {
           name: test.name || "Prueba activa",
           type: test.type || "",
           description: test.description || "",
+          points: readTestPoints(test.points),
           content: test.content || "",
           solution: test.solution || "",
           mediaUrl: test.mediaUrl || "",
@@ -583,6 +586,9 @@ export default function JoinPage() {
               className="mt-2 text-2xl sm:text-3xl"
             />
             {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
+            <p className="mt-3 w-fit rounded-full bg-[#173F32] px-4 py-2 text-sm font-black text-[#F6EEDC]">
+              {activeTest.points} {activeTest.points === 1 ? "punto" : "puntos"}
+            </p>
             {phaseMediaUrl && (
               <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
                 {imageGuess || activeTest.mediaType.startsWith("image/") ? (

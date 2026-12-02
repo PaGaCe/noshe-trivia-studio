@@ -147,6 +147,8 @@ export function TestsTab({
                 {test.participationMode
                   ? ` · ${participationModeLabel(test.participationMode)}`
                   : ""}
+                {" · "}
+                {test.points} {test.points === 1 ? "punto" : "puntos"}
               </p>
             </div>
 

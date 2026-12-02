@@ -21,6 +21,7 @@ type TestEditorViewProps = {
   editingTestType: string;
   editingTestDescription: string;
   editingTestDuration: string;
+  editingTestPoints: string;
   editingTestContent: string;
   editingTestSolution: string;
   editingTestParticipationMode: TestParticipationMode;
@@ -36,6 +37,7 @@ type TestEditorViewProps = {
   onEditingTestTypeChange: (value: string) => void;
   onEditingTestDescriptionChange: (value: string) => void;
   onEditingTestDurationChange: (value: string) => void;
+  onEditingTestPointsChange: (value: string) => void;
   onEditingTestContentChange: (value: string) => void;
   onEditingTestSolutionChange: (value: string) => void;
   onEditingTestParticipationModeChange: (
@@ -58,6 +60,7 @@ export function TestEditorView({
   editingTestType,
   editingTestDescription,
   editingTestDuration,
+  editingTestPoints,
   editingTestContent,
   editingTestSolution,
   editingTestParticipationMode,
@@ -73,6 +76,7 @@ export function TestEditorView({
   onEditingTestTypeChange,
   onEditingTestDescriptionChange,
   onEditingTestDurationChange,
+  onEditingTestPointsChange,
   onEditingTestContentChange,
   onEditingTestSolutionChange,
   onEditingTestParticipationModeChange,
@@ -192,6 +196,26 @@ export function TestEditorView({
               }
               className="w-full rounded-xl border p-3 text-sm"
             />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-bold">
+              Valor de la prueba (puntos)
+            </label>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={editingTestPoints}
+              onChange={(event) =>
+                onEditingTestPointsChange(event.target.value)
+              }
+              className="w-full rounded-xl border p-3 text-sm"
+            />
+            <p className="mt-1 text-xs text-[#829487]">
+              Se mostrará durante la prueba. El presentador seguirá asignando
+              los puntos manualmente.
+            </p>
           </div>
 
           <div className="rounded-2xl border border-[#173F32]/10 bg-[#F6EEDC]/50 p-4">

@@ -23,6 +23,7 @@ export type Test = {
   icon: string;
   description: string;
   duration: string;
+  points: number;
   content: string;
   solution: string;
   order?: number;

@@ -45,6 +45,8 @@ Authentication debe tener habilitados los proveedores **Google** y **Anonymous**
 
 En **Biblioteca de pruebas** puedes añadir mecánicas al concurso seleccionado sin salir de esa vista. Las pruebas que ya están incluidas aparecen marcadas como **Ya añadida** y no se pueden duplicar desde el catálogo. También puedes abrir **Añadir desde biblioteca** dentro de **Editor de concurso → Pruebas** para explorar y añadir mecánicas sin abandonar el editor.
 
+Cada prueba tiene un valor de puntos configurable en **Editor de prueba → General**. Se muestra en la lista de pruebas del concurso y junto a la prueba activa en Host, TV y la pantalla del participante. Host conserva la asignación manual y añade el valor configurado entre las opciones rápidas para puntuar respuestas.
+
 ## Mecánicas de identificación por imagen
 
 «Tu logo me suena» y «Tiene los ojos de la madre» usan el mismo flujo: una imagen por descubrir, una pregunta editable, respuestas por equipo y una imagen de solución.
@@ -60,6 +62,8 @@ Las respuestas quedan ocultas a los participantes hasta la fase de revelación. 
 Al abrir una sesión desde el editor del concurso, los enlaces **Abrir Host** y **Abrir TV** conectan directamente a esa sesión; no hace falta volver a introducir el código.
 
 Desde Host puedes alternar **Mostrar QR en TV / Ocultar QR en TV** en cualquier momento. TV presenta u oculta una pantalla con el QR de acceso y el código, superpuesta a la fase actual; así los participantes pueden incorporarse durante el concurso.
+
+Mientras la sesión espera, TV muestra el nombre del concurso en una pantalla ilustrada con fondo de cuadrícula y colores crema, verde y amarillo.
 
 Las reglas de Firestore permiten incorporarse durante una sesión en directo solo cuando **Permitir incorporaciones tardías** esté activado, y respetan también la opción **Permitir crear equipos nuevos**. Publica los cambios de `firestore.rules` en Firebase Console (**Firestore Database → Rules**) para habilitar este comportamiento.
 

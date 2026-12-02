@@ -54,6 +54,7 @@ import {
   isImageGuessTest,
   isOrderingTest,
   readOrderingItems,
+  readTestPoints,
 } from "@/lib/domain";
 import type { OrderingVideo } from "@/lib/domain";
 
@@ -126,6 +127,7 @@ export default function HomePage() {
   const [editingTestType, setEditingTestType] = useState("");
   const [editingTestDescription, setEditingTestDescription] = useState("");
   const [editingTestDuration, setEditingTestDuration] = useState("5");
+  const [editingTestPoints, setEditingTestPoints] = useState("1");
   const [editingTestContent, setEditingTestContent] = useState("");
   const [editingTestSolution, setEditingTestSolution] = useState("");
   const [editingTestParticipationMode, setEditingTestParticipationMode] =
@@ -292,6 +294,7 @@ export default function HomePage() {
     }
 
     const duration = Number(editingTestDuration);
+    const points = Number(editingTestPoints);
 
     if (!editingTestName.trim()) {
       setAuthError("La prueba necesita un nombre.");
@@ -299,6 +302,10 @@ export default function HomePage() {
     }
     if (!editingTestDuration || !Number.isFinite(duration) || duration < 1) {
       setAuthError("La duración debe ser de al menos 1 minuto.");
+      return false;
+    }
+    if (!editingTestPoints || !Number.isSafeInteger(points) || points < 1) {
+      setAuthError("El valor de la prueba debe ser un número entero de al menos 1 punto.");
       return false;
     }
 
@@ -318,6 +325,7 @@ export default function HomePage() {
       type: editingTestType.trim(),
       description: editingTestDescription.trim(),
       duration: editingTestDuration,
+      points,
       content: editingTestContent,
       solution: editingTestSolution,
       mediaUrl: isOrderingTest(editingTestName) ? "" : editingTestMediaUrl,
@@ -352,6 +360,7 @@ export default function HomePage() {
           type: updatedTest.type,
           description: updatedTest.description,
           duration: updatedTest.duration,
+          points: updatedTest.points,
           content: updatedTest.content,
           solution: updatedTest.solution,
           mediaUrl: updatedTest.mediaUrl || "",
@@ -411,6 +420,7 @@ export default function HomePage() {
               icon: "🎯",
               description: "",
               duration: "5",
+              points: 1,
               content: "",
               solution: "",
               order,
@@ -436,6 +446,7 @@ export default function HomePage() {
           icon: "🎯",
           description: "",
           duration: "5",
+          points: 1,
           content: "",
           solution: "",
           order,
@@ -576,6 +587,7 @@ export default function HomePage() {
               icon: data.icon || "🎯",
               description: data.description || "",
               duration: String(data.duration || "5"),
+              points: readTestPoints(data.points),
               content: data.content || "",
               solution: data.solution || "",
               mediaUrl: data.mediaUrl || "",
@@ -689,6 +701,7 @@ export default function HomePage() {
     setEditingTestType(test.type);
     setEditingTestDescription(test.description);
     setEditingTestDuration(test.duration);
+    setEditingTestPoints(String(test.points));
     setEditingTestContent(
       isImageGuessTest(test.name) && !test.content.trim()
         ? defaultImageGuessPrompt(test.name)
@@ -807,6 +820,7 @@ export default function HomePage() {
       const teamSize = participantSettings.teamSize.match(/\d+/);
       const session = await addDoc(collection(db, "sessions"), {
         contestId: featured.firestoreId,
+        contestName: featured.name,
         hostId: authUser.uid,
         accessCode,
         status: "waiting",
@@ -1070,6 +1084,7 @@ export default function HomePage() {
           icon: "✨",
           description: "Borrador generado con el Laboratorio IA. Revisar antes de usar.",
           duration: "5",
+          points: 1,
           content: aiOutput,
           solution: "",
           order,
@@ -1093,6 +1108,7 @@ export default function HomePage() {
       icon: "✨",
       description: "Borrador generado con el Laboratorio IA. Revisar antes de usar.",
       duration: "5",
+      points: 1,
       content: aiOutput,
       solution: "",
       order,
@@ -1102,6 +1118,7 @@ export default function HomePage() {
     setEditingTestType(aiMechanic);
     setEditingTestDescription("Borrador generado con el Laboratorio IA. Revisar antes de usar.");
     setEditingTestDuration("5");
+    setEditingTestPoints("1");
     setEditingTestContent(aiOutput);
     setEditingTestSolution("");
     setEditingTestParticipationMode("");
@@ -1127,6 +1144,7 @@ export default function HomePage() {
           icon: "✨",
           description: "Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.",
           duration: "5",
+          points: 1,
           content: aiMechanicIdea,
           solution: "",
           order,
@@ -1150,6 +1168,7 @@ export default function HomePage() {
       icon: "✨",
       description: "Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.",
       duration: "5",
+      points: 1,
       content: aiMechanicIdea,
       solution: "",
       order,
@@ -1159,6 +1178,7 @@ export default function HomePage() {
     setEditingTestType("Mecánica generada con IA");
     setEditingTestDescription("Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.");
     setEditingTestDuration("5");
+    setEditingTestPoints("1");
     setEditingTestContent(aiMechanicIdea);
     setEditingTestSolution("");
     setEditingTestParticipationMode("");
@@ -1195,6 +1215,7 @@ export default function HomePage() {
         icon: "✨",
         description: explanation || "Pregunta generada con el Laboratorio IA. Revisar antes de usar.",
         duration: "5",
+        points: 1,
         content,
         solution,
         order: orderStart + index,
@@ -1214,6 +1235,7 @@ export default function HomePage() {
             icon: test.icon,
             description: test.description,
             duration: test.duration,
+            points: test.points,
             content: test.content,
             solution: test.solution,
             order: test.order,
@@ -1258,6 +1280,7 @@ export default function HomePage() {
           icon: test.icon,
           description: test.description,
           duration: test.duration,
+          points: test.points,
           content: test.content,
           solution: test.solution,
           libraryId: test.libraryId ?? test.id,
@@ -1317,6 +1340,7 @@ export default function HomePage() {
             icon: test.icon,
             description: test.description,
             duration: test.duration,
+            points: test.points,
             content: test.content,
             solution: test.solution,
             order: test.order,
@@ -1451,6 +1475,7 @@ export default function HomePage() {
                 editingTestType={editingTestType}
                 editingTestDescription={editingTestDescription}
                 editingTestDuration={editingTestDuration}
+                editingTestPoints={editingTestPoints}
                 editingTestContent={editingTestContent}
                 editingTestSolution={editingTestSolution}
                 editingTestParticipationMode={editingTestParticipationMode}
@@ -1466,6 +1491,7 @@ export default function HomePage() {
                 onEditingTestTypeChange={setEditingTestType}
                 onEditingTestDescriptionChange={setEditingTestDescription}
                 onEditingTestDurationChange={setEditingTestDuration}
+                onEditingTestPointsChange={setEditingTestPoints}
                 onEditingTestContentChange={setEditingTestContent}
                 onEditingTestSolutionChange={setEditingTestSolution}
                 onEditingTestParticipationModeChange={

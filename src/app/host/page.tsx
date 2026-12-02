@@ -7,6 +7,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   getDocs,
   increment,
   onSnapshot,
@@ -22,6 +23,7 @@ import {
   isMovieEmojiTest,
   isOrderingTest,
   readOrderingItems,
+  readTestPoints,
 } from "@/lib/domain";
 import type { OrderingVideo } from "@/lib/domain";
 
@@ -34,6 +36,7 @@ type HostTest = {
   mediaName: string;
   mediaType: string;
   description: string;
+  points: number;
   content: string;
   solution: string;
   logoMysteryImageUrl: string;
@@ -65,6 +68,7 @@ function publicTestForPhase(test: HostTest, phase: Phase) {
     name: test.name,
     type: test.type,
     description: test.description,
+    points: test.points,
     content: test.content,
     participationMode:
       isImageGuessTest(test.name) || orderingTest
@@ -131,6 +135,12 @@ export default function HostPage() {
   const activeTest = tests.find((test) => test.id === activeTestId);
   const activeAnswers = answers.filter((answer) => answer.testId === activeTestId);
   const orderedTeamAnswers = uniqueTeamAnswers(activeAnswers);
+  const reviewPointOptions = [
+    ...new Set([0, 1, 2, 5, activeTest?.points ?? 1]),
+  ];
+  const quickScoreOptions = [
+    ...new Set([1, 2, 5, 10, activeTest?.points ?? 1]),
+  ];
 
   useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid || "")), []);
 
@@ -231,9 +241,14 @@ export default function HostPage() {
       }
 
       const session = sessionDocument.data();
-      const testSnapshot = await getDocs(
-        collection(db, "contests", session.contestId, "tests"),
-      );
+      const [testSnapshot, contestSnapshot] = await Promise.all([
+        getDocs(collection(db, "contests", session.contestId, "tests")),
+        getDoc(doc(db, "contests", session.contestId)),
+      ]);
+      const contestName = session.contestName || contestSnapshot.data()?.name || "";
+      if (!session.contestName && contestName) {
+        await updateDoc(doc(db, "sessions", sessionDocument.id), { contestName });
+      }
 
       setSessionId(sessionDocument.id);
       setSessionCode(code);
@@ -254,6 +269,7 @@ export default function HostPage() {
             mediaName: testDocument.data().mediaName || "",
             mediaType: testDocument.data().mediaType || "",
             description: testDocument.data().description || "",
+            points: readTestPoints(testDocument.data().points),
             content: testDocument.data().content || "",
             solution: testDocument.data().solution || "",
             logoMysteryImageUrl: testDocument.data().logoMysteryImageUrl || "",
@@ -516,6 +532,8 @@ export default function HostPage() {
                         <h3 className="mt-1 font-black">{test.name}</h3>
                         <p className="mt-1 text-xs text-[#829487]">
                           {test.type}
+                          {" · "}
+                          {test.points} {test.points === 1 ? "punto" : "puntos"}
                           {test.participationMode
                             ? ` · ${participationModeLabel(test.participationMode)}`
                             : ""}
@@ -637,7 +655,7 @@ export default function HostPage() {
                         <p className="mt-1 text-2xl font-black text-[#E77D62]">{team.score} <span className="text-xs text-[#829487]">puntos</span></p>
                       </div>
                       <div className="flex gap-2">
-                        {[1, 2, 5, 10].map((points) => (
+                        {quickScoreOptions.map((points) => (
                           <button key={points} onClick={() => assignPoints(team.id, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
                             +{points}
                           </button>
@@ -669,7 +687,11 @@ export default function HostPage() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-black">Respuestas recibidas</h2>
-                  <p className="mt-1 text-xs text-[#829487]">Revisa las respuestas y asigna puntos al equipo.</p>
+                  <p className="mt-1 text-xs text-[#829487]">
+                    Revisa las respuestas y asigna puntos al equipo. Valor de
+                    esta prueba: {activeTest?.points ?? 1}{" "}
+                    {(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.
+                  </p>
                 </div>
                 <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#96732D]">{activeAnswers.length} respuestas</span>
               </div>
@@ -685,7 +707,7 @@ export default function HostPage() {
                     </div>
                     {!answer.reviewed && (
                       <div className="flex gap-2">
-                        {[0, 1, 2, 5].map((points) => (
+                        {reviewPointOptions.map((points) => (
                           <button key={points} onClick={() => reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
                             {points === 0 ? "No" : `+${points}`}
                           </button>

@@ -134,6 +134,12 @@ export function isCompleteLetterSequence(value: string) {
   return letters.length === 5 && new Set(letters).size === 5;
 }
 
+export function readTestPoints(value: unknown) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1
+    ? value
+    : 1;
+}
+
 export function defaultImageGuessPrompt(name: string) {
   return imageGuessKind(name) === "logo"
     ? "¿Qué marca es?"

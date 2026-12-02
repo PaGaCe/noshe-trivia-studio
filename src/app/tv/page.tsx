@@ -21,6 +21,7 @@ import {
   isMovieEmojiTest,
   isOrderingTest,
   readOrderingItems,
+  readTestPoints,
   isWordChainTest,
 } from "@/lib/domain";
 import type { OrderingVideo } from "@/lib/domain";
@@ -113,6 +114,7 @@ export default function TvPage() {
   const [autoConnectCode, setAutoConnectCode] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [accessCode, setAccessCode] = useState("");
+  const [contestName, setContestName] = useState("");
   const [showJoinQr, setShowJoinQr] = useState(false);
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
@@ -137,6 +139,7 @@ export default function TvPage() {
     name: string;
     type: string;
     description: string;
+    points: number;
     content: string;
     solution: string;
     mediaUrl: string;
@@ -180,6 +183,7 @@ export default function TvPage() {
         }
         setActiveTestId(data.activeTestId || "");
         setAccessCode(data.accessCode || "");
+        setContestName(data.contestName || "");
         setShowJoinQr(data.showJoinQr === true);
         setAnswerRevealIndex(Math.max(0, Number(data.answerRevealIndex) || 0));
         setShowScores(data.settings?.showScoresOnTv !== false);
@@ -201,6 +205,7 @@ export default function TvPage() {
           name: activeTest.name || "Prueba activa",
           type: activeTest.type || "",
           description: activeTest.description || "",
+          points: readTestPoints(activeTest.points),
           content: activeTest.content || "",
           solution: activeTest.solution || "",
           mediaUrl: activeTest.mediaUrl || "",
@@ -465,7 +470,7 @@ export default function TvPage() {
 
   return (
     <main
-      className="flex min-h-screen flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
+      className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
       style={{ backgroundColor: design.primaryColor, color: mainTextColor }}
     >
       {showJoinQr && accessCode && typeof window !== "undefined" && (
@@ -517,12 +522,86 @@ export default function TvPage() {
         </div>
       )}
       {status === "waiting" && (
-        <>
-          <span className="text-7xl">🎉</span>
-          <p className="mt-8 text-sm font-black uppercase tracking-[0.3em]" style={{ color: design.accentColor }}>Sesión preparada</p>
-          <h1 className="mt-4 text-5xl font-black md:text-7xl">¡Enseguida empezamos!</h1>
-          <p className="mt-5 max-w-2xl text-xl" style={{ color: mutedTextColor }}>El presentador está preparando la primera prueba.</p>
-        </>
+        <section
+          aria-label="Sala de espera del concurso"
+          className="absolute inset-0 z-0 flex min-h-screen flex-col items-center overflow-hidden bg-[#FCFCE7] px-5 text-center text-[#173F32]"
+        >
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-70"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(23,63,50,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(23,63,50,0.08) 1px, transparent 1px)",
+              backgroundSize: "60px 60px",
+            }}
+          />
+          <div aria-hidden="true" className="absolute -left-28 top-24 h-80 w-80 rounded-full bg-[#FFE49A]" />
+          <div aria-hidden="true" className="absolute -right-36 top-8 h-[26rem] w-[26rem] rounded-full bg-[#FFE49A]" />
+
+          <div className="relative z-10 mx-auto w-full max-w-6xl pt-10 md:pt-12">
+            <p className="text-xs font-black uppercase tracking-[0.35em] text-[#718176] md:text-sm">
+              Sala de espera
+            </p>
+            <h1 className="mx-auto mt-4 max-w-6xl -rotate-2 break-words text-5xl font-black leading-[0.95] tracking-tight text-[#3D704F] drop-shadow-sm md:text-8xl">
+              {contestName || "Concurso"}
+            </h1>
+            <p className="mt-5 text-base font-bold text-[#55745D] md:text-xl">
+              Preparad vuestros equipos para jugar
+            </p>
+          </div>
+
+          <div className="relative mt-auto h-[45vh] min-h-64 w-full max-w-6xl">
+            <svg
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-full w-full"
+              viewBox="0 0 1120 460"
+              preserveAspectRatio="xMidYMax meet"
+              fill="none"
+            >
+              <g>
+                <path d="M126 392c-34-4-77 11-126 43v25h225c10-40-26-63-99-68Z" fill="#FF9852" />
+                <path d="M145 358c29-32 31-73 14-99" stroke="#FF9852" strokeWidth="25" strokeLinecap="round" />
+                <path d="M150 270c-11-8-19-20-19-34" stroke="#FF9852" strokeWidth="20" strokeLinecap="round" />
+                <rect x="134" y="188" width="79" height="79" rx="8" transform="rotate(-42 134 188)" fill="#51D4D3" />
+                <ellipse cx="70" cy="359" rx="20" ry="25" fill="white" />
+                <ellipse cx="123" cy="359" rx="20" ry="25" fill="white" />
+                <ellipse cx="73" cy="361" rx="9" ry="13" fill="#111111" />
+                <ellipse cx="126" cy="361" rx="9" ry="13" fill="#111111" />
+                <path d="M83 405c13 12 30 12 43 0" stroke="#111111" strokeWidth="6" strokeLinecap="round" />
+                <circle cx="45" cy="397" r="13" fill="#E95C3F" />
+                <circle cx="151" cy="397" r="13" fill="#E95C3F" />
+              </g>
+
+              <g>
+                <path d="M426 278c-76-9-112-67-88-126" stroke="#FFBC59" strokeWidth="38" strokeLinecap="round" />
+                <path d="M695 280c79-12 111-65 89-122" stroke="#FFBC59" strokeWidth="38" strokeLinecap="round" />
+                <circle cx="339" cy="143" r="31" fill="#FFF0EE" />
+                <circle cx="782" cy="143" r="31" fill="#FFF0EE" />
+                <path d="m423 103 127-63 127 63-127 64-127-64Z" fill="#123E51" />
+                <path d="m469 126 81 15 81-15v41H469v-41Z" fill="#123E51" stroke="#0B2C3B" strokeWidth="6" />
+                <ellipse cx="550" cy="383" rx="204" ry="190" fill="#FFBC59" />
+                <path d="m445 281 56-10 48 10" stroke="#111111" strokeWidth="10" strokeLinecap="round" />
+                <path d="m607 281 48-10 56 10" stroke="#111111" strokeWidth="10" strokeLinecap="round" />
+                <path d="M487 316c29 51 98 62 128 0 5-10-2-21-14-20l-101 2c-12 0-19 9-13 18Z" fill="#111111" />
+                <path d="M514 345c22-17 63-17 86 0-9 25-27 37-44 37s-34-12-42-37Z" fill="#FF654D" />
+              </g>
+
+              <g>
+                <path d="M922 390c-27-50-19-107 21-141 38-33 113-35 152 0 33 29 37 94 13 151l-16 60H914l8-70Z" fill="#9CD967" />
+                <path d="M920 273c-27-20-24-56 4-70 2-38 50-54 76-29 17-44 77-46 97-4 38-1 57 42 32 69 25 24 7 63-28 63-20 34-66 37-91 8-29 25-77 8-79-29-31 7-51-26-31-48Z" fill="#29B778" />
+                <path d="M971 339c8-20 26-21 34 0m24 0c8-20 26-21 34 0" stroke="#111111" strokeWidth="7" strokeLinecap="round" />
+                <path d="M987 381c24 20 52 21 76 0" stroke="#111111" strokeWidth="8" strokeLinecap="round" />
+                <rect x="844" y="395" width="119" height="68" rx="4" fill="#FF6B5E" />
+                <path d="M844 411h119m-119 23h119m-119 23h119" stroke="#FFFFFF" strokeWidth="8" />
+                <path d="m843 407 119 0" stroke="#111111" strokeWidth="5" />
+              </g>
+            </svg>
+          </div>
+
+          <p className="relative z-10 mb-5 rounded-full bg-white/80 px-5 py-3 text-xs font-bold text-[#55745D] shadow-sm md:text-sm">
+            El presentador está preparando la primera prueba
+          </p>
+        </section>
       )}
 
       {status === "live" && test && (
@@ -551,6 +630,12 @@ export default function TvPage() {
             className="mt-5 text-5xl md:text-8xl"
           />
           {test.type && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
+          <p
+            className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
+            style={{ backgroundColor: design.accentColor, color: "#173F32" }}
+          >
+            {test.points} {test.points === 1 ? "punto" : "puntos"}
+          </p>
           {phase === "test" && orderingTest && (
             <div className="mx-auto mt-8 grid max-w-5xl grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
               {test.orderingItems.map((item) => (
