@@ -52,12 +52,16 @@ En **Biblioteca de pruebas** puedes añadir mecánicas al concurso seleccionado 
 1. En el editor, abre **Contenido**. Escribe la frase que verán los equipos; por ejemplo, «¿Qué marca es?» o «¿Quién es esta persona?».
 2. Selecciona la imagen por descubrir y la imagen de solución desde la biblioteca. Escribe la respuesta correcta en **Solución**.
 3. Guarda la prueba y crea una sesión desde Studio.
-4. Abre `/host` con el código de sesión y `/tv` para la proyección. Los participantes entran desde `/join` y deben elegir un equipo.
+4. Abre Host y TV desde los botones del editor de concurso; se conectarán automáticamente a la sesión. Los participantes entran desde `/join` y deben elegir un equipo.
 5. Activa la prueba y pulsa **Prueba**. Al recibir una respuesta de cada equipo, Host y TV pasan a **Respuestas**: aparece la primera respuesta de cada equipo en orden de envío, con una pausa animada. Después se revelan la imagen y la solución correspondientes.
 
 Las respuestas quedan ocultas a los participantes hasta la fase de revelación. Tras modificar `firestore.rules`, publica las reglas en Firebase Console (**Firestore Database → Rules**) antes de probar la lectura en TV y móviles.
 
 Al abrir una sesión desde el editor del concurso, los enlaces **Abrir Host** y **Abrir TV** conectan directamente a esa sesión; no hace falta volver a introducir el código.
+
+Desde Host puedes alternar **Mostrar QR en TV / Ocultar QR en TV** en cualquier momento. TV presenta u oculta una pantalla con el QR de acceso y el código, superpuesta a la fase actual; así los participantes pueden incorporarse durante el concurso.
+
+Las reglas de Firestore permiten incorporarse durante una sesión en directo solo cuando **Permitir incorporaciones tardías** esté activado, y respetan también la opción **Permitir crear equipos nuevos**. Publica los cambios de `firestore.rules` en Firebase Console (**Firestore Database → Rules**) para habilitar este comportamiento.
 
 «Adivina la película» usa emoticonos como contenido de la prueba. En el editor puedes escribir el título como solución y elegir una portada en **Portada de la película (solución)**; la portada y el título solo aparecen durante la fase de solución.
 

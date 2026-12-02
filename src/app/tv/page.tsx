@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { signInAnonymously } from "firebase/auth";
 import {
   collection,
@@ -111,6 +112,8 @@ export default function TvPage() {
   const [sessionCode, setSessionCode] = useState("");
   const [autoConnectCode, setAutoConnectCode] = useState("");
   const [sessionId, setSessionId] = useState("");
+  const [accessCode, setAccessCode] = useState("");
+  const [showJoinQr, setShowJoinQr] = useState(false);
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
   const [activeTestId, setActiveTestId] = useState("");
@@ -176,6 +179,8 @@ export default function TvPage() {
           setPhase(null);
         }
         setActiveTestId(data.activeTestId || "");
+        setAccessCode(data.accessCode || "");
+        setShowJoinQr(data.showJoinQr === true);
         setAnswerRevealIndex(Math.max(0, Number(data.answerRevealIndex) || 0));
         setShowScores(data.settings?.showScoresOnTv !== false);
         setDesign(readDesignSettings(data.settings?.design));
@@ -463,6 +468,36 @@ export default function TvPage() {
       className="flex min-h-screen flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
       style={{ backgroundColor: design.primaryColor, color: mainTextColor }}
     >
+      {showJoinQr && accessCode && typeof window !== "undefined" && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102C24]/95 p-6 text-center text-[#173F32] backdrop-blur-sm md:p-12">
+          <section className="w-full max-w-3xl rounded-[2rem] bg-[#F6EEDC] p-8 shadow-2xl md:p-12">
+            <p className="text-sm font-black uppercase tracking-[0.3em] text-[#718176]">
+              ¡Noshe de Trivia!
+            </p>
+            <h1 className="mt-4 text-4xl font-black md:text-6xl">
+              ¡Únete al concurso!
+            </h1>
+            <p className="mt-3 text-lg text-[#718176]">
+              Escanea el QR con tu móvil o introduce el código.
+            </p>
+            <div className="mx-auto mt-8 w-fit rounded-3xl bg-white p-5 shadow-lg">
+              <QRCodeSVG
+                value={`${window.location.origin}/join?session=${accessCode}`}
+                size={280}
+                bgColor="#FFFFFF"
+                fgColor="#173F32"
+                level="M"
+              />
+            </div>
+            <p className="mt-8 text-sm font-black uppercase tracking-[0.25em] text-[#718176]">
+              Código de acceso
+            </p>
+            <p className="mt-2 text-5xl font-black tracking-[0.3em] text-[#173F32] md:text-7xl">
+              {accessCode}
+            </p>
+          </section>
+        </div>
+      )}
       {leaderboardVisible && (
         <div
           className="absolute right-6 top-6 max-h-[82vh] overflow-y-auto rounded-2xl p-4 text-left backdrop-blur"

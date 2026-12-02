@@ -15,6 +15,17 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/contests/$(contestId)).data.ownerId == request.auth.uid;
     }
 
+    function sessionDocument(sessionId) {
+      return get(/databases/$(database)/documents/sessions/$(sessionId)).data;
+    }
+
+    function canJoinSession(sessionId) {
+      let session = sessionDocument(sessionId);
+      return session.status == 'waiting'
+        || (session.status == 'live'
+          && session.get('settings', {}).get('allowLateJoin', false) == true);
+    }
+
     match /users/{userId} {
       allow read, write: if isOwner(userId);
     }
@@ -43,7 +54,8 @@ service cloud.firestore {
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
           || get(/databases/$(database)/documents/sessions/$(sessionId)).data.status in ['waiting', 'live', 'finished']);
       allow create: if signedIn()
-        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'waiting'
+        && canJoinSession(sessionId)
+        && sessionDocument(sessionId).get('settings', {}).get('allowTeamCreation', true) != false
         && request.resource.data.createdBy == request.auth.uid;
       allow update, delete: if signedIn()
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
@@ -55,7 +67,7 @@ service cloud.firestore {
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
           || resource.data.authUid == request.auth.uid);
       allow create: if signedIn()
-        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'waiting'
+        && canJoinSession(sessionId)
         && request.resource.data.authUid == request.auth.uid;
       allow update, delete: if signedIn()
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
