@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "firebase/auth";
 import {
@@ -16,6 +16,7 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { isLogoGuessTest } from "@/lib/domain";
 
 type HostTest = {
   id: string;
@@ -25,6 +26,13 @@ type HostTest = {
   mediaUrl: string;
   mediaName: string;
   mediaType: string;
+  description: string;
+  content: string;
+  solution: string;
+  logoMysteryImageUrl: string;
+  logoMysteryImageName: string;
+  logoSolutionImageUrl: string;
+  logoSolutionImageName: string;
   participationMode: string;
 };
 
@@ -36,11 +44,51 @@ function participationModeLabel(mode: string) {
 }
 
 type SessionState = "waiting" | "live" | "finished";
-type Phase = "introduction" | "test" | "solution";
+type Phase = "introduction" | "test" | "answers" | "solution";
 
 type HostTeam = { id: string; name: string; score: number };
 type HostParticipant = { id: string; displayName: string; teamId: string | null; connected: boolean };
-type HostAnswer = { id: string; value: string; authUid: string; teamId: string | null; reviewed: boolean };
+type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number };
+
+function publicTestForPhase(test: HostTest, phase: Phase) {
+  const publicTest = {
+    name: test.name,
+    type: test.type,
+    description: test.description,
+    content: test.content,
+    participationMode: isLogoGuessTest(test.name) ? "team" : test.participationMode,
+    isLogoGuess: isLogoGuessTest(test.name),
+    ...(isLogoGuessTest(test.name)
+      ? {}
+      : {
+          mediaUrl: test.mediaUrl,
+          mediaName: test.mediaName,
+          mediaType: test.mediaType,
+        }),
+    logoMysteryImageUrl: test.logoMysteryImageUrl,
+    logoMysteryImageName: test.logoMysteryImageName,
+  };
+  return phase === "solution"
+    ? {
+        ...publicTest,
+        solution: test.solution,
+        logoSolutionImageUrl: test.logoSolutionImageUrl,
+        logoSolutionImageName: test.logoSolutionImageName,
+      }
+    : publicTest;
+}
+
+function uniqueTeamAnswers(answers: HostAnswer[]) {
+  const seenTeams = new Set<string>();
+  return [...answers]
+    .filter((answer) => answer.teamId)
+    .sort((first, second) => first.submittedAt - second.submittedAt)
+    .filter((answer) => {
+      if (!answer.teamId || seenTeams.has(answer.teamId)) return false;
+      seenTeams.add(answer.teamId);
+      return true;
+    });
+}
 
 export default function HostPage() {
   const [userId, setUserId] = useState("");
@@ -49,17 +97,19 @@ export default function HostPage() {
   const [sessionStatus, setSessionStatus] = useState<SessionState>("waiting");
   const [activeTestId, setActiveTestId] = useState("");
   const [activePhase, setActivePhase] = useState<Phase | null>(null);
-const isSolutionPhase = activePhase === "solution";
+  const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [tests, setTests] = useState<HostTest[]>([]);
   const [teams, setTeams] = useState<HostTeam[]>([]);
   const [participants, setParticipants] = useState<HostParticipant[]>([]);
   const [answers, setAnswers] = useState<HostAnswer[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-const [showAnswers, setShowAnswers] = useState(false);
   const [message, setMessage] = useState("");
-const [solutionIndex, setSolutionIndex] = useState(0);
-const [fadeOpacity, setFadeOpacity] = useState(1);
+  const autoAnswersStartedRef = useRef("");
+
+  const activeTest = tests.find((test) => test.id === activeTestId);
+  const activeAnswers = answers.filter((answer) => answer.testId === activeTestId);
+  const orderedTeamAnswers = uniqueTeamAnswers(activeAnswers);
 
   useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid || "")), []);
 
@@ -98,9 +148,11 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
           snapshot.docs.map((answer) => ({
             id: answer.id,
             value: answer.data().value || "",
+            testId: answer.data().testId || "",
             authUid: answer.data().authUid || "",
             teamId: answer.data().teamId || null,
             reviewed: answer.data().reviewed === true,
+            submittedAt: answer.data().submittedAt?.toMillis?.() || 0,
           })),
         ),
       () => setError("No se pudieron cargar las respuestas."),
@@ -152,6 +204,8 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
       setSessionStatus(session.status);
       setActiveTestId(session.activeTestId || "");
       setActivePhase(session.activePhase || null);
+      setAnswerRevealIndex(Number(session.answerRevealIndex) || 0);
+      autoAnswersStartedRef.current = "";
       setTests(
         testSnapshot.docs
           .map((testDocument) => ({
@@ -162,6 +216,13 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
             mediaUrl: testDocument.data().mediaUrl || "",
             mediaName: testDocument.data().mediaName || "",
             mediaType: testDocument.data().mediaType || "",
+            description: testDocument.data().description || "",
+            content: testDocument.data().content || "",
+            solution: testDocument.data().solution || "",
+            logoMysteryImageUrl: testDocument.data().logoMysteryImageUrl || "",
+            logoMysteryImageName: testDocument.data().logoMysteryImageName || "",
+            logoSolutionImageUrl: testDocument.data().logoSolutionImageUrl || "",
+            logoSolutionImageName: testDocument.data().logoSolutionImageName || "",
             participationMode: testDocument.data().participationMode || "",
           }))
           .sort((first, second) => first.order - second.order),
@@ -175,11 +236,13 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
     }
   }
 
-  async function updateSession(updates: {
+  const updateSession = useCallback(async (updates: {
     status?: SessionState;
     activeTestId?: string | null;
     activePhase?: Phase | null;
-  }) {
+    activeTestData?: Record<string, string | boolean>;
+    answerRevealIndex?: number;
+  }) => {
     if (!sessionId) return;
 
     setBusy(true);
@@ -192,13 +255,65 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
       if (updates.status) setSessionStatus(updates.status);
       if (updates.activeTestId !== undefined) setActiveTestId(updates.activeTestId || "");
       if (updates.activePhase !== undefined) setActivePhase(updates.activePhase);
+      if (updates.answerRevealIndex !== undefined) setAnswerRevealIndex(updates.answerRevealIndex);
+      if (updates.activeTestId !== undefined || updates.activePhase === "introduction") {
+        autoAnswersStartedRef.current = "";
+      }
     } catch (updateError) {
       console.error(updateError);
       setError("No se pudo actualizar la sesión.");
     } finally {
       setBusy(false);
     }
-  }
+  }, [sessionId]);
+
+  const changePhase = useCallback(async (phase: Phase) => {
+    const test = tests.find((item) => item.id === activeTestId);
+    if (!test) return;
+    await updateSession({
+      status: "live",
+      activePhase: phase,
+      activeTestData: publicTestForPhase(test, phase),
+      ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
+    });
+  }, [activeTestId, tests, updateSession]);
+
+  useEffect(() => {
+    if (
+      !sessionId ||
+      activePhase !== "test" ||
+      !activeTest ||
+      !isLogoGuessTest(activeTest.name) ||
+      teams.length === 0
+    ) return;
+
+    const answeredTeams = new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean));
+    if (!teams.every((team) => answeredTeams.has(team.id))) return;
+
+    const transitionKey = `${sessionId}:${activeTestId}`;
+    if (autoAnswersStartedRef.current === transitionKey) return;
+    autoAnswersStartedRef.current = transitionKey;
+    void changePhase("answers");
+  }, [sessionId, activePhase, activeTest, activeTestId, teams, activeAnswers, changePhase]);
+
+  useEffect(() => {
+    if (
+      !sessionId ||
+      activePhase !== "answers" ||
+      !activeTest ||
+      !isLogoGuessTest(activeTest.name) ||
+      orderedTeamAnswers.length === 0
+    ) return;
+
+    const timer = window.setTimeout(() => {
+      if (answerRevealIndex < orderedTeamAnswers.length) {
+        void updateSession({ answerRevealIndex: answerRevealIndex + 1 });
+      } else {
+        void changePhase("solution");
+      }
+    }, 2400);
+    return () => window.clearTimeout(timer);
+  }, [sessionId, activePhase, activeTest, orderedTeamAnswers.length, answerRevealIndex, changePhase, updateSession]);
 
   async function assignPoints(teamId: string, points: number) {
     if (!sessionId || !userId) return;
@@ -306,7 +421,13 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
               <p className="mt-2 text-sm text-[#D7E1D8]">{tests.length} pruebas disponibles.</p>
               <div className="mt-6 flex flex-wrap gap-2">
                 <button
-                  onClick={() => updateSession({ status: "finished", activeTestId: null, activePhase: null })}
+                  onClick={() => updateSession({
+                    status: "finished",
+                    activeTestId: null,
+                    activePhase: null,
+                    activeTestData: {},
+                    answerRevealIndex: 0,
+                  })}
                   disabled={busy}
                   className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40"
                 >
@@ -340,8 +461,20 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
                         )}
                       </div>
                       <button
-                        onClick={() => updateSession({ status: "live", activeTestId: test.id, activePhase: "introduction" })}
-                        disabled={busy}
+                        onClick={() => updateSession({
+                          status: "live",
+                          activeTestId: test.id,
+                          activePhase: "introduction",
+                          activeTestData: publicTestForPhase(test, "introduction"),
+                          answerRevealIndex: 0,
+                        })}
+                        disabled={
+                          busy ||
+                          (isLogoGuessTest(test.name) &&
+                            (!test.logoMysteryImageUrl ||
+                              !test.logoSolutionImageUrl ||
+                              !test.solution.trim()))
+                        }
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
                         Activar
@@ -360,17 +493,53 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
                         {test.mediaName && <p className="mt-2 truncate px-1 text-xs text-[#829487]">{test.mediaName}</p>}
                       </div>
                     )}
+                    {isLogoGuessTest(test.name) && (
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        {[
+                          { label: "Imagen por descubrir", url: test.logoMysteryImageUrl },
+                          { label: "Imagen de solución", url: test.logoSolutionImageUrl },
+                        ].map((image) => (
+                          <div key={image.label} className="rounded-xl bg-[#F1EBDD] p-3">
+                            <p className="mb-2 text-xs font-bold">{image.label}</p>
+                            {image.url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={image.url} alt={image.label} className="h-28 w-full rounded-lg object-contain" />
+                            ) : (
+                              <p className="text-xs text-[#9B4E3D]">Falta seleccionar esta imagen en el editor.</p>
+                            )}
+                          </div>
+                        ))}
+                        {(!test.logoMysteryImageUrl || !test.logoSolutionImageUrl || !test.solution.trim()) && (
+                          <p className="text-xs font-bold text-[#9B4E3D] sm:col-span-2">
+                            Para activar esta prueba, selecciona las dos imágenes y escribe la marca correcta en el campo Solución.
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {activeTestId === test.id && (
-                      <div className="mt-4 flex flex-wrap gap-2 border-t border-[#173F32]/10 pt-3">
-                        {(["introduction", "test", "solution"] as Phase[]).map((phase) => (
+                      <div className="mt-4 border-t border-[#173F32]/10 pt-3">
+                        <div className="flex flex-wrap gap-2">
+                        {(["introduction", "test", ...(isLogoGuessTest(test.name) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
                           <button
                             key={phase}
-                            onClick={() => updateSession({ status: "live", activePhase: phase })}
+                            onClick={() => void changePhase(phase)}
+                            disabled={busy}
                             className={`rounded-lg px-3 py-2 text-xs font-bold ${activePhase === phase ? "bg-[#E8BE50] text-[#173F32]" : "bg-white text-[#718176]"}`}
                           >
-                            {phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : "Solución"}
+                            {phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución"}
                           </button>
                         ))}
+                        </div>
+                        {isLogoGuessTest(test.name) && activePhase === "test" && (
+                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                            Equipos que han respondido: {new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/{teams.length}. La pantalla avanzará sola cuando todos contesten.
+                          </p>
+                        )}
+                        {isLogoGuessTest(test.name) && activePhase === "answers" && (
+                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                            Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}; después se revelará la solución.
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -428,10 +597,10 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
                   <h2 className="text-xl font-black">Respuestas recibidas</h2>
                   <p className="mt-1 text-xs text-[#829487]">Revisa las respuestas y asigna puntos al equipo.</p>
                 </div>
-                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#96732D]">{answers.length} respuestas</span>
+                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#96732D]">{activeAnswers.length} respuestas</span>
               </div>
               <div className="mt-4 space-y-3">
-                {answers.map((answer) => (
+                {activeAnswers.map((answer) => (
                   <div key={answer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-bold">{answer.value}</p>
@@ -451,7 +620,7 @@ const [fadeOpacity, setFadeOpacity] = useState(1);
                     )}
                   </div>
                 ))}
-                {answers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay respuestas.</p>}
+                {activeAnswers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay respuestas para esta prueba.</p>}
               </div>
             </section>
           </div>

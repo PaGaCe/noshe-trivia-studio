@@ -6,14 +6,15 @@ import {
   addDoc,
   collection,
   doc,
-  getDoc,
   getDocs,
   onSnapshot,
   query,
+  setDoc,
   serverTimestamp,
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { isLogoGuessTest } from "@/lib/domain";
 
 function readParticipationMode(value: unknown) {
   return value === "team" || value === "individual" || value === "oral"
@@ -38,6 +39,11 @@ export default function JoinPage() {
   const [sessionStatus, setSessionStatus] = useState<"waiting" | "live" | "finished">("waiting");
   const [joined, setJoined] = useState(false);
   const [joinedTeamId, setJoinedTeamId] = useState<string | null>(null);
+  const [activeTestId, setActiveTestId] = useState("");
+  const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
+  const [revealedAnswers, setRevealedAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; submittedAt: number }[]>([]);
+  const loadedTestIdRef = useRef("");
+  const lastPhaseRef = useRef("");
   const [activeTest, setActiveTest] = useState<{
     name: string;
     type: string;
@@ -47,8 +53,12 @@ export default function JoinPage() {
     mediaUrl: string;
     mediaName: string;
     mediaType: string;
+    logoMysteryImageUrl: string;
+    logoMysteryImageName: string;
+    logoSolutionImageUrl: string;
+    logoSolutionImageName: string;
   } | null>(null);
-  const [activePhase, setActivePhase] = useState("introduction");
+  const [activePhase, setActivePhase] = useState<"introduction" | "test" | "answers" | "solution">("introduction");
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
   const [transitionStyle, setTransitionStyle] = useState("Fundido suave");
   const [mediaVolume, setMediaVolume] = useState(0.7);
@@ -58,7 +68,9 @@ export default function JoinPage() {
     useState("team");
   const [testParticipationMode, setTestParticipationMode] = useState("");
   const participationMode =
-    testParticipationMode || sessionParticipationMode;
+    activeTest && isLogoGuessTest(activeTest.name)
+      ? "team"
+      : testParticipationMode || sessionParticipationMode;
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
   const [requireName, setRequireName] = useState(true);
   const [answer, setAnswer] = useState("");
@@ -118,7 +130,17 @@ export default function JoinPage() {
         if (status === "waiting" || status === "live" || status === "finished") {
           setSessionStatus(status);
         }
-        if (data?.activePhase) setActivePhase(data.activePhase);
+        if (data?.activePhase === "introduction" || data?.activePhase === "test" || data?.activePhase === "answers" || data?.activePhase === "solution") {
+          setActivePhase(data.activePhase);
+          if (data.activePhase === "test" && lastPhaseRef.current !== "test") {
+            setAnswer("");
+            setAnswerSent(false);
+            setError("");
+            setMessage("");
+          }
+          lastPhaseRef.current = data.activePhase;
+        }
+        setAnswerRevealIndex(Math.max(0, Number(data?.answerRevealIndex) || 0));
         const sessionMode = readParticipationMode(
           data?.settings?.participationMode,
         );
@@ -133,41 +155,65 @@ export default function JoinPage() {
         setMediaMuted(data?.settings?.ambience?.muted === true);
         setShowLeaderboard(data?.settings?.showLeaderboard !== false);
 
-        if (!data?.activeTestId || !data?.contestId) {
+        const nextTestId = data?.activeTestId || "";
+        setActiveTestId(nextTestId);
+        if (!nextTestId || !data?.activeTestData) {
           setActiveTest(null);
           setTestParticipationMode("");
           return;
         }
 
-        void getDoc(doc(db, "contests", data.contestId, "tests", data.activeTestId)).then(
-          (testSnapshot) => {
-            if (!testSnapshot.exists()) {
-              setActiveTest(null);
-              setTestParticipationMode("");
-              return;
-            }
-            const test = testSnapshot.data();
-            setTestParticipationMode(
-              readParticipationMode(test.participationMode),
-            );
-            setActiveTest({
-              name: test.name || "Prueba activa",
-              type: test.type || "",
-              description: test.description || "",
-              content: test.content || "",
-              solution: test.solution || "",
-              mediaUrl: test.mediaUrl || "",
-              mediaName: test.mediaName || "",
-              mediaType: test.mediaType || "",
-            });
-            setAnswer("");
-            setAnswerSent(false);
-          },
-        );
+        const test = data.activeTestData;
+        setTestParticipationMode(readParticipationMode(test.participationMode));
+        setActiveTest({
+          name: test.name || "Prueba activa",
+          type: test.type || "",
+          description: test.description || "",
+          content: test.content || "",
+          solution: test.solution || "",
+          mediaUrl: test.mediaUrl || "",
+          mediaName: test.mediaName || "",
+          mediaType: test.mediaType || "",
+          logoMysteryImageUrl: test.logoMysteryImageUrl || "",
+          logoMysteryImageName: test.logoMysteryImageName || "",
+          logoSolutionImageUrl: test.logoSolutionImageUrl || "",
+          logoSolutionImageName: test.logoSolutionImageName || "",
+        });
+        if (loadedTestIdRef.current !== nextTestId) {
+          loadedTestIdRef.current = nextTestId;
+          setAnswer("");
+          setAnswerSent(false);
+          setError("");
+          setMessage("");
+        }
       },
       () => setError("Se perdió la conexión con la sesión."),
     );
   }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || activePhase !== "answers" || !activeTestId) return;
+
+    return onSnapshot(
+      query(
+        collection(db, "sessions", sessionId, "answers"),
+        where("testId", "==", activeTestId),
+      ),
+      (snapshot) =>
+        setRevealedAnswers(
+          snapshot.docs
+            .map((answer) => ({
+              id: answer.id,
+              testId: answer.data().testId || "",
+              value: answer.data().value || "",
+              teamId: answer.data().teamId || null,
+              submittedAt: answer.data().submittedAt?.toMillis?.() || 0,
+            }))
+            .sort((first, second) => first.submittedAt - second.submittedAt),
+        ),
+      () => setError("No se pudieron mostrar las respuestas de los equipos."),
+    );
+  }, [sessionId, activePhase, activeTestId]);
 
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
@@ -194,23 +240,43 @@ export default function JoinPage() {
 
   async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!answer.trim() || !sessionId || !auth.currentUser || answerSent) return;
+    if (!answer.trim() || !sessionId || !auth.currentUser || answerSent || (participationMode === "team" && !joinedTeamId)) return;
 
     setBusy(true);
     try {
-      await addDoc(collection(db, "sessions", sessionId, "answers"), {
+      const answerData = {
         sessionId,
         authUid: auth.currentUser.uid,
+        testId: activeTestId,
         teamId: joinedTeamId,
         value: answer.trim(),
         submittedAt: serverTimestamp(),
         reviewed: false,
-      });
+      };
+      if (participationMode === "team" && joinedTeamId) {
+        await setDoc(
+          doc(db, "sessions", sessionId, "answers", `${activeTestId}_${joinedTeamId}`),
+          answerData,
+        );
+      } else {
+        await addDoc(collection(db, "sessions", sessionId, "answers"), answerData);
+      }
       setAnswerSent(true);
-      setMessage("Respuesta enviada. Espera la decisión del presentador.");
+      setMessage(participationMode === "team"
+        ? "Respuesta de tu equipo enviada. Espera a que contesten los demás equipos."
+        : "Respuesta enviada. Espera la decisión del presentador.");
     } catch (submitError) {
       console.error(submitError);
-      setError("No se pudo enviar la respuesta.");
+      const errorCode =
+        typeof submitError === "object" &&
+        submitError !== null &&
+        "code" in submitError &&
+        typeof submitError.code === "string"
+          ? submitError.code
+          : "";
+      setError(errorCode === "permission-denied"
+        ? "Tu equipo ya envió una respuesta o la prueba ya se cerró."
+        : "No se pudo enviar la respuesta.");
     } finally {
       setBusy(false);
     }
@@ -266,8 +332,8 @@ export default function JoinPage() {
         teamId = team.id;
       }
 
-      await addDoc(
-        collection(db, "sessions", sessionDocument.id, "participants"),
+      await setDoc(
+        doc(db, "sessions", sessionDocument.id, "participants", credential.user.uid),
         {
           sessionId: sessionDocument.id,
           authUid: credential.user.uid,
@@ -297,6 +363,24 @@ export default function JoinPage() {
       : transitionStyle === "Rebote divertido"
         ? "noshe-phase-transition-bounce"
         : "noshe-phase-transition";
+  const logoTest = isLogoGuessTest(activeTest?.name || "");
+  const phaseMediaUrl = logoTest
+    ? activePhase === "test"
+      ? activeTest?.logoMysteryImageUrl
+      : activePhase === "solution"
+        ? activeTest?.logoSolutionImageUrl
+        : ""
+    : activeTest?.mediaUrl;
+  const phaseMediaName = logoTest
+    ? activePhase === "test"
+      ? activeTest?.logoMysteryImageName
+      : activeTest?.logoSolutionImageName
+    : activeTest?.mediaName;
+  const visibleTeamAnswers = revealedAnswers
+    .filter((entry) => entry.testId === activeTestId)
+    .filter((entry) => entry.teamId)
+    .filter((entry, index, list) => list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index)
+    .slice(0, answerRevealIndex);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F6EEDC] px-5 py-10 text-[#173F32]">
@@ -421,42 +505,65 @@ export default function JoinPage() {
                 : "border-[#173F32]/10 bg-[#E8BE50]"
           }`}>
             <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
-              {activePhase === "solution" ? "Solución" : activePhase === "test" ? "Prueba activa" : "Introducción"}
+              {activePhase === "solution" ? "Solución" : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
             </p>
             <h2 className="mt-2 text-2xl font-black">{activeTest.name}</h2>
             {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
-            {activeTest.mediaUrl && (
+            {phaseMediaUrl && (
               <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
-                {activeTest.mediaType.startsWith("image/") ? (
+                {logoTest || activeTest.mediaType.startsWith("image/") ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={activeTest.mediaUrl} alt={activeTest.mediaName || "Recurso de la prueba"} className="max-h-64 w-full rounded-lg object-contain" />
+                  <img src={phaseMediaUrl} alt={phaseMediaName || (activePhase === "solution" ? "Logo real" : "Logo por descubrir")} className="max-h-64 w-full rounded-lg object-contain" />
                 ) : activeTest.mediaType.startsWith("audio/") ? (
-                  <audio ref={(element) => { mediaRef.current = element; }} controls className="w-full" src={activeTest.mediaUrl} muted={mediaMuted} />
+                  <audio ref={(element) => { mediaRef.current = element; }} controls className="w-full" src={phaseMediaUrl} muted={mediaMuted} />
                 ) : (
-                  <video ref={(element) => { mediaRef.current = element; }} controls className="max-h-64 w-full rounded-lg" src={activeTest.mediaUrl} muted={mediaMuted} />
+                  <video ref={(element) => { mediaRef.current = element; }} controls className="max-h-64 w-full rounded-lg" src={phaseMediaUrl} muted={mediaMuted} />
                 )}
               </div>
             )}
-            <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
-              {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content : activeTest.description}
-            </p>
+            {activePhase === "answers" && logoTest ? (
+              <div className="mt-5 space-y-3">
+                <h3 className="text-center text-lg font-black">Respuestas de los equipos</h3>
+                <ol className="space-y-2">
+                  {visibleTeamAnswers.map((entry, index) => (
+                    <li key={entry.id} className={`${phaseTransitionClass} flex items-center justify-between gap-3 rounded-xl bg-white/70 p-3`}>
+                      <span className="text-xs font-black text-[#829487]">{index + 1}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-bold">{teams.find((team) => team.id === entry.teamId)?.name || "Equipo"}</span>
+                      <span className="text-right text-sm font-black">{entry.value}</span>
+                    </li>
+                  ))}
+                </ol>
+                {visibleTeamAnswers.length === 0 && (
+                  <p className="text-center text-sm text-[#829487]">Preparando las respuestas…</p>
+                )}
+              </div>
+            ) : (
+              <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
+                {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content || (logoTest ? "¿Qué marca es?" : "") : activeTest.description}
+              </p>
+            )}
 
             {activePhase === "test" && participationMode !== "oral" && (
               <form onSubmit={submitAnswer} className="mt-5">
+                {participationMode === "team" && !joinedTeamId && (
+                  <p className="mb-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
+                    Para responder a esta prueba, vuelve a entrar con un equipo seleccionado.
+                  </p>
+                )}
                 <label className="block text-xs font-black uppercase tracking-wider text-[#6F5A20]">
-                  Tu respuesta
+                  {participationMode === "team" ? "Respuesta de tu equipo" : "Tu respuesta"}
                   <textarea
                     required
                     value={answer}
                     onChange={(event) => setAnswer(event.target.value)}
-                    disabled={answerSent}
+                    disabled={answerSent || (participationMode === "team" && !joinedTeamId)}
                     placeholder="Escribe tu respuesta..."
                     className="mt-2 min-h-24 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                   />
                 </label>
                 <button
                   type="submit"
-                  disabled={busy || answerSent || !answer.trim()}
+                  disabled={busy || answerSent || !answer.trim() || (participationMode === "team" && !joinedTeamId)}
                   className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                 >
                   {answerSent ? "Respuesta enviada" : busy ? "Enviando..." : "Enviar respuesta"}

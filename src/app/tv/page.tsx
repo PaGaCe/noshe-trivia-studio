@@ -5,16 +5,17 @@ import { signInAnonymously } from "firebase/auth";
 import {
   collection,
   doc,
-  getDoc,
   getDocs,
   onSnapshot,
   query,
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { isLogoGuessTest } from "@/lib/domain";
 
 type SessionStatus = "waiting" | "live" | "finished";
-type Phase = "introduction" | "test" | "solution";
+type Phase = "introduction" | "test" | "answers" | "solution";
+type DesignPhase = Exclude<Phase, "answers">;
 type PhaseLayout = "Bienvenida" | "Contenido destacado" | "Revelación" | "Minimalista";
 
 type DesignSettings = {
@@ -23,7 +24,7 @@ type DesignSettings = {
   backgroundColor: string;
   cardStyle: "Redondeado" | "Cápsula" | "Cartel";
   scoreboard: "Marcador compacto" | "Clasificación completa" | "Oculto";
-  phaseLayouts: Record<Phase, PhaseLayout>;
+  phaseLayouts: Record<DesignPhase, PhaseLayout>;
 };
 
 const defaultDesignSettings: DesignSettings = {
@@ -61,7 +62,7 @@ function readDesignSettings(value: unknown): DesignSettings {
     backgroundColor?: unknown;
     cardStyle?: unknown;
     scoreboard?: unknown;
-    phaseLayouts?: Partial<Record<Phase, unknown>>;
+    phaseLayouts?: Partial<Record<DesignPhase, unknown>>;
   };
   const cardStyle =
     source.cardStyle === "Cápsula" || source.cardStyle === "Cartel"
@@ -73,7 +74,7 @@ function readDesignSettings(value: unknown): DesignSettings {
       : "Marcador compacto";
   const phaseLayouts = { ...defaultDesignSettings.phaseLayouts };
 
-  (["introduction", "test", "solution"] as Phase[]).forEach((phase) => {
+  (["introduction", "test", "solution"] as DesignPhase[]).forEach((phase) => {
     const layout = source.phaseLayouts?.[phase];
     if (
       layout === "Bienvenida" ||
@@ -100,6 +101,8 @@ export default function TvPage() {
   const [sessionId, setSessionId] = useState("");
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
+  const [activeTestId, setActiveTestId] = useState("");
+  const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [showScores, setShowScores] = useState(true);
   const [design, setDesign] = useState<DesignSettings>(defaultDesignSettings);
   const [mediaVolume, setMediaVolume] = useState(0.7);
@@ -113,6 +116,7 @@ export default function TvPage() {
   const backgroundMusicRef = useRef<HTMLAudioElement>(null);
   const previousPhaseRef = useRef<Phase | null>(null);
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
+  const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; submittedAt: number }[]>([]);
   const [test, setTest] = useState<{
     name: string;
     type: string;
@@ -122,6 +126,10 @@ export default function TvPage() {
     mediaUrl: string;
     mediaName: string;
     mediaType: string;
+    logoMysteryImageUrl: string;
+    logoMysteryImageName: string;
+    logoSolutionImageUrl: string;
+    logoSolutionImageName: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -138,11 +146,13 @@ export default function TvPage() {
         if (data.status === "waiting" || data.status === "live" || data.status === "finished") {
           setStatus(data.status);
         }
-        if (data.activePhase === "introduction" || data.activePhase === "test" || data.activePhase === "solution") {
+        if (data.activePhase === "introduction" || data.activePhase === "test" || data.activePhase === "answers" || data.activePhase === "solution") {
           setPhase(data.activePhase);
         } else {
           setPhase(null);
         }
+        setActiveTestId(data.activeTestId || "");
+        setAnswerRevealIndex(Math.max(0, Number(data.answerRevealIndex) || 0));
         setShowScores(data.settings?.showScoresOnTv !== false);
         setDesign(readDesignSettings(data.settings?.design));
         setMediaVolume(Math.min(1, Math.max(0, Number(data.settings?.ambience?.volume ?? 70) / 100)));
@@ -153,27 +163,25 @@ export default function TvPage() {
         setBackgroundMusicEnabled(data.settings?.ambience?.musicEnabled === true);
         setSoundEffectsEnabled(data.settings?.ambience?.soundEffects !== false);
 
-        if (!data.activeTestId || !data.contestId) {
+        const activeTest = data.activeTestData;
+        if (!data.activeTestId || !activeTest) {
           setTest(null);
           return;
         }
-
-        void getDoc(doc(db, "contests", data.contestId, "tests", data.activeTestId)).then(
-          (testSnapshot) => {
-            if (!testSnapshot.exists()) return;
-            const testData = testSnapshot.data();
-            setTest({
-              name: testData.name || "Prueba activa",
-              type: testData.type || "",
-              description: testData.description || "",
-              content: testData.content || "",
-              solution: testData.solution || "",
-              mediaUrl: testData.mediaUrl || "",
-              mediaName: testData.mediaName || "",
-              mediaType: testData.mediaType || "",
-            });
-          },
-        );
+        setTest({
+          name: activeTest.name || "Prueba activa",
+          type: activeTest.type || "",
+          description: activeTest.description || "",
+          content: activeTest.content || "",
+          solution: activeTest.solution || "",
+          mediaUrl: activeTest.mediaUrl || "",
+          mediaName: activeTest.mediaName || "",
+          mediaType: activeTest.mediaType || "",
+          logoMysteryImageUrl: activeTest.logoMysteryImageUrl || "",
+          logoMysteryImageName: activeTest.logoMysteryImageName || "",
+          logoSolutionImageUrl: activeTest.logoSolutionImageUrl || "",
+          logoSolutionImageName: activeTest.logoSolutionImageName || "",
+        });
       },
       () => setError("Se perdió la conexión con la sesión."),
     );
@@ -198,6 +206,30 @@ export default function TvPage() {
       unsubscribeTeams();
     };
   }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || phase !== "answers" || !activeTestId) return;
+
+    return onSnapshot(
+      query(
+        collection(db, "sessions", sessionId, "answers"),
+        where("testId", "==", activeTestId),
+      ),
+      (snapshot) =>
+        setAnswers(
+          snapshot.docs
+            .map((answer) => ({
+              id: answer.id,
+              testId: answer.data().testId || "",
+              value: answer.data().value || "",
+              teamId: answer.data().teamId || null,
+              submittedAt: answer.data().submittedAt?.toMillis?.() || 0,
+            }))
+            .sort((first, second) => first.submittedAt - second.submittedAt),
+        ),
+      () => setError("No se pudieron mostrar las respuestas de los equipos."),
+    );
+  }, [sessionId, phase, activeTestId]);
 
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
@@ -297,12 +329,39 @@ export default function TvPage() {
     );
   }
 
-  const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : "Solución";
-  const phaseContent = phase === "solution" ? test?.solution : phase === "test" ? test?.content : test?.description;
+  const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
+  const logoTest = isLogoGuessTest(test?.name || "");
+  const phaseContent =
+    phase === "solution"
+      ? test?.solution
+      : phase === "test"
+        ? test?.content || (logoTest ? "¿Qué marca es?" : "")
+        : test?.description;
+  const phaseMediaUrl = logoTest
+    ? phase === "test"
+      ? test?.logoMysteryImageUrl
+      : phase === "solution"
+        ? test?.logoSolutionImageUrl
+        : ""
+    : test?.mediaUrl;
+  const phaseMediaName = logoTest
+    ? phase === "test"
+      ? test?.logoMysteryImageName
+      : test?.logoSolutionImageName
+    : test?.mediaName;
+  const displayedAnswers = answers
+    .filter((answer) => answer.testId === activeTestId)
+    .filter((answer) => answer.teamId)
+    .filter((answer, index, list) => list.findIndex((entry) => entry.teamId === answer.teamId) === index)
+    .slice(0, answerRevealIndex);
   const mainTextColor = isLightColor(design.primaryColor) ? "#173F32" : "#F6EEDC";
   const mutedTextColor = mainTextColor === "#173F32" ? "rgba(23,63,50,0.7)" : "rgba(246,238,220,0.72)";
   const softPanelColor = mainTextColor === "#173F32" ? "rgba(23,63,50,0.08)" : "rgba(255,255,255,0.1)";
-  const phaseLayout = phase ? design.phaseLayouts[phase] : "Contenido destacado";
+  const phaseLayout = phase === "answers"
+    ? "Revelación"
+    : phase
+      ? design.phaseLayouts[phase]
+      : "Contenido destacado";
   const phasePanelRadius = design.cardStyle === "Cápsula" ? "72px" : design.cardStyle === "Cartel" ? "10px" : "32px";
   const phasePanelBackground = phaseLayout === "Minimalista"
     ? "transparent"
@@ -385,21 +444,37 @@ export default function TvPage() {
           <p className="text-sm font-black uppercase tracking-[0.3em]" style={{ color: design.accentColor }}>{phaseLabel}</p>
           <h1 className="mt-5 text-5xl font-black md:text-8xl">{test.name}</h1>
           {test.type && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
-          {test.mediaUrl && (
+          {phaseMediaUrl && (
             <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] bg-black/20 p-3 shadow-2xl">
-              {test.mediaType.startsWith("image/") ? (
+              {logoTest || test.mediaType.startsWith("image/") ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={test.mediaUrl} alt={test.mediaName || "Recurso de la prueba"} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
+                <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Logo real" : "Logo por descubrir")} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
               ) : test.mediaType.startsWith("audio/") ? (
-                <audio ref={(element) => { mediaRef.current = element; }} controls className="mx-auto w-full max-w-2xl" src={test.mediaUrl} muted={mediaMuted} />
+                <audio ref={(element) => { mediaRef.current = element; }} controls className="mx-auto w-full max-w-2xl" src={phaseMediaUrl} muted={mediaMuted} />
               ) : (
-                <video ref={(element) => { mediaRef.current = element; }} controls className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={test.mediaUrl} muted={mediaMuted} />
+                <video ref={(element) => { mediaRef.current = element; }} controls className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={phaseMediaUrl} muted={mediaMuted} />
               )}
             </div>
           )}
-          <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
-            {phaseContent || "El presentador está preparando esta fase."}
-          </div>
+          {phase === "answers" && logoTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl px-8 py-8 text-left`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">¿Qué marcas han dicho?</h2>
+              <ol className="mt-7 space-y-3">
+                {displayedAnswers.map((answer, index) => (
+                  <li key={answer.id} className={`${phaseTransitionClass} flex items-center gap-4 rounded-2xl bg-black/10 px-5 py-4 text-2xl font-black md:text-3xl`}>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg">{index + 1}</span>
+                    <span className="min-w-0 flex-1 truncate">{teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}</span>
+                    <span className="text-right">{answer.value}</span>
+                  </li>
+                ))}
+              </ol>
+              {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">Preparando las respuestas…</p>}
+            </div>
+          ) : (
+            <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
+              {phaseContent || "El presentador está preparando esta fase."}
+            </div>
+          )}
         </div>
       )}
 

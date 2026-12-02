@@ -124,6 +124,10 @@ export default function HomePage() {
   const [editingTestMediaUrl, setEditingTestMediaUrl] = useState("");
   const [editingTestMediaName, setEditingTestMediaName] = useState("");
   const [editingTestMediaType, setEditingTestMediaType] = useState("");
+  const [editingLogoMysteryImageUrl, setEditingLogoMysteryImageUrl] = useState("");
+  const [editingLogoMysteryImageName, setEditingLogoMysteryImageName] = useState("");
+  const [editingLogoSolutionImageUrl, setEditingLogoSolutionImageUrl] = useState("");
+  const [editingLogoSolutionImageName, setEditingLogoSolutionImageName] = useState("");
   const [mediaAssets, setMediaAssets] = useState<{ name: string; url: string; contentType: string }[]>([]);
   const [aiTopic, setAiTopic] = useState("");
   const [aiMechanic, setAiMechanic] = useState("Preguntas de respuesta libre");
@@ -308,7 +312,14 @@ export default function HomePage() {
       mediaUrl: editingTestMediaUrl,
       mediaName: editingTestMediaName,
       mediaType: editingTestMediaType,
-      participationMode: editingTestParticipationMode || undefined,
+      logoMysteryImageUrl: editingLogoMysteryImageUrl,
+      logoMysteryImageName: editingLogoMysteryImageName,
+      logoSolutionImageUrl: editingLogoSolutionImageUrl,
+      logoSolutionImageName: editingLogoSolutionImageName,
+      participationMode:
+        editingTestName.trim().toLocaleLowerCase("es") === "tu logo me suena"
+          ? "team"
+          : editingTestParticipationMode || undefined,
     };
 
     setTestSaving(true);
@@ -332,7 +343,11 @@ export default function HomePage() {
           mediaUrl: updatedTest.mediaUrl || "",
           mediaName: updatedTest.mediaName || "",
           mediaType: updatedTest.mediaType || "",
-          participationMode: editingTestParticipationMode,
+          logoMysteryImageUrl: updatedTest.logoMysteryImageUrl || "",
+          logoMysteryImageName: updatedTest.logoMysteryImageName || "",
+          logoSolutionImageUrl: updatedTest.logoSolutionImageUrl || "",
+          logoSolutionImageName: updatedTest.logoSolutionImageName || "",
+          participationMode: updatedTest.participationMode || "",
           icon: updatedTest.icon,
           updatedAt: serverTimestamp(),
         },
@@ -549,6 +564,10 @@ export default function HomePage() {
               mediaUrl: data.mediaUrl || "",
               mediaName: data.mediaName || "",
               mediaType: data.mediaType || "",
+              logoMysteryImageUrl: data.logoMysteryImageUrl || "",
+              logoMysteryImageName: data.logoMysteryImageName || "",
+              logoSolutionImageUrl: data.logoSolutionImageUrl || "",
+              logoSolutionImageName: data.logoSolutionImageName || "",
               participationMode: readTestParticipationMode(data.participationMode) || undefined,
               order: data.order ?? index,
             };
@@ -655,6 +674,10 @@ export default function HomePage() {
     setEditingTestMediaUrl(test.mediaUrl || "");
     setEditingTestMediaName(test.mediaName || "");
     setEditingTestMediaType(test.mediaType || "");
+    setEditingLogoMysteryImageUrl(test.logoMysteryImageUrl || "");
+    setEditingLogoMysteryImageName(test.logoMysteryImageName || "");
+    setEditingLogoSolutionImageUrl(test.logoSolutionImageUrl || "");
+    setEditingLogoSolutionImageName(test.logoSolutionImageName || "");
     setTestTab("General");
     setActiveSection("Editor de prueba");
   }
@@ -663,6 +686,16 @@ export default function HomePage() {
     setEditingTestMediaUrl(asset?.url || "");
     setEditingTestMediaName(asset?.name || "");
     setEditingTestMediaType(asset?.contentType || "");
+  }
+
+  function selectLogoMysteryImage(asset: MediaAsset | null) {
+    setEditingLogoMysteryImageUrl(asset?.url || "");
+    setEditingLogoMysteryImageName(asset?.name || "");
+  }
+
+  function selectLogoSolutionImage(asset: MediaAsset | null) {
+    setEditingLogoSolutionImageUrl(asset?.url || "");
+    setEditingLogoSolutionImageName(asset?.name || "");
   }
 
   async function saveTestAndExit() {
@@ -1374,6 +1407,10 @@ export default function HomePage() {
                 editingTestSolution={editingTestSolution}
                 editingTestParticipationMode={editingTestParticipationMode}
                 editingTestMediaUrl={editingTestMediaUrl}
+                editingLogoMysteryImageUrl={editingLogoMysteryImageUrl}
+                editingLogoMysteryImageName={editingLogoMysteryImageName}
+                editingLogoSolutionImageUrl={editingLogoSolutionImageUrl}
+                editingLogoSolutionImageName={editingLogoSolutionImageName}
                 mediaAssets={mediaAssets}
                 onTestTabChange={setTestTab}
                 onEditingTestNameChange={setEditingTestName}
@@ -1386,6 +1423,8 @@ export default function HomePage() {
                   setEditingTestParticipationMode
                 }
                 onEditingTestMediaChange={selectTestMedia}
+                onEditingLogoMysteryImageChange={selectLogoMysteryImage}
+                onEditingLogoSolutionImageChange={selectLogoSolutionImage}
                 onOpenMedia={() => router.push("/media")}
                 onBack={() => setActiveSection("Editor de concurso")}
                 onSave={saveTestAndExit}

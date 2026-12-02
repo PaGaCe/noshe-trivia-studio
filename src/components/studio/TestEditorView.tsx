@@ -13,6 +13,10 @@ type TestEditorViewProps = {
   editingTestSolution: string;
   editingTestParticipationMode: TestParticipationMode;
   editingTestMediaUrl: string;
+  editingLogoMysteryImageUrl: string;
+  editingLogoMysteryImageName: string;
+  editingLogoSolutionImageUrl: string;
+  editingLogoSolutionImageName: string;
   mediaAssets: MediaAsset[];
   onTestTabChange: (tab: string) => void;
   onEditingTestNameChange: (value: string) => void;
@@ -25,6 +29,8 @@ type TestEditorViewProps = {
     value: TestParticipationMode,
   ) => void;
   onEditingTestMediaChange: (asset: MediaAsset | null) => void;
+  onEditingLogoMysteryImageChange: (asset: MediaAsset | null) => void;
+  onEditingLogoSolutionImageChange: (asset: MediaAsset | null) => void;
   onOpenMedia: () => void;
   onBack: () => void;
   onSave: () => void;
@@ -42,6 +48,10 @@ export function TestEditorView({
   editingTestSolution,
   editingTestParticipationMode,
   editingTestMediaUrl,
+  editingLogoMysteryImageUrl,
+  editingLogoMysteryImageName,
+  editingLogoSolutionImageUrl,
+  editingLogoSolutionImageName,
   mediaAssets,
   onTestTabChange,
   onEditingTestNameChange,
@@ -52,6 +62,8 @@ export function TestEditorView({
   onEditingTestSolutionChange,
   onEditingTestParticipationModeChange,
   onEditingTestMediaChange,
+  onEditingLogoMysteryImageChange,
+  onEditingLogoSolutionImageChange,
   onOpenMedia,
   onBack,
   onSave,
@@ -160,6 +172,11 @@ export function TestEditorView({
               Esta prueba puede usar su propia modalidad. Si eliges «Según el
               concurso», se aplicará la configuración general de Participantes.
             </p>
+            {editingTestName.trim().toLocaleLowerCase("es") === "tu logo me suena" ? (
+              <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
+                👥 Por equipos — esta mecánica muestra las respuestas de cada equipo antes de revelar el logo.
+              </p>
+            ) : (
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {testParticipationOptions.map((option) => (
                 <button
@@ -190,6 +207,7 @@ export function TestEditorView({
                 </button>
               ))}
             </div>
+            )}
           </div>
         </div>
       )}
@@ -310,6 +328,71 @@ export function TestEditorView({
               </div>
             )}
           </div>
+          {selectedTest?.name.trim().toLocaleLowerCase("es") === "tu logo me suena" && (
+            <div className="grid gap-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4 md:grid-cols-2">
+              {[
+                {
+                  label: "Logo por descubrir",
+                  hint: "Se muestra durante la prueba, antes de responder.",
+                  value: editingLogoMysteryImageUrl,
+                  name: editingLogoMysteryImageName,
+                  onChange: onEditingLogoMysteryImageChange,
+                },
+                {
+                  label: "Logo real (solución)",
+                  hint: "Se revela al final, junto con la respuesta correcta.",
+                  value: editingLogoSolutionImageUrl,
+                  name: editingLogoSolutionImageName,
+                  onChange: onEditingLogoSolutionImageChange,
+                },
+              ].map((image) => {
+                const imageAssets = mediaAssets.filter((asset) =>
+                  asset.contentType.startsWith("image/"),
+                );
+                return (
+                  <div key={image.label}>
+                    <label className="block text-sm font-black">{image.label}</label>
+                    <p className="mt-1 text-xs text-[#829487]">{image.hint}</p>
+                    <select
+                      value={image.value}
+                      onChange={(event) =>
+                        image.onChange(
+                          imageAssets.find((asset) => asset.url === event.target.value) || null,
+                        )
+                      }
+                      className="mt-3 w-full rounded-xl border border-[#173F32]/15 bg-white p-3 text-sm"
+                    >
+                      <option value="">Selecciona una imagen…</option>
+                      {imageAssets.map((asset) => (
+                        <option key={asset.url} value={asset.url}>{asset.name}</option>
+                      ))}
+                    </select>
+                    {image.value && (
+                      <div className="mt-3 overflow-hidden rounded-xl bg-white p-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={image.value}
+                          alt={image.name || image.label}
+                          className="h-36 w-full rounded-lg object-contain"
+                        />
+                      </div>
+                    )}
+                    {imageAssets.length === 0 && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#9B4E3D]">
+                        <span>Sube primero las imágenes a la Biblioteca multimedia.</span>
+                        <button type="button" onClick={onOpenMedia} className="font-bold underline">
+                          Abrir biblioteca
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <p className="text-xs font-bold text-[#6F5A20] md:col-span-2">
+                Esta prueba se responde por equipos. Al contestar todos, la pantalla pasa a mostrar sus respuestas y después revela la solución.
+              </p>
+            </div>
+          )}
         </div>
       )}
 

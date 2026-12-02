@@ -12,7 +12,11 @@ export type ParticipationMode = "team" | "individual" | "oral";
 
 export type SessionStatus = "waiting" | "live" | "finished";
 
-export type LivePhase = "introduction" | "test" | "solution";
+export type LivePhase = "introduction" | "test" | "answers" | "solution";
+
+export function isLogoGuessTest(name: string) {
+  return name.trim().toLocaleLowerCase("es") === "tu logo me suena";
+}
 
 export type FirestoreDate = string;
 

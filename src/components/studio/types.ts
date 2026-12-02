@@ -28,6 +28,10 @@ export type Test = {
   mediaUrl?: string;
   mediaName?: string;
   mediaType?: string;
+  logoMysteryImageUrl?: string;
+  logoMysteryImageName?: string;
+  logoSolutionImageUrl?: string;
+  logoSolutionImageName?: string;
   participationMode?: ParticipationMode;
 };
 
