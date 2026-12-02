@@ -184,13 +184,13 @@ export function ContestEditorView({
           </div>
           <div className="flex gap-2">
             <Link
-              href="/host"
+              href={`/host?session=${liveSession.accessCode}`}
               className="rounded-xl border border-white/20 px-3 py-2 text-xs font-bold hover:bg-white/10"
             >
               Abrir Host
             </Link>
             <Link
-              href="/tv"
+              href={`/tv?session=${liveSession.accessCode}`}
               className="rounded-xl border border-white/20 px-3 py-2 text-xs font-bold hover:bg-white/10"
             >
               Abrir TV

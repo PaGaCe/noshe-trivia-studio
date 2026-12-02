@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "firebase/auth";
 import {
@@ -111,6 +111,7 @@ function uniqueTeamAnswers(answers: HostAnswer[]) {
 export default function HostPage() {
   const [userId, setUserId] = useState("");
   const [sessionCode, setSessionCode] = useState("");
+  const [autoSessionCode, setAutoSessionCode] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [sessionStatus, setSessionStatus] = useState<SessionState>("waiting");
   const [activeTestId, setActiveTestId] = useState("");
@@ -124,12 +125,23 @@ export default function HostPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const autoAnswersStartedRef = useRef("");
+  const autoLoadSessionRef = useRef("");
 
   const activeTest = tests.find((test) => test.id === activeTestId);
   const activeAnswers = answers.filter((answer) => answer.testId === activeTestId);
   const orderedTeamAnswers = uniqueTeamAnswers(activeAnswers);
 
   useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid || "")), []);
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("session") || "";
+    if (/^\d{6}$/.test(code)) {
+      startTransition(() => {
+        setSessionCode(code);
+        setAutoSessionCode(code);
+      });
+    }
+  }, []);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -183,9 +195,13 @@ export default function HostPage() {
     };
   }, [sessionId]);
 
-  async function loadSession(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!userId || sessionCode.length !== 6) return;
+  const loadSession = useCallback(async (
+    codeOverride?: string,
+    event?: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event?.preventDefault();
+    const code = codeOverride || sessionCode;
+    if (!userId || code.length !== 6) return;
 
     setBusy(true);
     setError("");
@@ -196,7 +212,7 @@ export default function HostPage() {
         query(collection(db, "sessions"), where("hostId", "==", userId)),
       );
       const sessionDocument = sessionSnapshot.docs.find(
-        (candidate) => candidate.data().accessCode === sessionCode,
+        (candidate) => candidate.data().accessCode === code,
       );
 
       if (!sessionDocument) {
@@ -219,6 +235,7 @@ export default function HostPage() {
       );
 
       setSessionId(sessionDocument.id);
+      setSessionCode(code);
       setSessionStatus(session.status);
       setActiveTestId(session.activeTestId || "");
       setActivePhase(session.activePhase || null);
@@ -253,7 +270,21 @@ export default function HostPage() {
     } finally {
       setBusy(false);
     }
-  }
+  }, [sessionCode, userId]);
+
+  useEffect(() => {
+    if (
+      !autoSessionCode ||
+      !userId ||
+      sessionId ||
+      autoLoadSessionRef.current === autoSessionCode
+    ) {
+      return;
+    }
+
+    autoLoadSessionRef.current = autoSessionCode;
+    void loadSession(autoSessionCode);
+  }, [autoSessionCode, loadSession, sessionId, userId]);
 
   const updateSession = useCallback(async (updates: {
     status?: SessionState;
@@ -410,7 +441,7 @@ export default function HostPage() {
         </div>
 
         {!sessionId ? (
-          <form onSubmit={loadSession} className="mt-8 max-w-md rounded-3xl bg-white/80 p-6 shadow-lg">
+          <form onSubmit={(event) => void loadSession(undefined, event)} className="mt-8 max-w-md rounded-3xl bg-white/80 p-6 shadow-lg">
             <label className="block text-xs font-black uppercase tracking-wider text-[#829487]">
               Código de sesión
               <input

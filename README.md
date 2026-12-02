@@ -57,6 +57,8 @@ En **Biblioteca de pruebas** puedes añadir mecánicas al concurso seleccionado 
 
 Las respuestas quedan ocultas a los participantes hasta la fase de revelación. Tras modificar `firestore.rules`, publica las reglas en Firebase Console (**Firestore Database → Rules**) antes de probar la lectura en TV y móviles.
 
+Al abrir una sesión desde el editor del concurso, los enlaces **Abrir Host** y **Abrir TV** conectan directamente a esa sesión; no hace falta volver a introducir el código.
+
 «Adivina la película» usa emoticonos como contenido de la prueba. En el editor puedes escribir el título como solución y elegir una portada en **Portada de la película (solución)**; la portada y el título solo aparecen durante la fase de solución.
 
 «Reacción en cadena» permite configurar una palabra al inicio y otra al final. Los equipos responden con una sola palabra; durante la prueba ven las dos palabras separadas por «¿?», y en la solución aparecen las tres conectadas. En TV y en la vista móvil, el título de cada fase entra con una animación breve y una ambientación gráfica adaptada a la mecánica.

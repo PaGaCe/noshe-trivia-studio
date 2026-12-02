@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInAnonymously } from "firebase/auth";
 import {
   collection,
@@ -109,6 +109,7 @@ function readDesignSettings(value: unknown): DesignSettings {
 
 export default function TvPage() {
   const [sessionCode, setSessionCode] = useState("");
+  const [autoConnectCode, setAutoConnectCode] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
@@ -126,6 +127,7 @@ export default function TvPage() {
   const mediaRef = useRef<HTMLMediaElement>(null);
   const backgroundMusicRef = useRef<HTMLAudioElement>(null);
   const previousPhaseRef = useRef<Phase | null>(null);
+  const autoConnectStartedRef = useRef("");
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; submittedAt: number }[]>([]);
   const [test, setTest] = useState<{
@@ -145,6 +147,16 @@ export default function TvPage() {
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("session") || "";
+    if (/^\d{6}$/.test(code)) {
+      startTransition(() => {
+        setSessionCode(code);
+        setAutoConnectCode(code);
+      });
+    }
+  }, []);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -278,9 +290,9 @@ export default function TvPage() {
     }
   }, [phase, soundEffectsEnabled, mediaMuted]);
 
-  async function connectToSession(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (sessionCode.length !== 6) return;
+  const connectToSession = useCallback(async (codeOverride?: string) => {
+    const code = codeOverride || sessionCode;
+    if (code.length !== 6) return;
 
     setBusy(true);
     setError("");
@@ -290,7 +302,7 @@ export default function TvPage() {
       const sessionSnapshot = await getDocs(
         query(
           collection(db, "sessions"),
-          where("accessCode", "==", sessionCode),
+          where("accessCode", "==", code),
           where("status", "in", ["waiting", "live"]),
         ),
       );
@@ -302,18 +314,38 @@ export default function TvPage() {
       }
 
       setSessionId(session.id);
+      setSessionCode(code);
     } catch (connectError) {
       console.error(connectError);
       setError("No se pudo conectar con la sesión.");
     } finally {
       setBusy(false);
     }
-  }
+  }, [sessionCode]);
+
+  useEffect(() => {
+    if (
+      !autoConnectCode ||
+      sessionId ||
+      autoConnectStartedRef.current === autoConnectCode
+    ) {
+      return;
+    }
+
+    autoConnectStartedRef.current = autoConnectCode;
+    void connectToSession(autoConnectCode);
+  }, [autoConnectCode, connectToSession, sessionId]);
 
   if (!sessionId) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#173F32] px-5 text-[#F6EEDC]">
-        <form onSubmit={connectToSession} className="w-full max-w-md rounded-3xl bg-white/10 p-8 text-center backdrop-blur">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void connectToSession();
+          }}
+          className="w-full max-w-md rounded-3xl bg-white/10 p-8 text-center backdrop-blur"
+        >
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8BE50] text-3xl">🎬</div>
           <p className="mt-6 text-xs font-black uppercase tracking-widest text-[#9BB6A0]">¡Noshe de Trivia!</p>
           <h1 className="mt-2 text-3xl font-black">Pantalla de proyección</h1>
