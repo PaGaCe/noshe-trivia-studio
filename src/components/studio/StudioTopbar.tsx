@@ -48,25 +48,41 @@ export function StudioTopbar({
             />
           </div>
           {authUser ? (
-            <button
-              onClick={onSignOut}
-              disabled={authBusy}
-              title="Cerrar sesión"
-              className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#E8BE50] text-sm font-black disabled:opacity-50"
-            >
-              {authUser.photoURL ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={authUser.photoURL}
-                  alt={authUser.displayName || "Usuario"}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                (authUser.displayName || authUser.email || "NT")
-                  .slice(0, 2)
-                  .toUpperCase()
-              )}
-            </button>
+            <>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={onSignOut}
+                  disabled={authBusy}
+                  title="Cerrar sesión"
+                  className="hidden"
+                >
+                  {authUser.photoURL ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={authUser.photoURL}
+                      alt={authUser.displayName || "Usuario"}
+                      className="h-5 w-5 object-cover rounded-full"
+                    />
+                  ) : (
+                    (authUser.displayName || authUser.email || "NT")
+                      .slice(0, 2)
+                      .toUpperCase()
+                  )}
+                </button>
+                <span className="text-sm font-medium text-[#E8BE50]">
+                  {authUser.displayName || authUser.email || "Usuario"}
+                </span>
+              </div>
+              <button
+                onClick={onSignOut}
+                disabled={authBusy}
+                className="flex h-8 w-24 items-center justify-center gap-2 rounded-md bg-white/60 px-3 text-xs font-black text-[#E8BE50] hover:bg-[#E8BE50]/20 transition-colors disabled:opacity-50"
+              >
+                <span className="sr-only">Cerrar sesión</span>
+                <Search size={12} className="hidden md:block" />
+                Cerrar sesión
+              </button>
+            </>
           ) : (
             <button
               onClick={onSignIn}
