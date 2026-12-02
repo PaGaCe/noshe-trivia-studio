@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Search, LogOut } from "lucide-react";
 import type { User } from "firebase/auth";
 import { navigation } from "./data";
 
@@ -76,7 +76,7 @@ export function StudioTopbar({
                 className="flex h-8 w-24 items-center justify-center gap-2 rounded-md bg-white/60 px-3 text-xs font-black text-[#E8BE50] hover:bg-[#E8BE50]/20 transition-colors disabled:opacity-50"
               >
                 <span className="sr-only">Cerrar sesión</span>
-                <Search size={12} className="hidden md:block" />
+                <LogOut size={12} className="hidden md:block" />
                 Cerrar sesión
               </button>
             </>
