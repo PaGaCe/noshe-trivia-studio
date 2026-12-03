@@ -1,0 +1,118 @@
+.noshe-intro-mascot--sticker {
+  --mascot-height: min(32cqw, 45cqh);
+  --mascot-entry: -5cqw;
+  width: min(24cqw, calc(var(--mascot-height) * var(--mascot-ratio, 1)));
+  height: auto;
+  aspect-ratio: var(--mascot-ratio, 1);
+}
+
+.noshe-intro-mascot--sticker img { clip-path: var(--mascot-silhouette, none); }
+
+:is(
+  [data-scene="chain"], [data-scene="suspense"], [data-scene="dictionary"], [data-scene="translation"],
+  [data-scene="spotlight"], [data-scene="karaoke"], [data-scene="matching"], [data-scene="map"],
+  [data-scene="updown"]
+) .noshe-intro-mascot--sticker {
+  --mascot-entry: 5cqw;
+  inset-inline: auto 5cqw;
+}
+
+:is([data-scene="anagram"], [data-scene="ordering"], [data-scene="updown"]) .noshe-intro-mascot--sticker {
+  --mascot-height: min(28cqw, 37cqh);
+}
+
+:is([data-scene="audio"], [data-scene="price"], [data-scene="map"]) .noshe-intro-mascot--sticker {
+  inset-block-end: 7cqh;
+}
+
+[data-scene="ordering"] .noshe-intro-mascot--sticker { --mascot-delay: 2.9s; }
+[data-scene="map"] .noshe-intro-mascot--sticker { --mascot-delay: 2.45s; }
+[data-scene="curtain"] .noshe-intro-mascot--sticker { inset-inline-start: 9cqw; }
+[data-scene="matching"] .noshe-intro-mascot--sticker { --mascot-ratio: 1.095; }
+
+.noshe-intro-scenery--animate .noshe-intro-mascot--sticker {
+  animation: var(--mascot-keyframes, mascot-arrive) var(--mascot-duration, 1s)
+    var(--mascot-easing, cubic-bezier(.16,1,.3,1)) var(--mascot-delay, 0s)
+    var(--mascot-repeat, 1) both;
+}
+
+[data-mascot-motion="bow"] { --mascot-keyframes: mascot-bow; --mascot-delay: 2s; --mascot-duration: 1.25s; }
+[data-mascot-motion="land"] { --mascot-keyframes: mascot-land; --mascot-duration: .82s; }
+[data-mascot-motion="lift"] { --mascot-keyframes: mascot-arrive; --mascot-delay: 1.06s; --mascot-duration: 1.28s; }
+[data-mascot-motion="peek"] { --mascot-keyframes: mascot-peek; --mascot-delay: .32s; --mascot-duration: 1.35s; }
+[data-mascot-motion="pull"] { --mascot-keyframes: mascot-pull; --mascot-duration: 2.13s; }
+[data-mascot-motion="search"] { --mascot-keyframes: mascot-search; --mascot-duration: 1.55s; }
+[data-mascot-motion="signal"] { --mascot-keyframes: mascot-signal; --mascot-duration: .95s; }
+[data-mascot-motion="study"] { --mascot-keyframes: mascot-study; --mascot-duration: 1.65s; }
+[data-mascot-motion="twirl"] { --mascot-keyframes: mascot-twirl; --mascot-duration: 2.4s; --mascot-easing: ease-in-out; }
+[data-mascot-motion="beat"] {
+  --mascot-keyframes: mascot-beat;
+  --mascot-delay: .24s;
+  --mascot-duration: .68s;
+  --mascot-easing: ease-in-out;
+  --mascot-repeat: 4;
+}
+
+@keyframes mascot-arrive {
+  from { opacity: 0; translate: 0 15cqh; }
+  72% { opacity: 1; translate: 0 -1cqh; }
+  to { translate: 0 0; }
+}
+
+@keyframes mascot-bow {
+  from { opacity: 0; translate: var(--mascot-entry) 6cqh; rotate: -13deg; }
+  60% { opacity: 1; translate: 0 0; rotate: 12deg; }
+  to { rotate: 0deg; }
+}
+
+@keyframes mascot-land {
+  from { opacity: 0; translate: var(--mascot-entry) -9cqh; scale: .85; }
+  58% { opacity: 1; translate: 0 1cqh; scale: 1.02 .96; }
+  to { translate: 0 0; scale: 1; }
+}
+
+@keyframes mascot-peek {
+  from { opacity: 0; translate: 16cqw 2cqh; rotate: 24deg; }
+  60% { opacity: 1; translate: -1cqw 0; rotate: -12deg; }
+  to { rotate: 0deg; }
+}
+
+@keyframes mascot-pull {
+  0% { opacity: 0; translate: 5cqw 8cqh; rotate: 6deg; }
+  35% { opacity: 1; translate: 0 0; rotate: 4deg; }
+  58% { translate: -1.5cqw 0; rotate: -10deg; }
+  85% { translate: 1.4cqw 0; rotate: 12deg; }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+
+@keyframes mascot-search {
+  from { opacity: 0; translate: var(--mascot-entry) 2cqh; rotate: 10deg; }
+  56% { opacity: 1; translate: 0 0; rotate: -9deg; }
+  to { rotate: 0deg; }
+}
+
+@keyframes mascot-signal {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  42% { translate: 0 -4cqh; rotate: -11deg; }
+  68% { translate: 0 0; rotate: 7deg; }
+}
+
+@keyframes mascot-study {
+  from { opacity: 0; translate: 0 8cqh; }
+  67% { opacity: 1; translate: 0 0; rotate: -7deg; }
+  to { rotate: 0deg; }
+}
+
+@keyframes mascot-twirl {
+  0% { opacity: 0; translate: -6cqw 10cqh; rotate: -25deg; }
+  29% { opacity: 1; translate: 1cqw -5cqh; rotate: 20deg; }
+  59% { translate: -1cqw 0; rotate: -16deg; }
+  81% { translate: 0 -2cqh; rotate: 7deg; }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+
+@keyframes mascot-beat {
+  0%, 50%, 100% { translate: 0 0; rotate: 0deg; }
+  25% { translate: 0 -1.75cqh; rotate: -5deg; }
+  75% { translate: 0 -1.75cqh; rotate: 5deg; }
+}
