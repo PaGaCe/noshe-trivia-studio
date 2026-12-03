@@ -15,6 +15,7 @@ export function LetterOrderInput({
   onOrderChange,
 }: LetterOrderInputProps) {
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
   const dragIndexRef = useRef<number | null>(null);
   const letters = useMemo(() => {
     const sequence = readLetterSequence(value);
@@ -55,6 +56,7 @@ export function LetterOrderInput({
     dragIndexRef.current = index;
     dragPointerIdRef.current = event.pointerId;
     setDraggingIndex(index);
+    setDropIndex(index);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -67,7 +69,10 @@ export function LetterOrderInput({
       .elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLElement>("[data-letter-index]");
     const to = Number(target?.dataset.letterIndex);
-    if (Number.isInteger(to)) moveLetter(from, to);
+    if (Number.isInteger(to)) {
+      setDropIndex(to);
+      if (to !== from) moveLetter(from, to);
+    }
   }
 
   function finishDrag(event: PointerEvent<HTMLButtonElement>) {
@@ -75,6 +80,7 @@ export function LetterOrderInput({
     dragPointerIdRef.current = null;
     dragIndexRef.current = null;
     setDraggingIndex(null);
+    setDropIndex(null);
   }
 
   return (
@@ -84,8 +90,10 @@ export function LetterOrderInput({
           key={letter}
           data-letter-index={index}
           role="listitem"
-          className={`flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 p-2 ${
-            draggingIndex === index ? "ring-2 ring-[#E8BE50]" : ""
+          className={`flex items-center gap-2 rounded-xl border p-2 transition-all duration-150 ${
+            dropIndex === index && draggingIndex !== null
+              ? "scale-[1.02] border-[#E8BE50] bg-[#E8BE50]/20 ring-2 ring-[#E8BE50]"
+              : "border-white/15 bg-white/10"
           }`}
         >
           <button
@@ -95,7 +103,7 @@ export function LetterOrderInput({
             onPointerMove={continueDrag}
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
-            className="flex min-h-12 min-w-0 flex-1 touch-none cursor-grab items-center gap-3 rounded-lg px-3 text-left active:cursor-grabbing disabled:opacity-50"
+            className={`flex min-h-14 min-w-0 flex-1 touch-none select-none cursor-grab items-center gap-3 rounded-lg px-3 text-left transition-all duration-150 active:cursor-grabbing disabled:opacity-50 ${draggingIndex === index ? "z-10 scale-105 -rotate-1 bg-white/25 shadow-xl ring-2 ring-[#E8BE50]" : "active:bg-white/15"}`}
             aria-label={`Arrastra la letra ${letter} para cambiar su posición`}
           >
             <span className="text-xl text-[#E8BE50]" aria-hidden="true">⠿</span>

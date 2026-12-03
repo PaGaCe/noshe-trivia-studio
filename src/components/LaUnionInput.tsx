@@ -32,6 +32,7 @@ export function LaUnionInput({
   const orderedNumbersRef = useRef(orderedNumbers);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
   const pointerIdRef = useRef<number | null>(null);
   const rowNumbers = ["#E77D62", "#70A6D8", "#E8BE50", "#B08BC7", "#78A985"];
   useEffect(() => {
@@ -63,6 +64,7 @@ export function LaUnionInput({
     pointerIdRef.current = event.pointerId;
     setDragIndex(index);
     setDraggingIndex(index);
+    setDropIndex(index);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -72,7 +74,10 @@ export function LaUnionInput({
       .elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLElement>("[data-union-index]");
     const to = Number(target?.dataset.unionIndex);
-    if (Number.isInteger(to)) moveNumber(dragIndex, to);
+    if (Number.isInteger(to)) {
+      setDropIndex(to);
+      if (to !== dragIndex) moveNumber(dragIndex, to);
+    }
   }
 
   function finishDrag(event: PointerEvent<HTMLButtonElement>) {
@@ -80,6 +85,7 @@ export function LaUnionInput({
     pointerIdRef.current = null;
     setDragIndex(null);
     setDraggingIndex(null);
+    setDropIndex(null);
   }
 
   return (
@@ -89,8 +95,10 @@ export function LaUnionInput({
           key={letter}
           data-union-index={index}
           role="listitem"
-          className={`flex items-center gap-3 rounded-xl bg-white/70 p-2 ${
-            draggingIndex === index ? "ring-2 ring-[#173F32]" : ""
+          className={`flex items-center gap-3 rounded-xl border p-2 transition-all duration-150 ${
+            dropIndex === index && draggingIndex !== null
+              ? "scale-[1.02] border-[#E8BE50] bg-[#F7EBCB] ring-2 ring-[#E8BE50]"
+              : "border-transparent bg-white/70"
           }`}
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#173F32] text-xl font-black text-white">
@@ -106,8 +114,8 @@ export function LaUnionInput({
             onPointerMove={continueDrag}
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
-            className="flex h-12 w-16 touch-none items-center justify-center rounded-lg text-xl font-black text-[#173F32] disabled:opacity-50"
-            style={{ backgroundColor: rowNumbers[index] }}
+            className={`flex h-14 min-w-16 touch-none select-none items-center justify-center rounded-xl text-xl font-black text-[#173F32] shadow-sm transition-all duration-150 active:scale-110 active:shadow-lg disabled:opacity-50 ${draggingIndex === index ? "z-10 scale-110 -rotate-2 cursor-grabbing shadow-xl ring-4 ring-[#173F32]/25" : "cursor-grab"}`}
+            style={{ backgroundColor: rowNumbers[index], WebkitTouchCallout: "none" }}
             aria-label={`Arrastra ${labels.numbers[orderedNumbers[index]]} para relacionarlo con ${labels.letters[letter]}`}
           >
             {labels.numbers[orderedNumbers[index]] || orderedNumbers[index]}
