@@ -24,7 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { OrbitingTitleWords } from "@/components/OrbitingTitleWords";
-import { PRESENTATION_FONTS } from "@/lib/domain";
+import { PRESENTATION_FONTS, isMotherEyesTitle } from "@/lib/domain";
 import type { PresentationSettings } from "@/lib/domain";
 
 type TestPresentationTitleProps = {
@@ -158,13 +158,19 @@ export function TestPresentationTitle({
   const Heading = level;
   const theme = getTheme(title, type);
   const ThemeIcon = theme.icon;
+  const motherEyes = hero && isMotherEyesTitle(title);
+  const eyesWord = motherEyes ? /\bojos\b/i.exec(title) : null;
+
+  function blinkingEye(key: string) {
+    return <svg key={key} viewBox="0 0 64 48" className={`noshe-title-eye${animate ? " noshe-title-eye--blink" : ""}`} aria-hidden="true"><ellipse cx="32" cy="24" rx="29" ry="20" fill="#F6EEDC" stroke="#173F32" strokeWidth="3" /><circle cx="32" cy="24" r="13" fill={accentColor} /><circle cx="32" cy="24" r="8" fill="#173F32" /><circle cx="36" cy="20" r="3" fill="white" /></svg>;
+  }
 
   return (
     <div
       className={`noshe-test-title${hero ? " noshe-test-title--hero" : ""}${animate ? " noshe-test-title--animate" : ""}`}
       data-theme={theme.name}
     >
-      {hero && (
+      {hero && !motherEyes && (
         <div className="noshe-test-title__art" aria-hidden="true">
           <span className="noshe-test-title__motif noshe-test-title__motif--first">
             {theme.first}
@@ -185,9 +191,9 @@ export function TestPresentationTitle({
           {theme.first}
         </span>
       )}
-      <Heading style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate ? "noshe-title-bounce" : ""} ${className}`}>
-        <span className="block" style={{ fontSize: `${fontSize}%` }}>
-          {animation === "intercambio" && animate ? <OrbitingTitleWords key={`${title}-${font}-${fontSize}`} title={title} /> : title}
+      <Heading aria-label={motherEyes ? title : undefined} style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}>
+        <span aria-hidden={motherEyes || undefined} className="block" style={{ fontSize: `${fontSize * (motherEyes ? 1.15 : 1)}%` }}>
+          {eyesWord ? <>{title.slice(0, eyesWord.index)}<span className="whitespace-nowrap">{blinkingEye("first")}{eyesWord[0][1]}{blinkingEye("second")}{eyesWord[0][3]}</span>{title.slice(eyesWord.index + eyesWord[0].length)}</> : animation === "intercambio" && animate ? <OrbitingTitleWords key={`${title}-${font}-${fontSize}`} title={title} /> : title}
         </span>
       </Heading>
       {!hero && (

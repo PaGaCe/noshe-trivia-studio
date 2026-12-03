@@ -14,6 +14,10 @@ export type SessionStatus = "waiting" | "live" | "finished";
 
 export type LivePhase = "introduction" | "test" | "answers" | "solution";
 
+export function isMotherEyesTitle(title: string) {
+  return title.trim().replace(/\s+/g, " ").toLocaleLowerCase("es") === "tiene los ojos de la madre";
+}
+
 export const PRESENTATION_FONTS = [
   { id: "sistema", label: "Original", family: "inherit" },
   { id: "serif", label: "Clásica · Georgia", family: "Georgia, 'Times New Roman', serif" },
