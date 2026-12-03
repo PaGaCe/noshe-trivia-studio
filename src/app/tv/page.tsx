@@ -13,6 +13,7 @@ import {
   where,
 } from "firebase/firestore";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
+import { TheatreCurtain } from "@/components/TheatreCurtain";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
@@ -672,6 +673,7 @@ export default function TvPage() {
       className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
       style={{ backgroundColor: phase === "introduction" && test?.presentation ? test.presentation.backgroundColor : design.primaryColor, color: mainTextColor, backgroundImage: phase === "introduction" && test?.presentation?.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(test.presentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}
     >
+      {status === "live" && phase === "introduction" && movieEmojiTest && <TheatreCurtain key={`${activeTestId}-curtain`} animate={animationsEnabled && test?.presentation?.animation !== "ninguna"} />}
       {showJoinQr && accessCode && typeof window !== "undefined" && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102C24]/95 p-6 text-center text-[#173F32] backdrop-blur-sm md:p-12">
           <section className="w-full max-w-3xl rounded-[2rem] bg-[#F6EEDC] p-8 shadow-2xl md:p-12">

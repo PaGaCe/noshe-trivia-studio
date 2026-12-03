@@ -24,7 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { OrbitingTitleWords } from "@/components/OrbitingTitleWords";
-import { PRESENTATION_FONTS, isMotherEyesTitle } from "@/lib/domain";
+import { PRESENTATION_FONTS, isMotherEyesTitle, isMovieEmojiTest } from "@/lib/domain";
 import type { PresentationSettings } from "@/lib/domain";
 
 type TestPresentationTitleProps = {
@@ -172,7 +172,7 @@ export function TestPresentationTitle({
       className={`noshe-test-title${hero ? " noshe-test-title--hero" : ""}${animate ? " noshe-test-title--animate" : ""}`}
       data-theme={theme.name}
     >
-      {hero && !motherEyes && (
+      {hero && !motherEyes && !isMovieEmojiTest(title) && (
         <div className="noshe-test-title__art" aria-hidden="true">
           <span className="noshe-test-title__motif noshe-test-title__motif--first">
             {theme.first}

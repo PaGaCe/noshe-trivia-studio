@@ -1,5 +1,7 @@
 import { testParticipationOptions } from "./data";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
+import { TheatreCurtain } from "@/components/TheatreCurtain";
+import { useState } from "react";
 import type { PresentationSettings } from "@/lib/domain";
 import {
   ALTO_EL_LAPIZ_LETTERS,
@@ -266,6 +268,7 @@ export function TestEditorView({
   onSave,
   onDiscard,
 }: TestEditorViewProps) {
+  const [curtainReplay, setCurtainReplay] = useState(0);
   const imageGuess = imageGuessKind(editingTestName, editingTestMechanicId);
   const movieEmoji = isMovieEmojiTest(editingTestName);
   const laPeruanada = isLaPeruanadaTest(editingTestName);
@@ -379,7 +382,16 @@ export function TestEditorView({
             {editingPresentation.soundUrl && <audio controls src={editingPresentation.soundUrl} className="w-full" />}
             <button type="button" onClick={onOpenMedia} className="text-sm font-bold underline">Abrir biblioteca multimedia</button>
           </div>
-          <div><p className="mb-2 text-sm font-bold">Vista previa de introducción</p><div className="flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}><TestPresentationTitle title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} className="text-3xl" hero /></div></div>
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold">Vista previa de introducción</p>
+              {movieEmoji && <button type="button" className="text-sm font-bold underline" onClick={() => setCurtainReplay((value) => value + 1)}>Repetir apertura del telón</button>}
+            </div>
+            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
+              <TestPresentationTitle title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} className="text-3xl" hero />
+              {movieEmoji && <TheatreCurtain key={`${curtainReplay}-${editingPresentation.animation}`} animate={editingPresentation.animation !== "ninguna"} />}
+            </div>
+          </div>
         </div>
       )}
       {testTab === "General" && (

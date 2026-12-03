@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+.noshe-curtain { position: absolute; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+.noshe-curtain__panel { position: absolute; top: 0; bottom: 0; width: 51%; background: repeating-linear-gradient(90deg, #510f20 0%, #a92c46 7%, #74182b 14%, #3b0a17 20%); box-shadow: inset 0 -0.5rem 1rem #20040e80, 0 0 2rem #0008; border-bottom: 0.18rem solid #e8be50; }
+.noshe-curtain__panel--left { left: 0; transform: translateX(-98%); border-right: 0.15rem solid #e8be50; }
+.noshe-curtain__panel--right { right: 0; transform: translateX(98%); border-left: 0.15rem solid #e8be50; }
+.noshe-curtain__valance { position: absolute; inset: 0 0 auto; height: 7%; border-bottom: 0.2rem solid #e8be50; border-radius: 0 0 45% 45%; background: repeating-linear-gradient(90deg, #510f20, #92223b 6%, #510f20 12%); box-shadow: 0 0.5rem 1rem #0005; }
+.noshe-curtain--opening .noshe-curtain__panel--left { animation: noshe-curtain-left 3.5s cubic-bezier(.65,0,.25,1) both; }
+.noshe-curtain--opening .noshe-curtain__panel--right { animation: noshe-curtain-right 3.5s cubic-bezier(.65,0,.25,1) both; }
+@keyframes noshe-curtain-left { 0%, 28% { transform: translateX(0); } 100% { transform: translateX(-98%); } }
+@keyframes noshe-curtain-right { 0%, 28% { transform: translateX(0); } 100% { transform: translateX(98%); } }
+@media (prefers-reduced-motion: reduce) { .noshe-curtain--opening .noshe-curtain__panel { animation: none; } }
+
 .noshe-title-eye { display: inline-block; width: 0.72em; height: 0.54em; vertical-align: 0.01em; transform-origin: center; }
 .noshe-title-eye--blink { animation: noshe-eye-blink 4.8s ease-in-out infinite; }
 @keyframes noshe-eye-blink { 0%, 40%, 44%, 74%, 78%, 100% { transform: scaleY(1); } 42%, 76% { transform: scaleY(0.06); } }
