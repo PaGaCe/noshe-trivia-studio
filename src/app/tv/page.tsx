@@ -13,7 +13,8 @@ import {
   where,
 } from "firebase/firestore";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
-import { TheatreCurtain } from "@/components/TheatreCurtain";
+import { PresentationScenery } from "@/components/PresentationScenery";
+import { PresentationPlayback } from "@/components/PresentationPlayback";
 import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
@@ -173,6 +174,7 @@ export default function TvPage() {
   const [backgroundMusicUrl, setBackgroundMusicUrl] = useState("");
   const [backgroundMusicEnabled, setBackgroundMusicEnabled] = useState(false);
   const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(true);
+  const [introductionReplay, setIntroductionReplay] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const mediaRef = useRef<HTMLMediaElement>(null);
   const backgroundMusicRef = useRef<HTMLAudioElement>(null);
@@ -419,7 +421,7 @@ export default function TvPage() {
   useEffect(() => {
     const previousPhase = previousPhaseRef.current;
     previousPhaseRef.current = phase;
-    if (!phase || !previousPhase || phase === previousPhase || !soundEffectsEnabled || mediaMuted) return;
+    if (!phase || !previousPhase || phase === "introduction" || phase === previousPhase || !soundEffectsEnabled || mediaMuted) return;
 
     try {
       const audioContext = new window.AudioContext();
@@ -671,13 +673,29 @@ export default function TvPage() {
       : transitionStyle === "Rebote divertido"
         ? "noshe-phase-transition-bounce"
         : "noshe-phase-transition";
+  const animateIntroduction = animationsEnabled && test?.presentation?.animation !== "ninguna";
+  const introductionKey = `${sessionId}-${activeTestId}-${introductionReplay}`;
+  const playIntroduction = status === "live" && phase === "introduction" && test && !mediaMuted
+    && mediaVolume > 0 && (soundEffectsEnabled || test.presentation?.soundMode === "file");
 
   return (
     <main
       className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
       style={{ backgroundColor: phase === "introduction" && test?.presentation ? test.presentation.backgroundColor : design.primaryColor, color: mainTextColor, backgroundImage: phase === "introduction" && test?.presentation?.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(test.presentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}
     >
-      {status === "live" && phase === "introduction" && movieEmojiTest && <TheatreCurtain key={`${activeTestId}-curtain`} animate={animationsEnabled && test?.presentation?.animation !== "ninguna"} />}
+      {status === "live" && phase === "introduction" && test && (
+        <PresentationScenery key={introductionKey} title={test.name} animate={animateIntroduction} accentColor={design.accentColor} />
+      )}
+      {playIntroduction && (
+        <PresentationPlayback
+          key={`${sessionId}-${activeTestId}-audio`}
+          title={test.name}
+          settings={test.presentation}
+          volume={mediaVolume}
+          autoPlay
+          onReplay={() => setIntroductionReplay((value) => value + 1)}
+        />
+      )}
       {showJoinQr && accessCode && typeof window !== "undefined" && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102C24]/95 p-6 text-center text-[#173F32] backdrop-blur-sm md:p-12">
           <section className="w-full max-w-3xl rounded-[2rem] bg-[#F6EEDC] p-8 shadow-2xl md:p-12">
@@ -850,7 +868,7 @@ export default function TvPage() {
       )}
 
       {status === "live" && test && (
-        <div className="w-full max-w-5xl">
+        <div className="relative w-full max-w-5xl">
           {backgroundMusicUrl && backgroundMusicEnabled && !motherEyesIntroduction && (
             <div className="mx-auto mb-6 flex max-w-md items-center gap-3 rounded-xl px-4 py-3 text-left backdrop-blur" style={{ backgroundColor: softPanelColor }}>
               <span className="text-xl" aria-hidden="true">🎵</span>
@@ -867,11 +885,11 @@ export default function TvPage() {
           )}
           {!titleOnlyIntroduction && <p className="text-sm font-black uppercase tracking-[0.3em]" style={{ color: design.accentColor }}>{phaseLabel}</p>}
           <TestPresentationTitle
-            key={`${activeTestId}-${phase || "pending"}`}
+            key={phase === "introduction" ? introductionKey : `${activeTestId}-${phase || "pending"}`}
             title={test.name}
             type={test.type}
             level="h1"
-            animate={Boolean(phaseTransitionClass) && !(phase === "introduction" && test.presentation?.animation === "ninguna")}
+            animate={phase === "introduction" ? animateIntroduction : Boolean(phaseTransitionClass)}
             animation={phase === "introduction" ? test.presentation?.animation : "tematica"}
             font={phase === "introduction" ? test.presentation?.font : undefined}
             fontSize={phase === "introduction" ? test.presentation?.fontSize : undefined}
@@ -882,7 +900,6 @@ export default function TvPage() {
               phase === "introduction" ? "mt-1" : "mt-5"
             }`}
           />
-          {phase === "introduction" && test.presentation?.soundUrl && <audio key={`${activeTestId}-intro`} src={test.presentation.soundUrl} autoPlay controls muted={mediaMuted} className="mx-auto mt-4" aria-label="Sonido de presentación" />}
           {test.type && !titleOnlyIntroduction && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
           {phase === "test" && test.answerDeadline > 0 && currentTime > 0 && (
             <div

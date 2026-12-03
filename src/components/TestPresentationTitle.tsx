@@ -170,7 +170,16 @@ export function TestPresentationTitle({
   const eyesWord = motherEyes ? /\bojos\b/i.exec(title) : null;
 
   function blinkingEye(key: string) {
-    return <svg key={key} viewBox="0 0 64 48" className={`noshe-title-eye${animate ? " noshe-title-eye--blink" : ""}`} aria-hidden="true"><ellipse cx="32" cy="24" rx="29" ry="20" fill="#F6EEDC" stroke="#173F32" strokeWidth="3" /><circle cx="32" cy="24" r="13" fill={accentColor} /><circle cx="32" cy="24" r="8" fill="#173F32" /><circle cx="36" cy="20" r="3" fill="white" /></svg>;
+    return (
+      <svg key={key} viewBox="0 0 64 48" className={`noshe-title-eye${animate ? " noshe-title-eye--blink" : ""}`} aria-hidden="true">
+        <ellipse cx="32" cy="24" rx="29" ry="20" fill="#F6EEDC" stroke="#173F32" strokeWidth="3" />
+        <g className="noshe-title-eye__iris">
+          <circle cx="32" cy="24" r="13" fill={accentColor} />
+          <circle cx="32" cy="24" r="8" fill="#173F32" />
+          <circle cx="36" cy="20" r="3" fill="white" />
+        </g>
+      </svg>
+    );
   }
 
   return (

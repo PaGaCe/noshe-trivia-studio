@@ -1,6 +1,7 @@
 import { testParticipationOptions } from "./data";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
-import { TheatreCurtain } from "@/components/TheatreCurtain";
+import { PresentationScenery } from "@/components/PresentationScenery";
+import { PresentationPlayback } from "@/components/PresentationPlayback";
 import { useState } from "react";
 import type { PresentationSettings } from "@/lib/domain";
 import {
@@ -78,6 +79,7 @@ type TestEditorViewProps = {
   editingTestSolution: string;
   editingTestParticipationMode: TestParticipationMode;
   editingPresentation: PresentationSettings;
+  presentationAccentColor: string;
   onEditingPresentationChange: (value: PresentationSettings) => void;
   editingTestMediaUrl: string;
   editingWhatNextPreviewUrl: string;
@@ -238,6 +240,7 @@ export function TestEditorView({
   editingTestSolution,
   editingTestParticipationMode,
   editingPresentation,
+  presentationAccentColor,
   onEditingPresentationChange,
   editingTestMediaUrl,
   editingWhatNextPreviewUrl,
@@ -268,7 +271,7 @@ export function TestEditorView({
   onSave,
   onDiscard,
 }: TestEditorViewProps) {
-  const [curtainReplay, setCurtainReplay] = useState(0);
+  const [presentationReplay, setPresentationReplay] = useState(0);
   const imageGuess = imageGuessKind(editingTestName, editingTestMechanicId);
   const movieEmoji = isMovieEmojiTest(editingTestName);
   const laPeruanada = isLaPeruanadaTest(editingTestName);
@@ -378,18 +381,44 @@ export function TestEditorView({
             <label className="block text-sm font-bold">Fuente del título<select value={editingPresentation.font} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, font: event.target.value as PresentationSettings["font"] })} className="mt-2 w-full rounded-xl border p-3">{PRESENTATION_FONTS.map((option) => <option key={option.id} value={option.id} style={{ fontFamily: option.family }}>{option.label}</option>)}</select></label>
             <p className="text-xs text-[#829487]">Las fuentes disponibles dependen del dispositivo. Comprueba la elegida en la TV.</p>
             <label className="block text-sm font-bold">Tamaño del título: {editingPresentation.fontSize}%<input type="range" min="50" max="140" step="5" value={editingPresentation.fontSize} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, fontSize: Number(event.target.value) })} className="mt-2 w-full" /></label>
-            <label className="block text-sm font-bold">Sonido de presentación<select value={editingPresentation.soundUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, soundUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin sonido</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("audio/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
-            {editingPresentation.soundUrl && <audio controls src={editingPresentation.soundUrl} className="w-full" />}
+            <label className="block text-sm font-bold">
+              Sonido de presentación
+              <select
+                value={editingPresentation.soundMode === "file" ? editingPresentation.soundUrl : editingPresentation.soundMode}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === "theme" || value === "silent") {
+                    onEditingPresentationChange({ ...editingPresentation, soundMode: value, soundUrl: "" });
+                  } else {
+                    onEditingPresentationChange({ ...editingPresentation, soundMode: "file", soundUrl: value });
+                  }
+                }}
+                className="mt-2 w-full rounded-xl border p-3"
+              >
+                <option value="theme">Efecto temático</option>
+                <option value="silent">Sin sonido</option>
+                {editingPresentation.soundUrl && !mediaAssets.some((asset) => asset.url === editingPresentation.soundUrl) && (
+                  <option value={editingPresentation.soundUrl}>Audio guardado</option>
+                )}
+                {mediaAssets.filter((asset) => asset.contentType.startsWith("audio/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}
+              </select>
+            </label>
             <button type="button" onClick={onOpenMedia} className="text-sm font-bold underline">Abrir biblioteca multimedia</button>
           </div>
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold">Vista previa de introducción</p>
-              <button type="button" className="text-sm font-bold underline" onClick={() => setCurtainReplay((value) => value + 1)}>{movieEmoji ? "Repetir apertura del telón" : "Repetir presentación"}</button>
+              <PresentationPlayback
+                title={editingTestName}
+                settings={editingPresentation}
+                onReplay={() => setPresentationReplay((value) => value + 1)}
+              />
             </div>
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
-              <TestPresentationTitle key={curtainReplay} title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} className="text-3xl" hero />
-              {movieEmoji && <TheatreCurtain key={`${curtainReplay}-${editingPresentation.animation}`} animate={editingPresentation.animation !== "ninguna"} />}
+              <PresentationScenery key={`scenery-${presentationReplay}`} title={editingTestName} animate={editingPresentation.animation !== "ninguna"} accentColor={presentationAccentColor} />
+              <div className="relative min-w-0">
+                <TestPresentationTitle key={presentationReplay} title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} accentColor={presentationAccentColor} className="text-3xl" hero />
+              </div>
             </div>
           </div>
         </div>

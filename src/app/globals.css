@@ -31,8 +31,10 @@
 
 .noshe-title-eye { display: inline-block; width: 0.72em; height: 0.54em; vertical-align: 0.01em; transform-origin: center; }
 .noshe-title-eye--blink { animation: noshe-eye-blink 4.8s ease-in-out infinite; }
+.noshe-title-eye--blink .noshe-title-eye__iris { animation: noshe-eye-look 4.8s ease-in-out infinite; }
 @keyframes noshe-eye-blink { 0%, 40%, 44%, 74%, 78%, 100% { transform: scaleY(1); } 42%, 76% { transform: scaleY(0.06); } }
-@media (prefers-reduced-motion: reduce) { .noshe-title-eye--blink { animation: none; } }
+@keyframes noshe-eye-look { 0%, 40%, 74%, 100% { translate: 0 0; } 27%, 34% { translate: 8px 0; } 58%, 65% { translate: -8px 0; } }
+@media (prefers-reduced-motion: reduce) { .noshe-title-eye--blink, .noshe-title-eye--blink .noshe-title-eye__iris { animation: none; } }
 
 @keyframes noshe-heading-bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 .noshe-title-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.12em 0.22em; padding-block: 0.8em; }

@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
+import { MapPin } from "lucide-react";
 import { OrbitingTitleWords } from "./OrbitingTitleWords";
 import type { PresentationScene } from "@/lib/presentation-scenes";
 
 type Props = { title: string; scene: PresentationScene; animate: boolean; accentColor: string };
 
 export function ThemedTitleScene({ title, scene, animate, accentColor }: Props) {
-  const words = title.split(/\s+/);
+  const words = title.trim().split(/\s+/);
   const style = { "--scene-accent": accentColor } as CSSProperties;
   const word = (text: string, index: number) => (
     <span key={index} className="noshe-scene__word" style={{ "--word-index": index } as CSSProperties}>{text}</span>
@@ -47,7 +48,7 @@ export function ThemedTitleScene({ title, scene, animate, accentColor }: Props) 
       content = <span className="noshe-scene__search">{title}<span className="noshe-scene__search-light">{title}</span></span>;
       break;
     case "map":
-      content = <span className="noshe-scene__map"><span className="noshe-scene__pin">⌖</span>{title}</span>;
+      content = <span className="noshe-scene__map"><span className="noshe-scene__pin"><MapPin /></span>{title}</span>;
       break;
     case "price":
       content = <span className="noshe-scene__tag"><span className="noshe-scene__currency">€</span>{title}</span>;

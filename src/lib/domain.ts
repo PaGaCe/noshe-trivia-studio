@@ -30,14 +30,25 @@ export const PRESENTATION_FONTS = [
   { id: "informal", label: "Informal · Comic Sans", family: "'Comic Sans MS', 'Chalkboard SE', cursive" },
   { id: "clasica-sans", label: "Clara · Arial", family: "Arial, Helvetica, sans-serif" },
 ] as const;
-export type PresentationSettings = { backgroundColor: string; backgroundImageUrl: string; animation: "tematica" | "rebote" | "intercambio" | "ninguna"; soundUrl: string; font: (typeof PRESENTATION_FONTS)[number]["id"]; fontSize: number; titleColor: string };
+export type PresentationSettings = {
+  backgroundColor: string;
+  backgroundImageUrl: string;
+  animation: "tematica" | "rebote" | "intercambio" | "ninguna";
+  soundUrl: string;
+  soundMode: "theme" | "silent" | "file";
+  font: (typeof PRESENTATION_FONTS)[number]["id"];
+  fontSize: number;
+  titleColor: string;
+};
 export function readPresentationSettings(value: unknown): PresentationSettings {
   const data = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const soundUrl = typeof data.soundUrl === "string" ? data.soundUrl : "";
   return {
     backgroundColor: typeof data.backgroundColor === "string" && /^#[0-9a-f]{6}$/i.test(data.backgroundColor) ? data.backgroundColor : "#173F32",
     backgroundImageUrl: typeof data.backgroundImageUrl === "string" ? data.backgroundImageUrl : "",
     animation: data.animation === "rebote" || data.animation === "intercambio" || data.animation === "ninguna" ? data.animation : "tematica",
-    soundUrl: typeof data.soundUrl === "string" ? data.soundUrl : "",
+    soundUrl,
+    soundMode: data.soundMode === "silent" ? "silent" : data.soundMode === "theme" ? "theme" : soundUrl ? "file" : "theme",
     font: PRESENTATION_FONTS.find((font) => font.id === data.font)?.id || "sistema",
     fontSize: typeof data.fontSize === "number" && Number.isFinite(data.fontSize) ? Math.min(140, Math.max(50, data.fontSize)) : 100,
     titleColor: typeof data.titleColor === "string" && /^#[0-9a-f]{6}$/i.test(data.titleColor) ? data.titleColor : "",

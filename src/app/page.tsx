@@ -1591,6 +1591,7 @@ export default function HomePage() {
                 editingTestSolution={editingTestSolution}
                 editingTestParticipationMode={editingTestParticipationMode}
                 editingPresentation={editingPresentation}
+                presentationAccentColor={designSettings.accentColor}
                 onEditingPresentationChange={setEditingPresentation}
                 editingTestMediaUrl={editingTestMediaUrl}
                 editingWhatNextPreviewUrl={editingWhatNextPreviewUrl}
