@@ -49,14 +49,20 @@ import type {
 } from "@/components/studio/types";
 import { auth, db, storage } from "@/lib/firebase";
 import {
+  isAltoElLapizTest,
+  isAnagramTest,
+  isCinemaTest,
   defaultImageGuessPrompt,
   emptyOrderingItems,
+  emptyCinemaItems,
   isImageGuessTest,
   isOrderingTest,
+  isWhatNextTest,
   readOrderingItems,
+  readCinemaItems,
   readTestPoints,
 } from "@/lib/domain";
-import type { OrderingVideo } from "@/lib/domain";
+import type { CinemaClip, OrderingVideo } from "@/lib/domain";
 
 export default function HomePage() {
   const router = useRouter();
@@ -135,12 +141,17 @@ export default function HomePage() {
   const [editingTestMediaUrl, setEditingTestMediaUrl] = useState("");
   const [editingTestMediaName, setEditingTestMediaName] = useState("");
   const [editingTestMediaType, setEditingTestMediaType] = useState("");
+  const [editingWhatNextPreviewUrl, setEditingWhatNextPreviewUrl] = useState("");
+  const [editingWhatNextPreviewName, setEditingWhatNextPreviewName] = useState("");
+  const [editingWhatNextPreviewType, setEditingWhatNextPreviewType] = useState("");
   const [editingLogoMysteryImageUrl, setEditingLogoMysteryImageUrl] = useState("");
   const [editingLogoMysteryImageName, setEditingLogoMysteryImageName] = useState("");
   const [editingLogoSolutionImageUrl, setEditingLogoSolutionImageUrl] = useState("");
   const [editingLogoSolutionImageName, setEditingLogoSolutionImageName] = useState("");
   const [editingOrderingItems, setEditingOrderingItems] =
     useState<OrderingVideo[]>(emptyOrderingItems);
+  const [editingCinemaItems, setEditingCinemaItems] =
+    useState<CinemaClip[]>(emptyCinemaItems);
   const [mediaAssets, setMediaAssets] = useState<{ name: string; url: string; contentType: string }[]>([]);
   const [aiTopic, setAiTopic] = useState("");
   const [aiMechanic, setAiMechanic] = useState("Preguntas de respuesta libre");
@@ -328,19 +339,50 @@ export default function HomePage() {
       points,
       content: editingTestContent,
       solution: editingTestSolution,
-      mediaUrl: isOrderingTest(editingTestName) ? "" : editingTestMediaUrl,
-      mediaName: isOrderingTest(editingTestName) ? "" : editingTestMediaName,
-      mediaType: isOrderingTest(editingTestName) ? "" : editingTestMediaType,
+      mediaUrl:
+        isOrderingTest(editingTestName) ||
+        isAltoElLapizTest(editingTestName) ||
+        isCinemaTest(editingTestName)
+          ? ""
+          : editingTestMediaUrl,
+      mediaName:
+        isOrderingTest(editingTestName) ||
+        isAltoElLapizTest(editingTestName) ||
+        isCinemaTest(editingTestName)
+          ? ""
+          : editingTestMediaName,
+      mediaType:
+        isOrderingTest(editingTestName) ||
+        isAltoElLapizTest(editingTestName) ||
+        isCinemaTest(editingTestName)
+          ? ""
+          : editingTestMediaType,
+      whatNextPreviewUrl: isWhatNextTest(editingTestName)
+        ? editingWhatNextPreviewUrl
+        : "",
+      whatNextPreviewName: isWhatNextTest(editingTestName)
+        ? editingWhatNextPreviewName
+        : "",
+      whatNextPreviewType: isWhatNextTest(editingTestName)
+        ? editingWhatNextPreviewType
+        : "",
       logoMysteryImageUrl: editingLogoMysteryImageUrl,
       logoMysteryImageName: editingLogoMysteryImageName,
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
       participationMode:
-        isImageGuessTest(editingTestName) || isOrderingTest(editingTestName)
+        isImageGuessTest(editingTestName) ||
+        isOrderingTest(editingTestName) ||
+        isAltoElLapizTest(editingTestName) ||
+        isWhatNextTest(editingTestName) ||
+        isAnagramTest(editingTestName)
           ? "team"
           : editingTestParticipationMode || undefined,
       ...(isOrderingTest(editingTestName)
         ? { orderingItems: editingOrderingItems }
+        : {}),
+      ...(isCinemaTest(editingTestName)
+        ? { cinemaItems: editingCinemaItems }
         : {}),
     };
 
@@ -366,6 +408,9 @@ export default function HomePage() {
           mediaUrl: updatedTest.mediaUrl || "",
           mediaName: updatedTest.mediaName || "",
           mediaType: updatedTest.mediaType || "",
+          whatNextPreviewUrl: updatedTest.whatNextPreviewUrl || "",
+          whatNextPreviewName: updatedTest.whatNextPreviewName || "",
+          whatNextPreviewType: updatedTest.whatNextPreviewType || "",
           logoMysteryImageUrl: updatedTest.logoMysteryImageUrl || "",
           logoMysteryImageName: updatedTest.logoMysteryImageName || "",
           logoSolutionImageUrl: updatedTest.logoSolutionImageUrl || "",
@@ -373,6 +418,9 @@ export default function HomePage() {
           participationMode: updatedTest.participationMode || "",
           ...(updatedTest.orderingItems
             ? { orderingItems: updatedTest.orderingItems }
+            : {}),
+          ...(updatedTest.cinemaItems
+            ? { cinemaItems: updatedTest.cinemaItems }
             : {}),
           icon: updatedTest.icon,
           updatedAt: serverTimestamp(),
@@ -593,6 +641,9 @@ export default function HomePage() {
               mediaUrl: data.mediaUrl || "",
               mediaName: data.mediaName || "",
               mediaType: data.mediaType || "",
+              whatNextPreviewUrl: data.whatNextPreviewUrl || "",
+              whatNextPreviewName: data.whatNextPreviewName || "",
+              whatNextPreviewType: data.whatNextPreviewType || "",
               logoMysteryImageUrl: data.logoMysteryImageUrl || "",
               logoMysteryImageName: data.logoMysteryImageName || "",
               logoSolutionImageUrl: data.logoSolutionImageUrl || "",
@@ -601,6 +652,9 @@ export default function HomePage() {
               libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
               ...(isOrderingTest(data.name || "")
                 ? { orderingItems: readOrderingItems(data.orderingItems) }
+                : {}),
+              ...(isCinemaTest(data.name || "")
+                ? { cinemaItems: readCinemaItems(data.cinemaItems) }
                 : {}),
               order: data.order ?? index,
             };
@@ -712,11 +766,15 @@ export default function HomePage() {
     setEditingTestMediaUrl(test.mediaUrl || "");
     setEditingTestMediaName(test.mediaName || "");
     setEditingTestMediaType(test.mediaType || "");
+    setEditingWhatNextPreviewUrl(test.whatNextPreviewUrl || "");
+    setEditingWhatNextPreviewName(test.whatNextPreviewName || "");
+    setEditingWhatNextPreviewType(test.whatNextPreviewType || "");
     setEditingLogoMysteryImageUrl(test.logoMysteryImageUrl || "");
     setEditingLogoMysteryImageName(test.logoMysteryImageName || "");
     setEditingLogoSolutionImageUrl(test.logoSolutionImageUrl || "");
     setEditingLogoSolutionImageName(test.logoSolutionImageName || "");
     setEditingOrderingItems(readOrderingItems(test.orderingItems));
+    setEditingCinemaItems(readCinemaItems(test.cinemaItems));
     setTestTab("General");
     setActiveSection("Editor de prueba");
   }
@@ -725,6 +783,12 @@ export default function HomePage() {
     setEditingTestMediaUrl(asset?.url || "");
     setEditingTestMediaName(asset?.name || "");
     setEditingTestMediaType(asset?.contentType || "");
+  }
+
+  function selectWhatNextPreview(asset: MediaAsset | null) {
+    setEditingWhatNextPreviewUrl(asset?.url || "");
+    setEditingWhatNextPreviewName(asset?.name || "");
+    setEditingWhatNextPreviewType(asset?.contentType || "");
   }
 
   function selectLogoMysteryImage(asset: MediaAsset | null) {
@@ -739,6 +803,10 @@ export default function HomePage() {
 
   function updateOrderingItems(items: OrderingVideo[]) {
     setEditingOrderingItems(items);
+  }
+
+  function updateCinemaItems(items: CinemaClip[]) {
+    setEditingCinemaItems(items);
   }
 
   async function saveTestAndExit() {
@@ -1484,11 +1552,13 @@ export default function HomePage() {
                 editingTestSolution={editingTestSolution}
                 editingTestParticipationMode={editingTestParticipationMode}
                 editingTestMediaUrl={editingTestMediaUrl}
+                editingWhatNextPreviewUrl={editingWhatNextPreviewUrl}
                 editingLogoMysteryImageUrl={editingLogoMysteryImageUrl}
                 editingLogoMysteryImageName={editingLogoMysteryImageName}
                 editingLogoSolutionImageUrl={editingLogoSolutionImageUrl}
                 editingLogoSolutionImageName={editingLogoSolutionImageName}
                 editingOrderingItems={editingOrderingItems}
+                editingCinemaItems={editingCinemaItems}
                 mediaAssets={mediaAssets}
                 onTestTabChange={setTestTab}
                 onEditingTestNameChange={setEditingTestName}
@@ -1502,9 +1572,11 @@ export default function HomePage() {
                   setEditingTestParticipationMode
                 }
                 onEditingTestMediaChange={selectTestMedia}
+                onEditingWhatNextPreviewChange={selectWhatNextPreview}
                 onEditingLogoMysteryImageChange={selectLogoMysteryImage}
                 onEditingLogoSolutionImageChange={selectLogoSolutionImage}
                 onEditingOrderingItemsChange={updateOrderingItems}
+                onEditingCinemaItemsChange={updateCinemaItems}
                 onOpenMedia={() => router.push("/media")}
                 onBack={() => setActiveSection("Editor de concurso")}
                 onSave={saveTestAndExit}

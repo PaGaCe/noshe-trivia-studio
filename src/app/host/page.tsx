@@ -13,24 +13,69 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import {
+  CINEMA_CLIP_DURATION_MS,
+  CINEMA_LETTERS,
+  ALTO_EL_LAPIZ_DURATION_MS,
+  areDistinctWhatNextOptions,
+  cinemaAwardedPoints,
+  isAltoElLapizTest,
+  isAlPieDeLaLetraTest,
+  isAnagramTest,
+  isCinemaTest,
   isImageGuessTest,
+  isGeoGuessrTest,
+  isElPrecioJustoTest,
+  isLaListaTest,
+  isLaUnionTest,
+  isMilOjosTest,
   isCompleteLetterSequence,
   isMovieEmojiTest,
   isOrderingTest,
+  isPasitoAPasitoTest,
+  isSongGuessTest,
+  isUnoArribaUnoAbajoTest,
+  isWhatNextOption,
+  isWhatNextTest,
   isMobilePilotOption,
   MOBILE_PILOT_QUESTION,
   MOBILE_PILOT_TEST_ID,
   ORDERING_CLIP_DURATION_MS,
   orderingLetters,
+  readCinemaCorrectLetters,
+  readCinemaItems,
+  readCinemaResponse,
   readOrderingItems,
+  readPasitoClues,
+  readAltoElLapizPrompt,
+  readAlPieDeLaLetraKaraoke,
+  readMilOjosQuestions,
+  readMilOjosResponse,
+  readMilOjosSolutions,
+  readGeoGuessrAnswers,
+  hasCompleteLaUnionPairs,
+  readLaUnionPairs,
+  readPriceProducts,
+  priceProductsTotal,
+  closestPriceGuessTeamIds,
+  normalizeAltoElLapizAnswer,
+  readWhatNextOptions,
   readTestPoints,
+  isNumericAnswerWithinOne,
 } from "@/lib/domain";
-import type { MobilePilotOption, MobilePilotResponse, OrderingVideo } from "@/lib/domain";
+import type {
+  CinemaClip,
+  CinemaLetter,
+  MobilePilotOption,
+  MobilePilotResponse,
+  OrderingVideo,
+} from "@/lib/domain";
 
 type HostTest = {
   id: string;
@@ -50,6 +95,10 @@ type HostTest = {
   logoSolutionImageName: string;
   participationMode: string;
   orderingItems: OrderingVideo[];
+  whatNextPreviewUrl: string;
+  whatNextPreviewName: string;
+  whatNextPreviewType: string;
+  cinemaItems: CinemaClip[];
 };
 
 function participationModeLabel(mode: string) {
@@ -61,6 +110,7 @@ function participationModeLabel(mode: string) {
 
 type SessionState = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
+type WhatNextStage = "preview" | "question" | "fullVideo";
 
 type HostTeam = {
   id: string;
@@ -70,7 +120,7 @@ type HostTeam = {
   captainName: string;
 };
 type HostParticipant = { id: string; displayName: string; teamId: string | null; connected: boolean };
-type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number };
+type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number; correctLetters: CinemaLetter[]; clueIndex: number };
 
 const MOBILE_PILOT_CORRECT_OPTION: MobilePilotOption = "B";
 
@@ -97,6 +147,15 @@ function mobilePilotDataForPhase(
 }
 
 function canActivateTest(test: HostTest) {
+  const whatNextOptions = readWhatNextOptions(test.content);
+  const altoPrompt = readAltoElLapizPrompt(test.content);
+  const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
+  const milOjosQuestions = readMilOjosQuestions(test.content);
+  const milOjosSolutions = readMilOjosSolutions(test.solution);
+  const pasitoClues = readPasitoClues(test.content);
+  const geoGuessrAnswers = readGeoGuessrAnswers(test.solution);
+  const priceProducts = readPriceProducts(test.content);
+  const laUnionPairs = readLaUnionPairs(test.solution);
   return !(
     (isImageGuessTest(test.name) &&
       (!test.logoMysteryImageUrl ||
@@ -104,35 +163,217 @@ function canActivateTest(test: HostTest) {
         !test.solution.trim())) ||
     (isOrderingTest(test.name) &&
       (test.orderingItems.some((item) => !item.mediaUrl) ||
-        !isCompleteLetterSequence(test.solution)))
+        !isCompleteLetterSequence(test.solution))) ||
+    (isSongGuessTest(test.name) &&
+      (!test.mediaUrl ||
+        !test.mediaType.startsWith("audio/") ||
+        !test.solution.trim())) ||
+    (isAlPieDeLaLetraTest(test.name) &&
+      (!test.mediaUrl ||
+        !test.mediaType.startsWith("audio/") ||
+        !karaokeAudio.url ||
+        !karaokeAudio.type.startsWith("audio/") ||
+        !test.solution.trim())) ||
+    (isAltoElLapizTest(test.name) && !altoPrompt.theme.trim()) ||
+    (isLaListaTest(test.name) && !test.content.trim()) ||
+    (isGeoGuessrTest(test.name) &&
+      (!test.mediaUrl ||
+        !test.mediaType.startsWith("image/") ||
+        !geoGuessrAnswers.street.trim() ||
+        !geoGuessrAnswers.neighborhood.trim())) ||
+    (isUnoArribaUnoAbajoTest(test.name) &&
+      (!test.content.trim() ||
+        !Number.isInteger(Number(test.solution)) ||
+        !test.solution.trim())) ||
+    (isPasitoAPasitoTest(test.name) &&
+      (pasitoClues.length === 0 ||
+        pasitoClues.length > 4 ||
+        !test.solution.trim())) ||
+    (isElPrecioJustoTest(test.name) &&
+      priceProductsTotal(priceProducts) === null) ||
+    (isLaUnionTest(test.name) && !hasCompleteLaUnionPairs(laUnionPairs)) ||
+    (isWhatNextTest(test.name) &&
+      (!test.mediaUrl ||
+        !test.mediaType.startsWith("video/") ||
+        !test.whatNextPreviewUrl ||
+        !test.whatNextPreviewType.startsWith("video/") ||
+        test.whatNextPreviewUrl === test.mediaUrl ||
+        !areDistinctWhatNextOptions(whatNextOptions) ||
+        !isWhatNextOption(test.solution))) ||
+    (isAnagramTest(test.name) &&
+      (!test.content.trim() || !test.solution.trim())) ||
+    (isCinemaTest(test.name) &&
+      test.cinemaItems.some((item) => !item.mediaUrl || !item.movieTitle.trim())) ||
+    (isMilOjosTest(test.name) &&
+      (!test.mediaUrl ||
+        !test.mediaType.startsWith("video/") ||
+        !milOjosQuestions.first.trim() ||
+        !milOjosQuestions.second.trim() ||
+        !milOjosSolutions.first.trim() ||
+        !milOjosSolutions.second.trim()))
   );
 }
 
-function publicTestForPhase(test: HostTest, phase: Phase) {
+function publicTestForPhase(
+  test: HostTest,
+  phase: Phase,
+  whatNextStage: WhatNextStage = "preview",
+  karaokeStage = false,
+  pasitoClueIndex = 0,
+) {
   const movieEmojiTest = isMovieEmojiTest(test.name);
   const orderingTest = isOrderingTest(test.name);
+  const songGuessTest = isSongGuessTest(test.name);
+  const altoElLapizTest = isAltoElLapizTest(test.name);
+  const laListaTest = isLaListaTest(test.name);
+  const whatNextTest = isWhatNextTest(test.name);
+  const cinemaTest = isCinemaTest(test.name);
+  const milOjosTest = isMilOjosTest(test.name);
+  const alPieTest = isAlPieDeLaLetraTest(test.name);
+  const pasitoTest = isPasitoAPasitoTest(test.name);
+  const pasitoClues = readPasitoClues(test.content);
+  const priceTest = isElPrecioJustoTest(test.name);
+  const laUnionTest = isLaUnionTest(test.name);
+  const priceProducts = readPriceProducts(test.content);
+  const priceTotal = priceProductsTotal(priceProducts);
+  const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
+  const altoPrompt = readAltoElLapizPrompt(test.content);
   const publicTest = {
     name: test.name,
     type: test.type,
     description: test.description,
-    points: test.points,
-    content: test.content,
-    participationMode:
-      isImageGuessTest(test.name) || orderingTest
+    points: pasitoTest ? Math.max(1, 4 - pasitoClueIndex) : test.points,
+    content: priceTest || alPieTest
+      ? ""
+      : pasitoTest
+        ? phase === "test"
+          ? pasitoClues[pasitoClueIndex] || ""
+          : ""
+        : test.content,
+    ...(pasitoTest && phase === "solution" ? { solution: test.solution } : {}),
+    participationMode: pasitoTest || priceTest || laUnionTest
+      ? "team"
+      :
+      isImageGuessTest(test.name) ||
+      orderingTest ||
+      cinemaTest ||
+      milOjosTest ||
+      laListaTest ||
+      whatNextTest ||
+      isAnagramTest(test.name)
         ? "team"
         : test.participationMode,
     isImageGuess: isImageGuessTest(test.name),
-    ...(isImageGuessTest(test.name) || orderingTest
-      ? {}
-      : !movieEmojiTest || phase === "solution"
-        ? {
-          mediaUrl: test.mediaUrl,
-          mediaName: test.mediaName,
-          mediaType: test.mediaType,
+    isMilOjos: milOjosTest,
+    ...(laUnionTest ? { isLaUnion: true } : {}),
+    ...(pasitoTest
+      ? {
+          isPasitoAPasito: true,
+          pasitoClueIndex,
+          pasitoClueId: String(pasitoClueIndex),
         }
-        : {}),
+      : {}),
+    ...(priceTest
+      ? {
+          isElPrecioJusto: true,
+          priceItems: priceProducts.map(({ mediaUrl, mediaName }) => ({
+            mediaUrl,
+            mediaName,
+          })),
+          ...(phase === "solution" && priceTotal !== null
+            ? { priceTotal }
+            : {}),
+        }
+      : {}),
+    ...(
+      isImageGuessTest(test.name) ||
+      orderingTest ||
+      cinemaTest ||
+      (whatNextTest && phase !== "test") ||
+      (alPieTest && phase !== "test" && !karaokeStage) ||
+      (milOjosTest && phase !== "test") ||
+      (movieEmojiTest && phase !== "solution") ||
+      (songGuessTest && phase !== "test")
+        ? {}
+        : {
+            mediaUrl: test.mediaUrl,
+            mediaName: test.mediaName,
+            mediaType: test.mediaType,
+          }
+    ),
     ...(orderingTest && phase === "test"
-      ? { orderingItems: test.orderingItems }
+      ? {
+          orderingItems: test.orderingItems.map((item) => ({
+            letter: item.letter,
+            mediaUrl: item.mediaUrl,
+            mediaName: item.mediaName,
+            mediaType: item.mediaType,
+          })),
+        }
+      : orderingTest && phase === "solution"
+        ? { orderingItems: test.orderingItems }
+      : {}),
+    ...(cinemaTest && phase === "test"
+      ? {
+          cinemaItems: test.cinemaItems.map((item) => ({
+            letter: item.letter,
+            mediaUrl: item.mediaUrl,
+            mediaName: item.mediaName,
+            mediaType: item.mediaType,
+          })),
+        }
+      : cinemaTest && phase === "solution"
+        ? { cinemaItems: test.cinemaItems }
+        : {}),
+    ...(altoElLapizTest
+      ? {
+          isAltoElLapiz: true,
+          participationMode: "individual",
+          altoLetter: altoPrompt.letter,
+          altoTheme: altoPrompt.theme,
+          ...(phase === "test"
+            ? {
+                answerDeadline: Timestamp.fromMillis(
+                  Date.now() + ALTO_EL_LAPIZ_DURATION_MS,
+                ),
+              }
+            : {}),
+        }
+      : {}),
+    ...(laListaTest
+      ? {
+          isLaLista: true,
+          participationMode: "team",
+          ...(phase === "test"
+            ? {
+                answerDeadline: Timestamp.fromMillis(
+                  Date.now() + ALTO_EL_LAPIZ_DURATION_MS,
+                ),
+              }
+            : {}),
+        }
+      : {}),
+    ...(whatNextTest && phase === "test"
+      ? {
+          isWhatNext: true,
+          whatNextStage,
+          whatNextPreviewUrl: test.whatNextPreviewUrl,
+          whatNextPreviewName: test.whatNextPreviewName,
+          whatNextPreviewType: test.whatNextPreviewType,
+        }
+      : {}),
+    ...(alPieTest
+      ? {
+          isAlPieDeLaLetra: true,
+          karaokeStage,
+          ...(karaokeStage
+            ? {
+                mediaUrl: karaokeAudio.url,
+                mediaName: karaokeAudio.name,
+                mediaType: karaokeAudio.type,
+              }
+            : {}),
+        }
       : {}),
     logoMysteryImageUrl: test.logoMysteryImageUrl,
     logoMysteryImageName: test.logoMysteryImageName,
@@ -171,8 +412,13 @@ export default function HostPage() {
   const [activeTestId, setActiveTestId] = useState("");
   const [activePhase, setActivePhase] = useState<Phase | null>(null);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
+  const [pasitoClueIndex, setPasitoClueIndex] = useState(0);
+  const [karaokeStage, setKaraokeStage] = useState(false);
+  const [whatNextStage, setWhatNextStage] = useState<WhatNextStage>("preview");
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
   const [orderingPlaybackStartedAt, setOrderingPlaybackStartedAt] = useState(0);
+  const [cinemaPlaybackIndex, setCinemaPlaybackIndex] = useState(0);
+  const [cinemaPlaybackStartedAt, setCinemaPlaybackStartedAt] = useState(0);
   const [tests, setTests] = useState<HostTest[]>([]);
   const [teams, setTeams] = useState<HostTeam[]>([]);
   const [participants, setParticipants] = useState<HostParticipant[]>([]);
@@ -182,13 +428,30 @@ export default function HostPage() {
   const [message, setMessage] = useState("");
   const autoAnswersStartedRef = useRef("");
   const autoLoadSessionRef = useRef("");
+  const orderingPlaybackUpdateRef = useRef<number | null>(null);
+  const cinemaPlaybackUpdateRef = useRef<number | null>(null);
 
   const activeTest = tests.find((test) => test.id === activeTestId);
+  const pasitoActive = Boolean(activeTest && isPasitoAPasitoTest(activeTest.name));
+  const pasitoClues = activeTest ? readPasitoClues(activeTest.content) : [];
+  const pasitoPoints = Math.max(1, 4 - pasitoClueIndex);
+  const priceTotal = activeTest
+    ? priceProductsTotal(readPriceProducts(activeTest.content))
+    : null;
   const isPilotActive = activeTestId === MOBILE_PILOT_TEST_ID;
   const activeAnswers = useMemo(
-    () => answers.filter((answer) => answer.testId === activeTestId),
-    [answers, activeTestId],
+    () =>
+      answers.filter(
+        (answer) =>
+          answer.testId === activeTestId &&
+          (!pasitoActive || answer.clueIndex === pasitoClueIndex),
+      ),
+    [answers, activeTestId, pasitoActive, pasitoClueIndex],
   );
+  const priceWinnerTeamIds =
+    priceTotal === null
+      ? []
+      : closestPriceGuessTeamIds(activeAnswers, priceTotal);
   const orderedTeamAnswers = useMemo(
     () => uniqueTeamAnswers(activeAnswers),
     [activeAnswers],
@@ -206,9 +469,20 @@ export default function HostPage() {
     [orderedTeamAnswers, teams],
   );
   const firstTest = tests[0];
-  const reviewPointOptions = [
-    ...new Set([0, 1, 2, 5, activeTest?.points ?? 1]),
-  ];
+  const reviewPointOptions =
+    pasitoActive
+      ? [0, pasitoPoints]
+      : activeTest && isGeoGuessrTest(activeTest.name)
+        ? [0, 2, 3]
+        : activeTest && isUnoArribaUnoAbajoTest(activeTest.name)
+          ? [0, activeTest.points]
+          : activeTest && isElPrecioJustoTest(activeTest.name)
+            ? [0, activeTest.points]
+      :
+    activeTest &&
+    (isMilOjosTest(activeTest.name) || isAltoElLapizTest(activeTest.name))
+      ? [0, 1, 2]
+      : [...new Set([0, 1, 2, 5, activeTest?.points ?? 1])];
   const quickScoreOptions = [
     ...new Set([1, 2, 5, 10, activeTest?.points ?? 1]),
   ];
@@ -267,6 +541,11 @@ export default function HostPage() {
             teamId: answer.data().teamId || null,
             reviewed: answer.data().reviewed === true,
             submittedAt: answer.data().submittedAt?.toMillis?.() || 0,
+            correctLetters: readCinemaCorrectLetters(answer.data().correctLetters),
+            clueIndex:
+              typeof answer.data().clueIndex === "number"
+                ? answer.data().clueIndex
+                : -1,
           })),
         ),
       () => setError("No se pudieron cargar las respuestas."),
@@ -335,8 +614,23 @@ export default function HostPage() {
       setActiveTestId(session.activeTestId || "");
       setActivePhase(session.activePhase || null);
       setAnswerRevealIndex(Number(session.answerRevealIndex) || 0);
+      setPasitoClueIndex(
+        typeof session.activeTestData?.pasitoClueIndex === "number"
+          ? session.activeTestData.pasitoClueIndex
+          : 0,
+      );
+      setKaraokeStage(session.activeTestData?.karaokeStage === true);
+      setWhatNextStage(
+        session.activeTestData?.whatNextStage === "question" ||
+          session.activeTestData?.whatNextStage === "fullVideo"
+          ? session.activeTestData.whatNextStage
+          : "preview",
+      );
       setOrderingPlaybackIndex(Number(session.orderingPlaybackIndex) || 0);
       setOrderingPlaybackStartedAt(Number(session.orderingPlaybackStartedAt) || 0);
+      setCinemaPlaybackIndex(Number(session.cinemaPlaybackIndex) || 0);
+      setCinemaPlaybackStartedAt(Number(session.cinemaPlaybackStartedAt) || 0);
+      orderingPlaybackUpdateRef.current = null;
       autoAnswersStartedRef.current = "";
       setTests(
         testSnapshot.docs
@@ -358,6 +652,10 @@ export default function HostPage() {
             logoSolutionImageName: testDocument.data().logoSolutionImageName || "",
             participationMode: testDocument.data().participationMode || "",
             orderingItems: readOrderingItems(testDocument.data().orderingItems),
+            cinemaItems: readCinemaItems(testDocument.data().cinemaItems),
+            whatNextPreviewUrl: testDocument.data().whatNextPreviewUrl || "",
+            whatNextPreviewName: testDocument.data().whatNextPreviewName || "",
+            whatNextPreviewType: testDocument.data().whatNextPreviewType || "",
           }))
           .sort((first, second) => first.order - second.order),
       );
@@ -395,8 +693,10 @@ export default function HostPage() {
     answerRevealIndex?: number;
     orderingPlaybackIndex?: number;
     orderingPlaybackStartedAt?: number;
+    cinemaPlaybackIndex?: number;
+    cinemaPlaybackStartedAt?: number;
   }) => {
-    if (!sessionId) return;
+    if (!sessionId) return false;
 
     setBusy(true);
     setError("");
@@ -414,12 +714,16 @@ export default function HostPage() {
       if (updates.answerRevealIndex !== undefined) setAnswerRevealIndex(updates.answerRevealIndex);
       if (updates.orderingPlaybackIndex !== undefined) setOrderingPlaybackIndex(updates.orderingPlaybackIndex);
       if (updates.orderingPlaybackStartedAt !== undefined) setOrderingPlaybackStartedAt(updates.orderingPlaybackStartedAt);
+      if (updates.cinemaPlaybackIndex !== undefined) setCinemaPlaybackIndex(updates.cinemaPlaybackIndex);
+      if (updates.cinemaPlaybackStartedAt !== undefined) setCinemaPlaybackStartedAt(updates.cinemaPlaybackStartedAt);
       if (updates.activeTestId !== undefined || updates.activePhase === "introduction") {
         autoAnswersStartedRef.current = "";
       }
+      return true;
     } catch (updateError) {
       console.error(updateError);
       setError("No se pudo actualizar la sesión.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -438,19 +742,122 @@ export default function HostPage() {
 
     const test = tests.find((item) => item.id === activeTestId);
     if (!test) return;
-    await updateSession({
+    if (phase === "test" && isOrderingTest(test.name)) {
+      orderingPlaybackUpdateRef.current = null;
+    }
+    if (phase === "test" && isCinemaTest(test.name)) {
+      cinemaPlaybackUpdateRef.current = null;
+    }
+    const updated = await updateSession({
       status: "live",
       activePhase: phase,
-      activeTestData: publicTestForPhase(test, phase),
+      activeTestData: publicTestForPhase(
+        test,
+        phase,
+        "preview",
+        false,
+        pasitoClueIndex,
+      ),
       ...(phase === "test" && isOrderingTest(test.name)
         ? {
           orderingPlaybackIndex: 0,
           orderingPlaybackStartedAt: Date.now(),
         }
         : {}),
+      ...(phase === "test" && isCinemaTest(test.name)
+        ? {
+            cinemaPlaybackIndex: 0,
+            cinemaPlaybackStartedAt: Date.now(),
+          }
+        : {}),
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
-  }, [activeTestId, mobilePilotResponses, tests, updateSession]);
+    if (updated) setKaraokeStage(false);
+  }, [activeTestId, mobilePilotResponses, pasitoClueIndex, tests, updateSession]);
+
+  async function showNextPasitoClue() {
+    if (!activeTest || !pasitoActive || activePhase !== "test") return;
+    const nextClueIndex = pasitoClueIndex + 1;
+    if (nextClueIndex >= pasitoClues.length) {
+      await changePhase("solution");
+      return;
+    }
+
+    const updated = await updateSession({
+      status: "live",
+      activePhase: "test",
+      activeTestData: publicTestForPhase(
+        activeTest,
+        "test",
+        "preview",
+        false,
+        nextClueIndex,
+      ),
+    });
+    if (updated) setPasitoClueIndex(nextClueIndex);
+  }
+
+  async function awardPasitoAnswer(answer: HostAnswer) {
+    if (!sessionId || !activeTest || !answer.teamId || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, "sessions", sessionId, "answers", answer.id), {
+        reviewed: true,
+        awardedPoints: pasitoPoints,
+      });
+      batch.update(doc(db, "sessions", sessionId, "teams", answer.teamId), {
+        score: increment(pasitoPoints),
+      });
+      batch.update(doc(db, "sessions", sessionId), {
+        status: "live",
+        activePhase: "solution",
+        activeTestData: publicTestForPhase(
+          activeTest,
+          "solution",
+          "preview",
+          false,
+          pasitoClueIndex,
+        ),
+        updatedAt: new Date().toISOString(),
+      });
+      await batch.commit();
+      setActivePhase("solution");
+    } catch (reviewError) {
+      console.error(reviewError);
+      setError("No se pudo cerrar la prueba ni asignar los puntos.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeWhatNextStage(stage: WhatNextStage) {
+    const test = tests.find((item) => item.id === activeTestId);
+    if (!test || !isWhatNextTest(test.name) || activePhase !== "test") return;
+    await updateSession({
+      status: "live",
+      activePhase: "test",
+      activeTestData: publicTestForPhase(test, "test", stage),
+    });
+  }
+
+  async function startKaraoke() {
+    const test = tests.find((item) => item.id === activeTestId);
+    if (
+      !test ||
+      !isAlPieDeLaLetraTest(test.name) ||
+      activePhase !== "solution"
+    ) {
+      return;
+    }
+    const updated = await updateSession({
+      status: "live",
+      activePhase: "solution",
+      activeTestData: publicTestForPhase(test, "solution", "preview", true),
+    });
+    if (updated) setKaraokeStage(true);
+  }
 
   async function activateTest(test: HostTest, completingPilot = false) {
     if (!pilotCompleted && !completingPilot) return;
@@ -458,13 +865,16 @@ export default function HostPage() {
       setError("Cada equipo debe tener un anfitrión asignado antes de empezar.");
       return;
     }
+    orderingPlaybackUpdateRef.current = null;
+    setPasitoClueIndex(0);
+    setKaraokeStage(false);
     await updateSession({
       status: "live",
       pilotCompleted: true,
       showWelcomeScreen: false,
       activeTestId: test.id,
       activePhase: "introduction",
-      activeTestData: publicTestForPhase(test, "introduction"),
+      activeTestData: publicTestForPhase(test, "introduction", "preview", false, 0),
       answerRevealIndex: 0,
       orderingPlaybackIndex: 0,
       orderingPlaybackStartedAt: 0,
@@ -530,16 +940,47 @@ export default function HostPage() {
     ) return;
 
     const timer = window.setInterval(() => {
-      const elapsedIndex = Math.min(
-        orderingLetters.length,
-        Math.floor((Date.now() - orderingPlaybackStartedAt) / ORDERING_CLIP_DURATION_MS),
-      );
-      if (elapsedIndex > orderingPlaybackIndex) {
-        void updateSession({ orderingPlaybackIndex: elapsedIndex });
-      }
+      if (Date.now() - orderingPlaybackStartedAt < ORDERING_CLIP_DURATION_MS) return;
+      if (orderingPlaybackUpdateRef.current === orderingPlaybackIndex) return;
+
+      const currentIndex = orderingPlaybackIndex;
+      orderingPlaybackUpdateRef.current = currentIndex;
+      void updateSession({
+        orderingPlaybackIndex: Math.min(orderingLetters.length, currentIndex + 1),
+        orderingPlaybackStartedAt: Date.now(),
+      }).then((updated) => {
+        if (!updated && orderingPlaybackUpdateRef.current === currentIndex) {
+          orderingPlaybackUpdateRef.current = null;
+        }
+      });
     }, 250);
     return () => window.clearInterval(timer);
   }, [activeTest, activePhase, orderingPlaybackIndex, orderingPlaybackStartedAt, updateSession]);
+
+  useEffect(() => {
+    if (
+      !isCinemaTest(activeTest?.name || "") ||
+      activePhase !== "test" ||
+      cinemaPlaybackStartedAt === 0 ||
+      cinemaPlaybackIndex >= CINEMA_LETTERS.length
+    ) return;
+
+    const timer = window.setInterval(() => {
+      if (Date.now() - cinemaPlaybackStartedAt < CINEMA_CLIP_DURATION_MS) return;
+      if (cinemaPlaybackUpdateRef.current === cinemaPlaybackIndex) return;
+      const currentIndex = cinemaPlaybackIndex;
+      cinemaPlaybackUpdateRef.current = currentIndex;
+      void updateSession({
+        cinemaPlaybackIndex: Math.min(CINEMA_LETTERS.length, currentIndex + 1),
+        cinemaPlaybackStartedAt: Date.now(),
+      }).then((updated) => {
+        if (!updated && cinemaPlaybackUpdateRef.current === currentIndex) {
+          cinemaPlaybackUpdateRef.current = null;
+        }
+      });
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [activeTest, activePhase, cinemaPlaybackIndex, cinemaPlaybackStartedAt, updateSession]);
 
   useEffect(() => {
     if (
@@ -611,6 +1052,62 @@ export default function HostPage() {
     } catch (reviewError) {
       console.error(reviewError);
       setError("No se pudo revisar la respuesta.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleCinemaLetter(answer: HostAnswer, letter: CinemaLetter) {
+    if (!sessionId || answer.reviewed || busy) return;
+    const correctLetters = answer.correctLetters.includes(letter)
+      ? answer.correctLetters.filter((current) => current !== letter)
+      : [...answer.correctLetters, letter];
+    setBusy(true);
+    setError("");
+    try {
+      await updateDoc(
+        doc(db, "sessions", sessionId, "answers", answer.id),
+        { correctLetters },
+      );
+    } catch (reviewError) {
+      console.error(reviewError);
+      setError("No se pudo actualizar la revisión de la respuesta.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function awardCinemaScore(answer: HostAnswer) {
+    if (!sessionId || !answer.teamId || answer.reviewed || busy) return;
+    const points = cinemaAwardedPoints(answer.correctLetters.length);
+    setBusy(true);
+    setError("");
+    try {
+      const batch = writeBatch(db);
+      batch.update(
+        doc(db, "sessions", sessionId, "answers", answer.id),
+        { reviewed: true, awardedPoints: points },
+      );
+      if (points > 0) {
+        const scoreRef = doc(collection(db, "sessions", sessionId, "scores"));
+        batch.set(scoreRef, {
+          sessionId,
+          teamId: answer.teamId,
+          testId: activeTestId,
+          points,
+          note: "Puntuación neta de Cinéfilos",
+          assignedBy: userId,
+          createdAt: serverTimestamp(),
+        });
+        batch.update(
+          doc(db, "sessions", sessionId, "teams", answer.teamId),
+          { score: increment(points) },
+        );
+      }
+      await batch.commit();
+    } catch (reviewError) {
+      console.error(reviewError);
+      setError("No se pudo asignar la puntuación de Cinéfilos.");
     } finally {
       setBusy(false);
     }
@@ -860,10 +1357,25 @@ export default function HostPage() {
                         )}
                       </div>
                     )}
+                    {isMilOjosTest(test.name) && !canActivateTest(test) && (
+                      <p className="mt-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
+                        Para activar «Mil ojos quiero», selecciona un vídeo y configura las dos preguntas y sus respuestas correctas.
+                      </p>
+                    )}
+                    {isPasitoAPasitoTest(test.name) && !canActivateTest(test) && (
+                      <p className="mt-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
+                        Configura entre una y cuatro pistas y una respuesta correcta antes de activar la prueba.
+                      </p>
+                    )}
+                    {isElPrecioJustoTest(test.name) && !canActivateTest(test) && (
+                      <p className="mt-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
+                        Añade al menos un producto con imagen y precio válido para activar la prueba.
+                      </p>
+                    )}
                     {activeTestId === test.id && (
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
                         <div className="flex flex-wrap gap-2">
-                        {(["introduction", "test", ...(isImageGuessTest(test.name) || isOrderingTest(test.name) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
+                        {(["introduction", "test", ...(isImageGuessTest(test.name) || isOrderingTest(test.name) || isAltoElLapizTest(test.name) || isLaListaTest(test.name) || isAlPieDeLaLetraTest(test.name) || isWhatNextTest(test.name) || isAnagramTest(test.name) || isCinemaTest(test.name) || isMilOjosTest(test.name) || isElPrecioJustoTest(test.name) || isLaUnionTest(test.name) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
@@ -874,6 +1386,76 @@ export default function HostPage() {
                           </button>
                         ))}
                         </div>
+                        {isWhatNextTest(test.name) && activePhase === "test" && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold text-[#718176]">
+                              Paso: {whatNextStage === "preview" ? "fragmento" : whatNextStage === "question" ? "opciones" : "vídeo completo"}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void changeWhatNextStage("question")}
+                              disabled={busy || whatNextStage !== "preview"}
+                              className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40"
+                            >
+                              Mostrar opciones A–D
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void changeWhatNextStage("fullVideo")}
+                              disabled={busy || whatNextStage !== "question"}
+                              className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-black text-white disabled:opacity-40"
+                            >
+                              Reproducir vídeo completo
+                            </button>
+                          </div>
+                        )}
+                        {isAlPieDeLaLetraTest(test.name) && activePhase === "solution" && (
+                          <div className="mt-3 flex flex-wrap items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => void startKaraoke()}
+                              disabled={busy || karaokeStage}
+                              className="rounded-lg bg-[#E8BE50] px-4 py-2 text-xs font-black text-[#173F32] disabled:opacity-40"
+                            >
+                              {karaokeStage ? "Karaoke en curso" : "Iniciar canción completa"}
+                            </button>
+                            <span className="text-xs font-bold text-[#718176]">
+                              TV muestra la frase y reproduce la canción completa.
+                            </span>
+                          </div>
+                        )}
+                        {isAltoElLapizTest(test.name) && activePhase === "test" && (
+                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                            Cada concursante envía una respuesta. Espera a que todos contesten antes de evaluar respuestas repetidas; el plazo es de un minuto.
+                          </p>
+                        )}
+                        {isLaListaTest(test.name) && activePhase === "test" && (
+                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                            Solo responde el anfitrión de cada equipo y puede añadir varias palabras durante un minuto.
+                          </p>
+                        )}
+                        {isPasitoAPasitoTest(test.name) && activePhase === "test" && (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#DCE9DF] p-3">
+                            <p className="text-xs font-bold text-[#37664B]">
+                              Pista {pasitoClueIndex + 1} de {pasitoClues.length} · un acierto vale {pasitoPoints} {pasitoPoints === 1 ? "punto" : "puntos"} y termina la prueba.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => void showNextPasitoClue()}
+                              disabled={busy}
+                              className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-black text-white disabled:opacity-40"
+                            >
+                              {pasitoClueIndex + 1 < pasitoClues.length
+                                ? "Siguiente pista"
+                                : "Mostrar solución"}
+                            </button>
+                          </div>
+                        )}
+                        {isCinemaTest(test.name) && activePhase === "test" && (
+                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                            Fragmento {Math.min(cinemaPlaybackIndex + 1, CINEMA_LETTERS.length)} de {CINEMA_LETTERS.length}; tras los siete se habilitan las respuestas A–G.
+                          </p>
+                        )}
                         {isImageGuessTest(test.name) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Equipos que han respondido: {new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/{teams.length}. La pantalla avanzará sola cuando todos contesten.
@@ -957,32 +1539,163 @@ export default function HostPage() {
                   <p className="mt-1 text-xs text-[#829487]">
                   {isPilotActive
                     ? "Respuestas de práctica; no se asignan puntos."
-                    : <>Revisa las respuestas y asigna puntos al equipo. Valor de esta prueba: {activeTest?.points ?? 1}{" "}{(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.</>}
+                    : activeTest && isMilOjosTest(activeTest.name)
+                      ? "Revisa las dos respuestas y asigna 0, 1 o 2 puntos según los aciertos."
+                      : activeTest && isGeoGuessrTest(activeTest.name)
+                        ? "Revisa la respuesta: calle correcta = 3 puntos, barrio correcto = 2."
+                      : activeTest && isUnoArribaUnoAbajoTest(activeTest.name)
+                        ? "Acepta el resultado exacto, uno por encima o uno por debajo."
+                        : activeTest && isElPrecioJustoTest(activeTest.name)
+                          ? "Ganan la cifra más alta que no supere el total; los empates comparten la victoria."
+                      : activeTest && isAltoElLapizTest(activeTest.name)
+                        ? "Comprueba la validez y si la respuesta se repite; los puntos de cada concursante se suman a su equipo."
+                        : activeTest && isLaListaTest(activeTest.name)
+                          ? "Revisa las palabras añadidas y asigna puntos manualmente al equipo."
+                      : <>Revisa las respuestas y asigna puntos al equipo. Valor de esta prueba: {activeTest?.points ?? 1}{" "}{(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.</>}
                   </p>
                 </div>
                 <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#96732D]">{activeAnswers.length} respuestas</span>
               </div>
               <div className="mt-4 space-y-3">
-                {activeAnswers.map((answer) => (
+                {activeAnswers.map((answer) => {
+                  const isAltoResponse =
+                    activeTest !== undefined &&
+                    isAltoElLapizTest(activeTest.name);
+                  const isPasitoResponse =
+                    activeTest !== undefined &&
+                    isPasitoAPasitoTest(activeTest.name);
+                  const isGeoGuessrResponse =
+                    activeTest !== undefined &&
+                    isGeoGuessrTest(activeTest.name);
+                  const isCloseNumberResponse =
+                    activeTest !== undefined &&
+                    isUnoArribaUnoAbajoTest(activeTest.name);
+                  const isPriceResponse =
+                    activeTest !== undefined &&
+                    isElPrecioJustoTest(activeTest.name);
+                  const isPriceWinner =
+                    isPriceResponse &&
+                    answer.teamId !== null &&
+                    priceWinnerTeamIds.includes(answer.teamId);
+                  const closeNumberIsAccepted =
+                    isCloseNumberResponse &&
+                    activeTest !== undefined &&
+                    isNumericAnswerWithinOne(answer.value, activeTest.solution);
+                  const normalizedResponse = normalizeAltoElLapizAnswer(
+                    answer.value,
+                  );
+                  const isRepeatedAltoResponse =
+                    isAltoResponse &&
+                    activeAnswers.some(
+                      (other) =>
+                        other.id !== answer.id &&
+                        normalizeAltoElLapizAnswer(other.value) ===
+                          normalizedResponse,
+                    );
+                  const answerPointOptions = isGeoGuessrResponse
+                    ? [0, 2, 3]
+                    : isPriceResponse
+                      ? isPriceWinner
+                        ? [0, activeTest?.points ?? 1]
+                        : [0]
+                    : isCloseNumberResponse
+                      ? closeNumberIsAccepted
+                        ? [0, activeTest?.points ?? 1]
+                        : [0]
+                    : isPasitoResponse
+                    ? [0, pasitoPoints]
+                    : isAltoResponse
+                      ? [0, isRepeatedAltoResponse ? 1 : 2]
+                      : reviewPointOptions;
+                  return (
                   <div key={answer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold">{answer.value}</p>
+                      {activeTest && isMilOjosTest(activeTest.name) ? (
+                        <div className="space-y-1 text-sm font-bold">
+                          <p>Pregunta 1: {readMilOjosResponse(answer.value).first || "—"}</p>
+                          <p>Pregunta 2: {readMilOjosResponse(answer.value).second || "—"}</p>
+                        </div>
+                      ) : activeTest && isLaUnionTest(activeTest.name) ? (
+                        <div className="grid grid-cols-5 gap-1 text-center text-xs font-black">
+                          {Object.entries(readLaUnionPairs(answer.value)).map(
+                            ([letter, number]) => (
+                              <span key={letter} className="rounded-lg bg-[#DCE9DF] p-2">
+                                {letter} → {number || "—"}
+                              </span>
+                            ),
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-sm font-bold">{answer.value}</p>
+                      )}
                       <p className="mt-1 text-[10px] uppercase tracking-wider text-[#829487]">
-                        {answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Individual"}
+                        {isAltoResponse
+                          ? `${participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"} · ${answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Sin equipo"}`
+                          : answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Individual"}
                         {answer.reviewed ? " · Revisada" : " · Pendiente"}
                       </p>
+                      {isAltoResponse && (
+                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
+                          {isRepeatedAltoResponse
+                            ? "Respuesta repetida: si es válida, vale 1 punto."
+                            : "Respuesta única: si es válida, vale 2 puntos."}
+                        </p>
+                      )}
+                      {isCloseNumberResponse && (
+                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
+                          {closeNumberIsAccepted
+                            ? "Dentro del margen aceptado (resultado ±1)."
+                            : "Fuera del margen aceptado; compara con el resultado exacto."}
+                        </p>
+                      )}
+                      {isPriceResponse && (
+                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
+                          {Number.isFinite(Number(answer.value)) &&
+                          Number(answer.value) >= 0 &&
+                          (priceTotal === null || Number(answer.value) <= priceTotal)
+                            ? isPriceWinner
+                              ? "Ganador: mejor precio sin pasarse."
+                              : "Respuesta válida, pero hay una cifra más alta sin pasarse."
+                            : "Se pasó del precio o no indicó una cifra válida."}
+                        </p>
+                      )}
                     </div>
                     {!isPilotActive && !answer.reviewed && (
                       <div className="flex gap-2">
-                        {reviewPointOptions.map((points) => (
-                          <button key={points} onClick={() => reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
-                            {points === 0 ? "No" : `+${points}`}
+                        {answerPointOptions.map((points) => (
+                          <button key={points} onClick={() => isPasitoResponse && points > 0 ? awardPasitoAnswer(answer) : reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                            {isAltoResponse
+                              ? points === 0
+                                ? "No válida · 0"
+                                : isRepeatedAltoResponse
+                                  ? "Válida · 1"
+                                  : "Válida · 2"
+                              : isPasitoResponse
+                                ? points === 0
+                                  ? "Incorrecta · 0"
+                                  : `Acierto · +${points} y terminar`
+                                : isGeoGuessrResponse
+                                  ? points === 0
+                                    ? "Incorrecta · 0"
+                                    : points === 2
+                                      ? "Barrio · +2"
+                                      : "Calle · +3"
+                                : isCloseNumberResponse
+                                  ? points === 0
+                                    ? "No válida · 0"
+                                    : `Válida · +${points}`
+                                : isPriceResponse
+                                  ? points === 0
+                                    ? "No gana · 0"
+                                    : `Ganador · +${points}`
+                              : points === 0 ? "No" : `+${points}`}
                           </button>
                         ))}
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
                 {activeAnswers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay respuestas para esta prueba.</p>}
               </div>
             </section>

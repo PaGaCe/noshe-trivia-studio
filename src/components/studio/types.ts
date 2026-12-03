@@ -1,4 +1,4 @@
-import type { OrderingVideo, ParticipationMode } from "@/lib/domain";
+import type { CinemaClip, OrderingVideo, ParticipationMode } from "@/lib/domain";
 
 export type Contest = {
   id: number;
@@ -30,12 +30,16 @@ export type Test = {
   mediaUrl?: string;
   mediaName?: string;
   mediaType?: string;
+  whatNextPreviewUrl?: string;
+  whatNextPreviewName?: string;
+  whatNextPreviewType?: string;
   logoMysteryImageUrl?: string;
   logoMysteryImageName?: string;
   logoSolutionImageUrl?: string;
   logoSolutionImageName?: string;
   participationMode?: ParticipationMode;
   orderingItems?: OrderingVideo[];
+  cinemaItems?: CinemaClip[];
 };
 
 export type Template = {

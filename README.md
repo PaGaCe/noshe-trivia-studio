@@ -77,11 +77,15 @@ Las reglas de Firestore permiten incorporarse durante una sesión en directo sol
 
 «Reacción en cadena» permite configurar una palabra al inicio y otra al final. Los equipos responden con una sola palabra; durante la prueba ven las dos palabras separadas por «¿?», y en la solución aparecen las tres conectadas. En TV y en la vista móvil, el título de cada fase entra con una animación breve y una ambientación gráfica adaptada a la mecánica.
 
+## «¿Cómo decIA?»
+
+Esta mecánica está disponible en la Biblioteca de pruebas. En el editor, selecciona un archivo de audio que ya hayas subido a la Biblioteca multimedia y escribe el título correcto como solución. Durante la prueba, la TV intenta iniciar el audio automáticamente y conserva los controles por si el navegador requiere iniciar la reproducción manualmente. El móvil no reproduce el audio: sirve para escribir y enviar el título de la canción. La participación por equipos, individual u oral/manual se configura como en las demás pruebas; el presentador asigna los puntos.
+
 ## «El orden de los factores»
 
-En el editor de esta prueba, selecciona cinco vídeos cortos de la Biblioteca multimedia, uno para cada letra A–E. Escribe la combinación correcta en **Solución** (por ejemplo, `C-A-E-B-D`).
+En el editor de esta prueba, selecciona cinco vídeos cortos de la Biblioteca multimedia, uno para cada letra A–E, y añade el año correspondiente si quieres que aparezca en la solución. Escribe la combinación correcta en **Solución** (por ejemplo, `C-A-E-B-D`).
 
-Al pasar a **Prueba**, TV reproduce cada clip por separado, en grande y con sonido durante unos 20 segundos, en orden A–E. Al acabar, muestra los cinco clips juntos como recordatorio y entonces habilita el envío del orden en los móviles. Cada equipo usa `/join` para ordenar las letras de más antiguo a más nuevo; puede arrastrarlas o usar los botones de flecha. En Host, avanza a **Respuestas** para mostrar las combinaciones enviadas en TV y en los móviles. Al pasar a **Solución**, se revela el orden correcto. La participación está configurada por equipos y Host no permite activar esta prueba si falta un vídeo o la secuencia correcta no contiene A–E una sola vez.
+Al pasar a **Prueba**, TV reproduce cada clip por separado, en grande y con sonido durante unos 20 segundos, en orden A–E. Al acabar, muestra los cinco clips juntos como recordatorio y entonces habilita el envío del orden en los móviles. Cada equipo usa `/join` para ordenar las letras de más antiguo a más nuevo; puede arrastrarlas (cada letra tiene un color propio) o usar los botones de flecha. El móvil muestra solo los controles de respuesta, no los vídeos ni la solución. En Host, avanza a **Respuestas** para mostrar las combinaciones enviadas en TV. Al pasar a **Solución**, se revela el orden correcto y los años configurados. La participación está configurada por equipos y Host no permite activar esta prueba si falta un vídeo o la secuencia correcta no contiene A–E una sola vez.
 
 La biblioteca multimedia limpia los avisos anteriores al iniciar una acción y da prioridad a los errores; por ejemplo, un archivo demasiado grande ya no puede mostrar un mensaje de subida correcta obsoleto.
 

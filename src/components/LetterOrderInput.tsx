@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { orderingLetters, readLetterSequence } from "@/lib/domain";
 
 type LetterOrderInputProps = {
@@ -16,18 +16,34 @@ export function LetterOrderInput({
 }: LetterOrderInputProps) {
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const dragIndexRef = useRef<number | null>(null);
-  const sequence = readLetterSequence(value);
-  const letters = [
-    ...sequence,
-    ...orderingLetters.filter((letter) => !sequence.includes(letter)),
-  ];
+  const letters = useMemo(() => {
+    const sequence = readLetterSequence(value);
+    return [
+      ...sequence,
+      ...orderingLetters.filter((letter) => !sequence.includes(letter)),
+    ];
+  }, [value]);
+  const lettersRef = useRef(letters);
+  useEffect(() => {
+    lettersRef.current = letters;
+  }, [letters]);
+  const dragPointerIdRef = useRef<number | null>(null);
+  const letterColors: Record<(typeof orderingLetters)[number], string> = {
+    A: "#E77D62",
+    B: "#70A6D8",
+    C: "#E8BE50",
+    D: "#B08BC7",
+    E: "#78A985",
+  };
 
   function moveLetter(from: number, to: number) {
-    if (to < 0 || to >= letters.length || from === to) return;
+    const currentLetters = lettersRef.current;
+    if (to < 0 || to >= currentLetters.length || from === to) return;
 
-    const updated = [...letters];
+    const updated = [...currentLetters];
     const [letter] = updated.splice(from, 1);
     updated.splice(to, 0, letter);
+    lettersRef.current = updated;
     onOrderChange(updated.join("-"));
     dragIndexRef.current = to;
     setDraggingIndex(to);
@@ -35,12 +51,15 @@ export function LetterOrderInput({
 
   function startDrag(event: PointerEvent<HTMLButtonElement>, index: number) {
     if (disabled) return;
+    event.preventDefault();
     dragIndexRef.current = index;
+    dragPointerIdRef.current = event.pointerId;
     setDraggingIndex(index);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function continueDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (dragPointerIdRef.current !== event.pointerId) return;
     const from = dragIndexRef.current;
     if (from === null) return;
 
@@ -51,7 +70,9 @@ export function LetterOrderInput({
     if (Number.isInteger(to)) moveLetter(from, to);
   }
 
-  function finishDrag() {
+  function finishDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (dragPointerIdRef.current !== event.pointerId) return;
+    dragPointerIdRef.current = null;
     dragIndexRef.current = null;
     setDraggingIndex(null);
   }
@@ -74,11 +95,14 @@ export function LetterOrderInput({
             onPointerMove={continueDrag}
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
-            className="flex min-h-12 min-w-0 flex-1 touch-none items-center gap-3 rounded-lg px-3 text-left disabled:opacity-50"
+            className="flex min-h-12 min-w-0 flex-1 touch-none cursor-grab items-center gap-3 rounded-lg px-3 text-left active:cursor-grabbing disabled:opacity-50"
             aria-label={`Arrastra la letra ${letter} para cambiar su posición`}
           >
             <span className="text-xl text-[#E8BE50]" aria-hidden="true">⠿</span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#E8BE50] text-lg font-black text-[#173F32]">
+            <span
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-lg font-black text-[#173F32]"
+              style={{ backgroundColor: letterColors[letter] }}
+            >
               {letter}
             </span>
             <span className="text-xs font-bold text-[#D7E1D8]">

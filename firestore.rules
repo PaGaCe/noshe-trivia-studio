@@ -140,6 +140,31 @@ service cloud.firestore {
           )
           || (
             sessionDocument(sessionId).get('activeTestData', {}).get('isMobilePilot', false) != true
+            && sessionDocument(sessionId).get('activeTestData', {}).get('isAltoElLapiz', false) == true
+            && request.resource.data.value is string
+            && answerId == request.resource.data.testId + '_' + request.auth.uid
+            && request.time < sessionDocument(sessionId).get('activeTestData', {}).get('answerDeadline', request.time)
+          )
+          || (
+            sessionDocument(sessionId).get('activeTestData', {}).get('isLaLista', false) == true
+            && request.resource.data.value is string
+            && request.resource.data.teamId != null
+            && exists(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId))
+            && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId)).data.captainUid == request.auth.uid
+            && request.time < sessionDocument(sessionId).get('activeTestData', {}).get('answerDeadline', request.time)
+          )
+          || (
+            sessionDocument(sessionId).get('activeTestData', {}).get('isPasitoAPasito', false) == true
+            && request.resource.data.value is string
+            && request.resource.data.teamId != null
+            && request.resource.data.clueIndex == sessionDocument(sessionId).get('activeTestData', {}).get('pasitoClueIndex', 0)
+            && answerId == request.resource.data.testId + '_p' + sessionDocument(sessionId).get('activeTestData', {}).get('pasitoClueId', '0') + '_' + request.resource.data.teamId
+          )
+          || (
+            sessionDocument(sessionId).get('activeTestData', {}).get('isMobilePilot', false) != true
+            && sessionDocument(sessionId).get('activeTestData', {}).get('isAltoElLapiz', false) != true
+            && sessionDocument(sessionId).get('activeTestData', {}).get('isLaLista', false) != true
+            && sessionDocument(sessionId).get('activeTestData', {}).get('isPasitoAPasito', false) != true
             && (
               (
                 sessionDocument(sessionId).get('activeTestData', {}).get('isImageGuess', false) != true

@@ -19,27 +19,66 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import {
+  WHAT_NEXT_OPTIONS,
+  isAltoElLapizTest,
+  isAnagramTest,
   defaultImageGuessPrompt,
+  isCompleteLetterSequence,
   isImageGuessTest,
+  isGeoGuessrTest,
+  isElPrecioJustoTest,
+  isPasitoAPasitoTest,
+  isLaListaTest,
+  isLaUnionTest,
+  isMilOjosTest,
   isMobilePilotOption,
   isMovieEmojiTest,
   isOrderingTest,
+  isSongGuessTest,
+  isWhatNextOption,
+  isWhatNextTest,
+  isUnoArribaUnoAbajoTest,
   isWordChainTest,
   MOBILE_PILOT_OPTIONS,
   MOBILE_PILOT_QUESTION,
   MOBILE_PILOT_TEST_ID,
   orderingLetters,
   readMobilePilotResponses,
+  readMilOjosQuestions,
+  readAltoElLapizPrompt,
   readTestPoints,
+  readTimestampMillis,
+  readWhatNextOptions,
+  readGeoGuessrAnswers,
+  readLaUnionPairs,
   singleWord,
+  writeLaUnionPairs,
+  writeMilOjosResponse,
 } from "@/lib/domain";
-import type { MobilePilotOption, MobilePilotResponse } from "@/lib/domain";
+import type {
+  AltoElLapizLetter,
+  MobilePilotOption,
+  MobilePilotResponse,
+  MilOjosQuestions,
+  WhatNextOptions,
+} from "@/lib/domain";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
+import { LaUnionInput } from "@/components/LaUnionInput";
 
 function readParticipationMode(value: unknown) {
   return value === "team" || value === "individual" || value === "oral"
     ? value
     : "";
+}
+
+function startsWithLetter(value: string, letter: string) {
+  const normalize = (text: string) =>
+    text
+      .trim()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleUpperCase("es");
+  return normalize(value).startsWith(normalize(letter));
 }
 
 export default function JoinPage() {
@@ -75,6 +114,7 @@ export default function JoinPage() {
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
   const [revealedAnswers, setRevealedAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; submittedAt: number }[]>([]);
   const loadedTestIdRef = useRef("");
+  const lastPasitoClueRef = useRef(-1);
   const lastPhaseRef = useRef("");
   const [activeTest, setActiveTest] = useState<{
     name: string;
@@ -93,6 +133,19 @@ export default function JoinPage() {
     isMobilePilot: boolean;
     pilotCorrectOption: MobilePilotOption | null;
     pilotResponses: MobilePilotResponse[];
+    isAltoElLapiz: boolean;
+    isLaLista: boolean;
+    isPasitoAPasito: boolean;
+    pasitoClueIndex: number;
+    isLaUnion: boolean;
+    altoLetter: AltoElLapizLetter;
+    altoTheme: string;
+    answerDeadline: number;
+    isWhatNext: boolean;
+    whatNextStage: "preview" | "question" | "fullVideo";
+    whatNextOptions: WhatNextOptions;
+    isMilOjos: boolean;
+    milOjosQuestions: MilOjosQuestions;
   } | null>(null);
   const [activePhase, setActivePhase] = useState<"introduction" | "test" | "answers" | "solution">("introduction");
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
@@ -100,6 +153,7 @@ export default function JoinPage() {
   const [mediaVolume, setMediaVolume] = useState(0.7);
   const [mediaMuted, setMediaMuted] = useState(false);
   const mediaRef = useRef<HTMLMediaElement | null>(null);
+  const [currentTime, setCurrentTime] = useState(0);
   const [sessionParticipationMode, setSessionParticipationMode] =
     useState("team");
   const [testParticipationMode, setTestParticipationMode] = useState("");
@@ -107,6 +161,12 @@ export default function JoinPage() {
     activeTest &&
     (isImageGuessTest(activeTest.name) ||
       isOrderingTest(activeTest.name) ||
+      isWhatNextTest(activeTest.name) ||
+      isLaListaTest(activeTest.name) ||
+      isElPrecioJustoTest(activeTest.name) ||
+      isPasitoAPasitoTest(activeTest.name) ||
+      isLaUnionTest(activeTest.name) ||
+      isAnagramTest(activeTest.name) ||
       activeTestId === MOBILE_PILOT_TEST_ID)
       ? "team"
       : testParticipationMode || sessionParticipationMode;
@@ -128,14 +188,77 @@ export default function JoinPage() {
   const orderingActive = Boolean(
     activeTest && isOrderingTest(activeTest.name),
   );
+  const altoElLapizActive = activeTest?.isAltoElLapiz === true;
+  const laListaActive = activeTest?.isLaLista === true;
+  const whatNextActive = activeTest?.isWhatNext === true;
+  const milOjosActive = activeTest?.isMilOjos === true;
+  const geoGuessrActive = isGeoGuessrTest(activeTest?.name || "");
+  const geoGuessrAnswers = readGeoGuessrAnswers(activeTest?.solution || "");
+  const unoArribaUnoAbajoActive = isUnoArribaUnoAbajoTest(activeTest?.name || "");
+  const priceGuessActive = isElPrecioJustoTest(activeTest?.name || "");
+  const pasitoAPasitoActive = activeTest?.isPasitoAPasito === true;
+  const laUnionActive = activeTest?.isLaUnion === true;
+  const laUnionPairs = readLaUnionPairs(activeTest?.solution || "");
+  const anagramActive = Boolean(
+    activeTest && isAnagramTest(activeTest.name),
+  );
+  const altoSecondsRemaining = altoElLapizActive || laListaActive
+    ? Math.max(
+        0,
+        Math.ceil(((activeTest?.answerDeadline || 0) - currentTime) / 1000),
+      )
+    : 0;
+  const whatNextOptions = activeTest?.whatNextOptions || {
+    A: "",
+    B: "",
+    C: "",
+    D: "",
+  };
+  const songGuessActive = Boolean(
+    activeTest && isSongGuessTest(activeTest.name),
+  );
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
   const [requireName, setRequireName] = useState(true);
   const [answer, setAnswer] = useState("");
+  const [laUnionAnswer, setLaUnionAnswer] = useState(() =>
+    writeLaUnionPairs({ A: "1", B: "2", C: "3", D: "4", E: "5" }),
+  );
+  const [milOjosAnswers, setMilOjosAnswers] = useState({
+    first: "",
+    second: "",
+  });
   const [answerSent, setAnswerSent] = useState(false);
   const [orderingAnswers, setOrderingAnswers] = useState<Record<string, string>>({});
   const orderingAnswer = orderingAnswers[activeTestId] || orderingLetters.join("-");
+  const isAnswerReady = milOjosActive
+    ? Boolean(milOjosAnswers.first.trim() && milOjosAnswers.second.trim())
+    : orderingActive
+      ? isCompleteLetterSequence(orderingAnswer)
+      : laUnionActive
+        ? true
+      : answer.trim().length > 0;
   const [showLeaderboard, setShowLeaderboard] = useState(true);
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
+
+  useEffect(() => {
+    if (
+      (!altoElLapizActive && !laListaActive) ||
+      activePhase !== "test" ||
+      !activeTest?.answerDeadline
+    ) {
+      return;
+    }
+
+    const initialUpdate = window.setTimeout(
+      () => setCurrentTime(Date.now()),
+      0,
+    );
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 1000);
+    return () => {
+      window.clearTimeout(initialUpdate);
+      window.clearInterval(timer);
+    };
+  }, [activePhase, activeTest?.answerDeadline, altoElLapizActive, laListaActive]);
 
   useEffect(() => {
     if (sessionCode.length !== 6) return;
@@ -196,6 +319,7 @@ export default function JoinPage() {
           setActivePhase(data.activePhase);
           if (data.activePhase === "test" && lastPhaseRef.current !== "test") {
             setAnswer("");
+            setMilOjosAnswers({ first: "", second: "" });
             setAnswerSent(false);
             setError("");
             setMessage("");
@@ -230,6 +354,9 @@ export default function JoinPage() {
 
         const test = data.activeTestData;
         setTestParticipationMode(readParticipationMode(test.participationMode));
+        const altoPrompt = readAltoElLapizPrompt(
+          `${typeof test.altoLetter === "string" ? test.altoLetter : "A"}\n${typeof test.altoTheme === "string" ? test.altoTheme : ""}`,
+        );
         setActiveTest({
           name: test.name || "Prueba activa",
           type: test.type || "",
@@ -249,9 +376,53 @@ export default function JoinPage() {
             ? test.pilotCorrectOption
             : null,
           pilotResponses: readMobilePilotResponses(test.pilotResponses),
+          isAltoElLapiz:
+            test.isAltoElLapiz === true || isAltoElLapizTest(test.name || ""),
+          isLaLista: test.isLaLista === true || isLaListaTest(test.name || ""),
+          isPasitoAPasito:
+            test.isPasitoAPasito === true ||
+            isPasitoAPasitoTest(test.name || ""),
+          pasitoClueIndex:
+            typeof test.pasitoClueIndex === "number"
+              ? test.pasitoClueIndex
+              : 0,
+          isLaUnion:
+            test.isLaUnion === true || isLaUnionTest(test.name || ""),
+          altoLetter: altoPrompt.letter,
+          altoTheme: altoPrompt.theme,
+          answerDeadline: readTimestampMillis(test.answerDeadline),
+          isWhatNext: test.isWhatNext === true || isWhatNextTest(test.name || ""),
+          whatNextStage:
+            test.whatNextStage === "question" ||
+            test.whatNextStage === "fullVideo"
+              ? test.whatNextStage
+              : "preview",
+          whatNextOptions: readWhatNextOptions(test.content || ""),
+          isMilOjos: isMilOjosTest(test.name || ""),
+          milOjosQuestions: readMilOjosQuestions(test.content || ""),
         });
         if (loadedTestIdRef.current !== nextTestId) {
           loadedTestIdRef.current = nextTestId;
+          lastPasitoClueRef.current =
+            typeof test.pasitoClueIndex === "number" ? test.pasitoClueIndex : 0;
+          setAnswer("");
+          setLaUnionAnswer(
+            writeLaUnionPairs({ A: "1", B: "2", C: "3", D: "4", E: "5" }),
+          );
+          setMilOjosAnswers({ first: "", second: "" });
+          setAnswerSent(false);
+          setError("");
+          setMessage("");
+        } else if (
+          (test.isPasitoAPasito === true ||
+            isPasitoAPasitoTest(test.name || "")) &&
+          lastPasitoClueRef.current !==
+            (typeof test.pasitoClueIndex === "number"
+              ? test.pasitoClueIndex
+              : 0)
+        ) {
+          lastPasitoClueRef.current =
+            typeof test.pasitoClueIndex === "number" ? test.pasitoClueIndex : 0;
           setAnswer("");
           setAnswerSent(false);
           setError("");
@@ -346,18 +517,73 @@ export default function JoinPage() {
 
   async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (whatNextActive && activeTest?.whatNextStage !== "question") {
+      setError("Espera a que el presentador muestre las opciones.");
+      return;
+    }
+    if (
+      (altoElLapizActive || laListaActive) &&
+      (!activeTest?.answerDeadline ||
+        Date.now() >= activeTest.answerDeadline)
+    ) {
+      setError("Se acabó el minuto. Ya no se pueden añadir palabras.");
+      return;
+    }
     if (orderingActive && orderingPlaybackIndex < orderingLetters.length) {
       setError("Espera a que se muestren los cinco fragmentos antes de enviar el orden.");
       return;
     }
-    const answerValue = orderingActive
+    if (orderingActive && !isCompleteLetterSequence(orderingAnswer)) {
+      setError("Ordena las cinco letras antes de enviar la respuesta.");
+      return;
+    }
+    const answerValue = milOjosActive
+      ? writeMilOjosResponse(milOjosAnswers)
+      : orderingActive
       ? orderingAnswer
+      : laUnionActive
+        ? laUnionAnswer
       : wordChainActive
         ? singleWord(answer)
         : answer.trim();
-    if (!answerValue || !sessionId || !auth.currentUser || answerSent || (participationMode === "team" && !joinedTeamId)) return;
+    if (
+      !answerValue ||
+      (milOjosActive &&
+        (!milOjosAnswers.first.trim() || !milOjosAnswers.second.trim())) ||
+      !sessionId ||
+      !auth.currentUser ||
+      (!laListaActive && answerSent) ||
+      (participationMode === "team" && !joinedTeamId)
+    ) return;
     if (participationMode === "team" && !isTeamCaptain) {
         setError("Solo el anfitrión designado puede responder en nombre del equipo.");
+      return;
+    }
+    if (
+      altoElLapizActive &&
+      !startsWithLetter(answerValue, activeTest?.altoLetter || "A")
+    ) {
+      setError(`La palabra debe empezar por ${activeTest?.altoLetter || "la letra indicada"}.`);
+      return;
+    }
+    if (whatNextActive && !isWhatNextOption(answerValue)) {
+      setError("Elige una opción entre A y D.");
+      return;
+    }
+    if (
+      unoArribaUnoAbajoActive &&
+      (!answerValue.trim() || !Number.isInteger(Number(answerValue)))
+    ) {
+      setError("Escribe un resultado numérico entero.");
+      return;
+    }
+    if (
+      priceGuessActive &&
+      (!answerValue.trim() ||
+        !Number.isFinite(Number(answerValue)) ||
+        Number(answerValue) < 0)
+    ) {
+      setError("Indica una cantidad válida, igual o superior a 0 €.");
       return;
     }
     if (mobilePilotActive && !isMobilePilotOption(answerValue)) {
@@ -372,11 +598,42 @@ export default function JoinPage() {
         authUid: auth.currentUser.uid,
         testId: activeTestId,
         teamId: joinedTeamId,
+        participantName: displayName.trim(),
         value: answerValue,
         submittedAt: serverTimestamp(),
         reviewed: false,
+        ...(pasitoAPasitoActive
+          ? { clueIndex: activeTest?.pasitoClueIndex ?? 0 }
+          : {}),
       };
-      if (participationMode === "team" && joinedTeamId) {
+      if (laListaActive) {
+        await addDoc(
+          collection(db, "sessions", sessionId, "answers"),
+          answerData,
+        );
+      } else if (altoElLapizActive) {
+        await setDoc(
+          doc(
+            db,
+            "sessions",
+            sessionId,
+            "answers",
+            `${activeTestId}_${auth.currentUser.uid}`,
+          ),
+          answerData,
+        );
+      } else if (pasitoAPasitoActive && joinedTeamId) {
+        await setDoc(
+          doc(
+            db,
+            "sessions",
+            sessionId,
+            "answers",
+            `${activeTestId}_p${activeTest?.pasitoClueIndex ?? 0}_${joinedTeamId}`,
+          ),
+          answerData,
+        );
+      } else if (participationMode === "team" && joinedTeamId) {
         await setDoc(
           doc(db, "sessions", sessionId, "answers", `${activeTestId}_${joinedTeamId}`),
           answerData,
@@ -384,10 +641,20 @@ export default function JoinPage() {
       } else {
         await addDoc(collection(db, "sessions", sessionId, "answers"), answerData);
       }
-      setAnswerSent(true);
-      setMessage(participationMode === "team"
-        ? "Respuesta de tu equipo enviada. Espera a que contesten los demás equipos."
-        : "Respuesta enviada. Espera la decisión del presentador.");
+      if (laListaActive) {
+        setAnswer("");
+        setError("");
+        setMessage("Palabra añadida.");
+      } else if (altoElLapizActive) {
+        setAnswerSent(true);
+        setError("");
+        setMessage("Respuesta enviada. Espera la revisión del presentador.");
+      } else {
+        setAnswerSent(true);
+        setMessage(participationMode === "team"
+          ? "Respuesta de tu equipo enviada. Espera a que contesten los demás equipos."
+          : "Respuesta enviada. Espera la decisión del presentador.");
+      }
     } catch (submitError) {
       console.error(submitError);
       const errorCode =
@@ -539,7 +806,7 @@ export default function JoinPage() {
         : "noshe-phase-transition";
   const imageGuess = isImageGuessTest(activeTest?.name || "");
   const movieEmojiActive = isMovieEmojiTest(activeTest?.name || "");
-  const phaseMediaUrl = orderingActive
+  const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive
     ? ""
     : movieEmojiActive
     ? activePhase === "solution"
@@ -552,7 +819,7 @@ export default function JoinPage() {
           ? activeTest?.logoSolutionImageUrl
           : ""
       : activeTest?.mediaUrl;
-  const phaseMediaName = orderingActive
+  const phaseMediaName = orderingActive || songGuessActive || whatNextActive
     ? ""
     : movieEmojiActive
     ? activeTest?.mediaName
@@ -566,13 +833,6 @@ export default function JoinPage() {
     .filter((entry) => entry.teamId)
     .filter((entry, index, list) => list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index)
     .slice(0, answerRevealIndex);
-  const orderingTeamAnswers = revealedAnswers
-    .filter((entry) => entry.testId === activeTestId && entry.teamId)
-    .sort((first, second) => first.submittedAt - second.submittedAt)
-    .filter(
-      (entry, index, list) =>
-        list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index,
-    );
   const liveTestScreen = joined && sessionStatus === "live" && activeTest !== null;
 
   return (
@@ -765,34 +1025,45 @@ export default function JoinPage() {
                 ? "border-[#173F32]/15 bg-white text-[#173F32]"
                 : "border-[#173F32]/10 bg-[#E8BE50] text-[#173F32]"
           }`}>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
-              {activePhase === "solution" ? "Solución" : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
-            </p>
-            <TestPresentationTitle
-              key={`${activeTestId}-${activePhase}`}
-              title={activeTest.name}
-              type={activeTest.type}
-              level="h2"
-              animate={Boolean(phaseTransitionClass)}
-              className="mt-2 text-2xl sm:text-3xl"
-            />
-            {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
-            {!activeTest.isMobilePilot && (
-              <p className="mt-3 w-fit rounded-full bg-[#173F32] px-4 py-2 text-sm font-black text-[#F6EEDC]">
-                {activeTest.points} {activeTest.points === 1 ? "punto" : "puntos"}
-              </p>
-            )}
-            {phaseMediaUrl && (
-              <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
-                {imageGuess || activeTest.mediaType.startsWith("image/") ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={phaseMediaUrl} alt={phaseMediaName || (activePhase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className="max-h-64 w-full rounded-lg object-contain" />
-                ) : activeTest.mediaType.startsWith("audio/") ? (
-                  <audio ref={(element) => { mediaRef.current = element; }} controls className="w-full" src={phaseMediaUrl} muted={mediaMuted} />
-                ) : (
-                  <video ref={(element) => { mediaRef.current = element; }} controls className="max-h-64 w-full rounded-lg" src={phaseMediaUrl} muted={mediaMuted} />
+            {!orderingActive && !songGuessActive && !milOjosActive && (
+              <>
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
+                  {activePhase === "solution" ? "Solución" : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
+                </p>
+                <TestPresentationTitle
+                  key={`${activeTestId}-${activePhase}`}
+                  title={activeTest.name}
+                  type={activeTest.type}
+                  level="h2"
+                  animate={Boolean(phaseTransitionClass)}
+                  className="mt-2 text-2xl sm:text-3xl"
+                />
+                {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
+                {!activeTest.isMobilePilot && (
+                  <p className="mt-3 w-fit rounded-full bg-[#173F32] px-4 py-2 text-sm font-black text-[#F6EEDC]">
+                    {geoGuessrActive
+                      ? "Hasta 3 puntos · calle 3 / barrio 2"
+                      : `${activeTest.points} ${activeTest.points === 1 ? "punto" : "puntos"}`}
+                  </p>
                 )}
-              </div>
+                {pasitoAPasitoActive && activePhase === "test" && (
+                  <p className="mt-3 text-sm font-black text-[#6F5A20]">
+                    Pista {activeTest.pasitoClueIndex + 1} · {activeTest.points} {activeTest.points === 1 ? "punto" : "puntos"} si aciertas
+                  </p>
+                )}
+                {phaseMediaUrl && (
+                  <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
+                    {imageGuess || activeTest.mediaType.startsWith("image/") ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={phaseMediaUrl} alt={phaseMediaName || (activePhase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className="max-h-64 w-full rounded-lg object-contain" />
+                    ) : activeTest.mediaType.startsWith("audio/") ? (
+                      <audio ref={(element) => { mediaRef.current = element; }} controls className="w-full" src={phaseMediaUrl} muted={mediaMuted} />
+                    ) : (
+                      <video ref={(element) => { mediaRef.current = element; }} controls className="max-h-64 w-full rounded-lg" src={phaseMediaUrl} muted={mediaMuted} />
+                    )}
+                  </div>
+                )}
+              </>
             )}
             {activePhase === "test" && mobilePilotActive && (
               <div className="mt-5 rounded-2xl bg-white/70 p-4">
@@ -818,7 +1089,45 @@ export default function JoinPage() {
                 )}
               </div>
             )}
-            {activePhase === "answers" && mobilePilotActive ? (
+            {altoElLapizActive && activePhase === "test" && (
+              <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-[#173F32] p-4 text-[#F6EEDC]">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-wider text-[#E8BE50]">
+                    Temática
+                  </p>
+                  <p className="mt-1 text-lg font-black">{activeTest.altoTheme}</p>
+                </div>
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#E8BE50] text-3xl font-black text-[#173F32]">
+                  {activeTest.altoLetter}
+                </span>
+                <p
+                  aria-live="polite"
+                  className={`min-w-[4rem] text-right text-2xl font-black ${
+                    altoSecondsRemaining === 0 ? "text-[#E77D62]" : ""
+                  }`}
+                >
+                  {Math.floor(altoSecondsRemaining / 60)}:
+                  {String(altoSecondsRemaining % 60).padStart(2, "0")}
+                </p>
+              </div>
+            )}
+            {laListaActive && activePhase === "test" && (
+              <p
+                aria-live="polite"
+                className={`mt-4 rounded-xl bg-[#173F32] p-4 text-center text-2xl font-black text-[#F6EEDC] ${
+                  altoSecondsRemaining === 0 ? "text-[#E77D62]" : ""
+                }`}
+              >
+                {Math.floor(altoSecondsRemaining / 60)}:
+                {String(altoSecondsRemaining % 60).padStart(2, "0")}
+              </p>
+            )}
+            {!orderingActive &&
+              !songGuessActive &&
+              !whatNextActive &&
+              !milOjosActive &&
+              !altoElLapizActive && (
+            activePhase === "answers" && mobilePilotActive ? (
               <div className="mt-5 space-y-3">
                 <h3 className="text-center text-lg font-black">Respuestas de los equipos</h3>
                 {visibleTeamAnswers.map((entry, index) => (
@@ -864,6 +1173,26 @@ export default function JoinPage() {
                   <p className="text-center text-sm text-[#829487]">Preparando las respuestas…</p>
                 )}
               </div>
+            ) : activePhase === "solution" && laUnionActive ? (
+              <div className="mt-5 grid grid-cols-5 gap-2">
+                {Object.entries(laUnionPairs).map(([letter, number]) => (
+                  <article key={letter} className="rounded-xl bg-white/70 p-3 text-center">
+                    <p className="text-sm font-black">{letter}</p>
+                    <p className="mt-1 text-xl font-black text-[#6F5A20]">{number || "—"}</p>
+                  </article>
+                ))}
+              </div>
+            ) : activePhase === "solution" && geoGuessrActive ? (
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <article className="rounded-xl bg-white/70 p-4 text-center">
+                  <p className="text-xs font-black uppercase tracking-wider text-[#829487]">Calle · 3 puntos</p>
+                  <p className="mt-2 text-xl font-black">{geoGuessrAnswers.street || "—"}</p>
+                </article>
+                <article className="rounded-xl bg-white/70 p-4 text-center">
+                  <p className="text-xs font-black uppercase tracking-wider text-[#829487]">Barrio · 2 puntos</p>
+                  <p className="mt-2 text-xl font-black">{geoGuessrAnswers.neighborhood || "—"}</p>
+                </article>
+              </div>
             ) : activePhase === "answers" && orderingActive ? null : (
               (wordChainActive || orderingActive) &&
               (activePhase === "test" || activePhase === "solution") ? (
@@ -889,35 +1218,66 @@ export default function JoinPage() {
                   {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content || (imageGuess ? defaultImageGuessPrompt(activeTest.name) : "") : activeTest.description}
                 </p>
               )
+            ))}
+
+            {whatNextActive &&
+              activePhase === "test" &&
+              activeTest.whatNextStage !== "question" && (
+                <p className="mt-5 rounded-xl bg-white/70 p-4 text-center text-sm font-bold">
+                  {activeTest.whatNextStage === "preview"
+                    ? "Mira el fragmento en la TV. El presentador abrirá las opciones después."
+                    : "Mira el vídeo completo en la TV. Las respuestas se mostrarán al terminar."}
+                </p>
+              )}
+            {(orderingActive || songGuessActive) && activePhase !== "test" && (
+              <p className="mt-5 rounded-xl bg-white/70 p-4 text-center text-sm font-bold">
+                {activePhase === "solution"
+                  ? "La solución se muestra en la TV."
+                  : activePhase === "answers"
+                    ? "Las respuestas se muestran en la TV."
+                    : "Espera a que el presentador empiece la prueba."}
+              </p>
+            )}
+            {milOjosActive && activePhase !== "test" && (
+              <p className="mt-5 rounded-xl bg-white/70 p-4 text-center text-sm font-bold">
+                Las respuestas y la puntuación se muestran en la TV.
+              </p>
             )}
 
-            {activePhase === "answers" && orderingActive && (
-              <div className="mt-5 space-y-3">
-                <h3 className="text-center text-lg font-black">
-                  Combinaciones de los equipos
-                </h3>
-                {orderingTeamAnswers.map((entry) => (
-                  <article
-                    key={entry.id}
-                    className="rounded-xl bg-white/70 p-3 text-center"
-                  >
-                    <p className="mb-2 text-sm font-black">
-                      {teams.find((team) => team.id === entry.teamId)?.name || "Equipo"}
-                    </p>
-                    <LetterSequencePresentation
-                      value={entry.value}
-                      className="text-lg"
-                    />
-                  </article>
-                ))}
-                {orderingTeamAnswers.length === 0 && (
-                  <p className="text-center text-sm">Todavía no hay respuestas.</p>
-                )}
-              </div>
-            )}
-
-            {activePhase === "test" && participationMode !== "oral" && (
+            {activePhase === "test" &&
+              participationMode !== "oral" &&
+              (!whatNextActive || activeTest.whatNextStage === "question") && (
               <form onSubmit={submitAnswer} className="mt-5">
+                {altoElLapizActive && (
+                  <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
+                    Cada participante envía una sola palabra. Al llegar a 0:00 se cierra la ronda.
+                  </p>
+                )}
+                {laListaActive && (
+                  <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
+                    Añade una palabra cada vez. Al llegar a 0:00 se cerrará la ronda.
+                  </p>
+                )}
+                {songGuessActive && (
+                  <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
+                    Escucha el fragmento en la TV y escribe el título de la canción.
+                  </p>
+                )}
+                {unoArribaUnoAbajoActive && (
+                  <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
+                    Se acepta el resultado exacto, uno por encima o uno por debajo.
+                  </p>
+                )}
+                {geoGuessrActive && (
+                  <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
+                    Calle correcta: 3 puntos · barrio correcto: 2 puntos.
+                  </p>
+                )}
+                {priceGuessActive && (
+                  <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
+                    Escribe la cifra más alta que creas posible sin pasarte.
+                  </p>
+                )}
                 {orderingActive && orderingPlaybackIndex < orderingLetters.length && (
                   <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
                     Escucha los cinco fragmentos. El orden se habilitará cuando aparezca el mosaico de repaso.
@@ -939,6 +1299,59 @@ export default function JoinPage() {
                     <p className="mt-2 text-sm font-bold normal-case tracking-normal">
                       Elige una de las cuatro opciones para practicar.
                     </p>
+                  ) : milOjosActive ? (
+                    <div className="mt-3 space-y-3">
+                      {(["first", "second"] as const).map((question, index) => (
+                        <div key={question}>
+                          <p className="text-sm font-black normal-case tracking-normal text-[#173F32]">
+                            {index + 1}. {activeTest.milOjosQuestions[question]}
+                          </p>
+                          <input
+                            required
+                            value={milOjosAnswers[question]}
+                            onChange={(event) =>
+                              setMilOjosAnswers((previous) => ({
+                                ...previous,
+                                [question]: event.target.value,
+                              }))
+                            }
+                            disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                            placeholder={`Respuesta ${index + 1}`}
+                            className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : whatNextActive ? (
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      {WHAT_NEXT_OPTIONS.map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          aria-pressed={answer === option}
+                          onClick={() => setAnswer(option)}
+                          disabled={answerSent || !isTeamCaptain}
+                          className={`rounded-xl px-5 py-4 text-2xl font-black text-white disabled:opacity-40 ${
+                            answer === option ? "bg-[#E77D62]" : "bg-[#173F32]"
+                          }`}
+                        >
+                          {option}
+                          <span className="mt-1 block text-xs font-bold">
+                            {whatNextOptions[option]}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : altoElLapizActive || laListaActive ? (
+                    <input
+                      required
+                      type="text"
+                      value={answer}
+                      onChange={(event) => setAnswer(event.target.value)}
+                      disabled={answerSent || altoSecondsRemaining === 0 || (laListaActive && !isTeamCaptain)}
+                      placeholder={laListaActive ? "Añade una palabra de la temática..." : `Palabra que empiece por ${activeTest.altoLetter}...`}
+                      className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
+                    />
                   ) : orderingActive ? (
                     <>
                       <span className="mb-3 mt-2 block text-xs font-bold normal-case tracking-normal text-[#D7E1D8]">
@@ -961,6 +1374,41 @@ export default function JoinPage() {
                         className="mt-4 text-xl"
                       />
                     </>
+                  ) : laUnionActive ? (
+                    <>
+                      <p className="mt-2 text-xs font-bold normal-case tracking-normal">
+                        Arrastra los números o usa las flechas para colocarlos junto a su letra.
+                      </p>
+                      <LaUnionInput
+                        key={activeTestId}
+                        value={laUnionAnswer}
+                        disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                        onChange={setLaUnionAnswer}
+                      />
+                    </>
+                  ) : priceGuessActive ? (
+                    <input
+                      required
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={answer}
+                      onChange={(event) => setAnswer(event.target.value)}
+                      disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                      placeholder="Tu estimación en euros..."
+                      className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
+                    />
+                  ) : unoArribaUnoAbajoActive ? (
+                    <input
+                      required
+                      type="number"
+                      step="1"
+                      value={answer}
+                      onChange={(event) => setAnswer(event.target.value)}
+                      disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                      placeholder="Escribe un número entero..."
+                      className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
+                    />
                   ) : wordChainActive ? (
                     <input
                       required
@@ -979,18 +1427,45 @@ export default function JoinPage() {
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
                       disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
-                      placeholder="Escribe tu respuesta..."
+                      placeholder={songGuessActive ? "Escribe el nombre de la canción..." : "Escribe tu respuesta..."}
                       className="mt-2 min-h-24 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
                   )}
                 </label>
                 <button
                   type="submit"
-                  disabled={busy || answerSent || !answer.trim() || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                  disabled={busy || (answerSent && !laListaActive) || !isAnswerReady || ((altoElLapizActive || laListaActive) && altoSecondsRemaining === 0) || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                   className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                 >
-                  {answerSent ? "Respuesta enviada" : busy ? "Enviando..." : "Enviar respuesta"}
+                  {laListaActive
+                    ? busy
+                      ? "Añadiendo..."
+                      : altoSecondsRemaining === 0
+                        ? "Tiempo terminado"
+                        : "+ Añadir palabra"
+                    : altoElLapizActive
+                    ? answerSent
+                      ? "Respuesta enviada"
+                      : busy
+                        ? "Enviando..."
+                        : altoSecondsRemaining === 0
+                          ? "Tiempo terminado"
+                          : "Enviar respuesta"
+                    : answerSent
+                      ? "Respuesta enviada"
+                      : busy
+                        ? "Enviando..."
+                        : whatNextActive
+                          ? "Enviar opción"
+                          : milOjosActive
+                            ? "Enviar las dos respuestas"
+                          : "Enviar respuesta"}
                 </button>
+                {(altoElLapizActive || laListaActive) && message && (
+                  <p role="status" className="mt-2 text-center text-xs font-bold text-[#37664B]">
+                    {message}
+                  </p>
+                )}
               </form>
             )}
             {activePhase === "test" && participationMode === "oral" && (

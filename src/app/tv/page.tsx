@@ -17,21 +17,50 @@ import { LetterSequencePresentation } from "@/components/LetterSequencePresentat
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
 import {
+  WHAT_NEXT_OPTIONS,
+  isAltoElLapizTest,
+  isAlPieDeLaLetraTest,
   defaultImageGuessPrompt,
   isImageGuessTest,
+  isGeoGuessrTest,
+  isElPrecioJustoTest,
+  isLaListaTest,
+  isLaUnionTest,
+  isMilOjosTest,
   isMovieEmojiTest,
   isOrderingTest,
+  isWhatNextOption,
+  isWhatNextTest,
+  isSongGuessTest,
   isMobilePilotOption,
   MOBILE_PILOT_OPTIONS,
   MOBILE_PILOT_QUESTION,
   MOBILE_PILOT_TEST_ID,
   orderingLetters,
   readMobilePilotResponses,
+  readMilOjosQuestions,
+  readMilOjosResponse,
+  readMilOjosSolutions,
+  readGeoGuessrAnswers,
+  readPriceImages,
+  closestPriceGuessTeamIds,
+  readLaUnionPairs,
   readOrderingItems,
+  readAltoElLapizPrompt,
   readTestPoints,
+  readTimestampMillis,
+  readWhatNextOptions,
   isWordChainTest,
 } from "@/lib/domain";
-import type { MobilePilotOption, MobilePilotResponse, OrderingVideo } from "@/lib/domain";
+import type {
+  AltoElLapizLetter,
+  MobilePilotOption,
+  MobilePilotResponse,
+  OrderingVideo,
+  PriceImage,
+  LaUnionPairs,
+  WhatNextOptions,
+} from "@/lib/domain";
 
 type SessionStatus = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
@@ -138,12 +167,13 @@ export default function TvPage() {
   const [backgroundMusicUrl, setBackgroundMusicUrl] = useState("");
   const [backgroundMusicEnabled, setBackgroundMusicEnabled] = useState(false);
   const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(true);
+  const [currentTime, setCurrentTime] = useState(0);
   const mediaRef = useRef<HTMLMediaElement>(null);
   const backgroundMusicRef = useRef<HTMLAudioElement>(null);
   const previousPhaseRef = useRef<Phase | null>(null);
   const autoConnectStartedRef = useRef("");
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
-  const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; submittedAt: number }[]>([]);
+  const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; participantName: string; submittedAt: number }[]>([]);
   const [test, setTest] = useState<{
     name: string;
     type: string;
@@ -159,9 +189,28 @@ export default function TvPage() {
     logoSolutionImageUrl: string;
     logoSolutionImageName: string;
     orderingItems: OrderingVideo[];
+    isAltoElLapiz: boolean;
+    isLaLista: boolean;
+    altoLetter: AltoElLapizLetter;
+    altoTheme: string;
+    answerDeadline: number;
+    isWhatNext: boolean;
+    whatNextStage: "preview" | "question" | "fullVideo";
+    whatNextPreviewUrl: string;
+    whatNextPreviewName: string;
+    whatNextPreviewType: string;
+    whatNextOptions: WhatNextOptions;
     isMobilePilot: boolean;
     pilotCorrectOption: MobilePilotOption | null;
     pilotResponses: MobilePilotResponse[];
+    isMilOjos: boolean;
+    isAlPieDeLaLetra: boolean;
+    karaokeStage: boolean;
+    isElPrecioJusto: boolean;
+    priceItems: PriceImage[];
+    priceTotal: number | null;
+    isLaUnion: boolean;
+    laUnionPairs: LaUnionPairs;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -218,6 +267,9 @@ export default function TvPage() {
           setTest(null);
           return;
         }
+        const altoPrompt = readAltoElLapizPrompt(
+          `${typeof activeTest.altoLetter === "string" ? activeTest.altoLetter : "A"}\n${typeof activeTest.altoTheme === "string" ? activeTest.altoTheme : ""}`,
+        );
         setTest({
           name: activeTest.name || "Prueba activa",
           type: activeTest.type || "",
@@ -233,11 +285,48 @@ export default function TvPage() {
           logoSolutionImageUrl: activeTest.logoSolutionImageUrl || "",
           logoSolutionImageName: activeTest.logoSolutionImageName || "",
           orderingItems: readOrderingItems(activeTest.orderingItems),
+          isAltoElLapiz:
+            activeTest.isAltoElLapiz === true ||
+            isAltoElLapizTest(activeTest.name || ""),
+          isLaLista:
+            activeTest.isLaLista === true || isLaListaTest(activeTest.name || ""),
+          altoLetter: altoPrompt.letter,
+          altoTheme: altoPrompt.theme,
+          answerDeadline: readTimestampMillis(activeTest.answerDeadline),
+          isWhatNext:
+            activeTest.isWhatNext === true || isWhatNextTest(activeTest.name || ""),
+          whatNextStage:
+            activeTest.whatNextStage === "question" ||
+            activeTest.whatNextStage === "fullVideo"
+              ? activeTest.whatNextStage
+              : "preview",
+          whatNextPreviewUrl: activeTest.whatNextPreviewUrl || "",
+          whatNextPreviewName: activeTest.whatNextPreviewName || "",
+          whatNextPreviewType: activeTest.whatNextPreviewType || "",
+          whatNextOptions: readWhatNextOptions(activeTest.content || ""),
           isMobilePilot: activeTest.isMobilePilot === true || data.activeTestId === MOBILE_PILOT_TEST_ID,
           pilotCorrectOption: isMobilePilotOption(activeTest.pilotCorrectOption)
             ? activeTest.pilotCorrectOption
             : null,
           pilotResponses: readMobilePilotResponses(activeTest.pilotResponses),
+          isMilOjos: activeTest.isMilOjos === true || isMilOjosTest(activeTest.name || ""),
+          isAlPieDeLaLetra:
+            activeTest.isAlPieDeLaLetra === true ||
+            isAlPieDeLaLetraTest(activeTest.name || ""),
+          karaokeStage: activeTest.karaokeStage === true,
+          isElPrecioJusto:
+            activeTest.isElPrecioJusto === true ||
+            isElPrecioJustoTest(activeTest.name || ""),
+          priceItems: readPriceImages(activeTest.priceItems),
+          priceTotal:
+            typeof activeTest.priceTotal === "number" &&
+            Number.isFinite(activeTest.priceTotal)
+              ? activeTest.priceTotal
+              : null,
+          isLaUnion:
+            activeTest.isLaUnion === true ||
+            isLaUnionTest(activeTest.name || ""),
+          laUnionPairs: readLaUnionPairs(activeTest.solution || ""),
         });
       },
       () => setError("Se perdió la conexión con la sesión."),
@@ -280,6 +369,7 @@ export default function TvPage() {
               testId: answer.data().testId || "",
               value: answer.data().value || "",
               teamId: answer.data().teamId || null,
+              participantName: answer.data().participantName || "",
               submittedAt: answer.data().submittedAt?.toMillis?.() || 0,
             }))
             .sort((first, second) => first.submittedAt - second.submittedAt),
@@ -292,6 +382,26 @@ export default function TvPage() {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
     if (backgroundMusicRef.current) backgroundMusicRef.current.volume = mediaVolume;
   }, [mediaVolume, test?.mediaUrl, orderingPlaybackIndex]);
+
+  useEffect(() => {
+    if (
+      phase !== "test" ||
+      (!test?.isAltoElLapiz && !test?.isLaLista) ||
+      !test.answerDeadline
+    ) {
+      return;
+    }
+
+    const initialUpdate = window.setTimeout(
+      () => setCurrentTime(Date.now()),
+      0,
+    );
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 1000);
+    return () => {
+      window.clearTimeout(initialUpdate);
+      window.clearInterval(timer);
+    };
+  }, [phase, test?.answerDeadline, test?.isAltoElLapiz, test?.isLaLista]);
 
   useEffect(() => {
     const previousPhase = previousPhaseRef.current;
@@ -411,19 +521,68 @@ export default function TvPage() {
   const movieEmojiTest = isMovieEmojiTest(test?.name || "");
   const wordChainTest = isWordChainTest(test?.name || "");
   const orderingTest = isOrderingTest(test?.name || "");
+  const altoElLapizTest =
+    test?.isAltoElLapiz === true || isAltoElLapizTest(test?.name || "");
+  const laListaTest = test?.isLaLista === true || isLaListaTest(test?.name || "");
+  const whatNextTest =
+    test?.isWhatNext === true || isWhatNextTest(test?.name || "");
+  const songGuessTest = isSongGuessTest(test?.name || "");
+  const alPieDeLaLetraTest = test?.isAlPieDeLaLetra === true;
+  const milOjosTest = test?.isMilOjos === true;
+  const geoGuessrTest = isGeoGuessrTest(test?.name || "");
+  const geoGuessrAnswers = readGeoGuessrAnswers(test?.solution || "");
+  const elPrecioJustoTest = test?.isElPrecioJusto === true;
+  const laUnionTest = test?.isLaUnion === true;
+  const laUnionPairs = test?.laUnionPairs;
+  const priceWinnerTeamIds =
+    test?.priceTotal === null || test?.priceTotal === undefined
+      ? []
+      : closestPriceGuessTeamIds(
+          answers.filter((answer) => answer.testId === activeTestId),
+          test.priceTotal,
+        );
   const isMobilePilot = test?.isMobilePilot === true;
+  const altoSecondsRemaining = altoElLapizTest || laListaTest
+    ? Math.max(0, Math.ceil(((test?.answerDeadline || 0) - currentTime) / 1000))
+    : 0;
+  const whatNextOptions = test?.whatNextOptions || {
+    A: "",
+    B: "",
+    C: "",
+    D: "",
+  };
+  const milOjosQuestions = readMilOjosQuestions(test?.content || "");
+  const milOjosSolutions = readMilOjosSolutions(test?.solution || "");
+  const correctWhatNextOption =
+    isWhatNextOption(test?.solution || "") ? test?.solution : null;
   const phaseContent =
-    phase === "solution"
+    (milOjosTest && (phase === "test" || phase === "solution"))
+      ? ""
+      : (geoGuessrTest && phase === "solution")
+        ? ""
+      : (laUnionTest && phase === "solution")
+        ? ""
+      : phase === "solution"
       ? test?.solution
+      : phase === "test" && (altoElLapizTest || laListaTest || whatNextTest)
+        ? ""
       : phase === "test"
         ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.name || "") : "")
         : test?.description;
-  const phaseMediaUrl = orderingTest
+  const phaseMediaUrl = orderingTest || whatNextTest
     ? ""
+    : milOjosTest
+      ? phase === "test"
+        ? test?.mediaUrl
+        : ""
     : movieEmojiTest
     ? phase === "solution"
       ? test?.mediaUrl
       : ""
+    : songGuessTest
+      ? phase === "test"
+        ? test?.mediaUrl
+        : ""
     : imageGuess
       ? phase === "test"
         ? test?.logoMysteryImageUrl
@@ -431,7 +590,7 @@ export default function TvPage() {
           ? test?.logoSolutionImageUrl
           : ""
       : test?.mediaUrl;
-  const phaseMediaName = orderingTest
+  const phaseMediaName = orderingTest || whatNextTest
     ? ""
     : movieEmojiTest
     ? test?.mediaName
@@ -452,6 +611,12 @@ export default function TvPage() {
       (answer, index, list) =>
         list.findIndex((entry) => entry.teamId === answer.teamId) === index,
     );
+  const teamAnswers = teams.map((team) => ({
+    ...team,
+    submittedValues: answers
+      .filter((answer) => answer.testId === activeTestId && answer.teamId === team.id)
+      .map((answer) => answer.value),
+  }));
   const mainTextColor = isLightColor(design.primaryColor) ? "#173F32" : "#F6EEDC";
   const mutedTextColor = mainTextColor === "#173F32" ? "rgba(23,63,50,0.7)" : "rgba(246,238,220,0.72)";
   const softPanelColor = mainTextColor === "#173F32" ? "rgba(23,63,50,0.08)" : "rgba(255,255,255,0.1)";
@@ -701,6 +866,94 @@ export default function TvPage() {
               {test.points} {test.points === 1 ? "punto" : "puntos"}
             </p>
           )}
+          {phase === "test" && altoElLapizTest && (
+            <div
+              className="mx-auto mt-8 grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-center gap-5 rounded-[2rem] p-6 md:p-10"
+              style={{ backgroundColor: softPanelColor }}
+            >
+              <div className="text-left">
+                <p className="text-sm font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
+                  Temática
+                </p>
+                <p className="mt-2 text-3xl font-black md:text-5xl">
+                  {test.altoTheme}
+                </p>
+              </div>
+              <span
+                className="flex h-24 w-24 items-center justify-center rounded-3xl text-6xl font-black text-[#173F32] md:h-36 md:w-36 md:text-8xl"
+                style={{ backgroundColor: design.accentColor }}
+              >
+                {test.altoLetter}
+              </span>
+              <div
+                aria-live="polite"
+                className={`text-right text-4xl font-black md:text-6xl ${
+                  altoSecondsRemaining === 0 ? "text-[#E77D62]" : ""
+                }`}
+              >
+                {Math.floor(altoSecondsRemaining / 60)}:
+                {String(altoSecondsRemaining % 60).padStart(2, "0")}
+              </div>
+            </div>
+          )}
+          {phase === "test" && laListaTest && (
+            <div
+              className="mx-auto mt-8 flex w-full max-w-4xl items-center justify-between gap-5 rounded-[2rem] p-6 md:p-10"
+              style={{ backgroundColor: softPanelColor }}
+            >
+              <div>
+                <p className="text-sm font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
+                  Temática
+                </p>
+                <p className="mt-2 text-3xl font-black md:text-5xl">{test.content}</p>
+              </div>
+              <div
+                aria-live="polite"
+                className={`shrink-0 text-4xl font-black md:text-6xl ${
+                  altoSecondsRemaining === 0 ? "text-[#E77D62]" : ""
+                }`}
+              >
+                {Math.floor(altoSecondsRemaining / 60)}:
+                {String(altoSecondsRemaining % 60).padStart(2, "0")}
+              </div>
+            </div>
+          )}
+          {phase === "test" && whatNextTest && (
+            <div className="mx-auto mt-8 w-full max-w-6xl">
+              {test.whatNextStage === "question" ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {WHAT_NEXT_OPTIONS.map((option) => (
+                    <article
+                      key={option}
+                      className="rounded-2xl p-5 text-left text-xl font-black md:p-7 md:text-3xl"
+                      style={{ backgroundColor: softPanelColor }}
+                    >
+                      <span className="mr-3 inline-flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-[#173F32]" style={{ backgroundColor: design.accentColor }}>
+                        {option}
+                      </span>
+                      {whatNextOptions[option]}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-[2rem] p-5 md:p-8" style={{ backgroundColor: softPanelColor }}>
+                  <p className="mb-4 text-lg font-black md:text-2xl">
+                    {test.whatNextStage === "preview" ? "Fragmento" : "Vídeo completo"}
+                  </p>
+                  <video
+                    key={`${activeTestId}-${test.whatNextStage}`}
+                    ref={(element) => { mediaRef.current = element; }}
+                    src={test.whatNextStage === "preview" ? test.whatNextPreviewUrl : test.mediaUrl}
+                    autoPlay
+                    controls
+                    playsInline
+                    muted={mediaMuted}
+                    className="mx-auto max-h-[62vh] w-full rounded-2xl bg-black object-contain"
+                  />
+                </div>
+              )}
+            </div>
+          )}
           {phase === "test" && orderingTest && (
             orderingPlaybackIndex < test.orderingItems.length ? (
               (() => {
@@ -790,7 +1043,18 @@ export default function TvPage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
               ) : test.mediaType.startsWith("audio/") ? (
-                <audio ref={(element) => { mediaRef.current = element; }} controls className="mx-auto w-full max-w-2xl" src={phaseMediaUrl} muted={mediaMuted} />
+                    <audio
+                      ref={(element) => { mediaRef.current = element; }}
+                      controls
+                      autoPlay={
+                        songGuessTest ||
+                        (alPieDeLaLetraTest &&
+                          (phase === "test" || test.karaokeStage))
+                      }
+                      className="mx-auto w-full max-w-2xl"
+                      src={phaseMediaUrl}
+                      muted={mediaMuted}
+                    />
               ) : (
                 <video ref={(element) => { mediaRef.current = element; }} controls className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={phaseMediaUrl} muted={mediaMuted} />
               )}
@@ -861,6 +1125,134 @@ export default function TvPage() {
                 </p>
               </div>
             </div>
+          ) : phase === "answers" && alPieDeLaLetraTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Frases propuestas</h2>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {answers
+                  .filter((answer) => answer.testId === activeTestId)
+                  .map((answer) => (
+                    <article key={answer.id} className="rounded-2xl bg-black/10 p-4">
+                      <p className="text-sm font-bold">
+                        {teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}
+                      </p>
+                      <p className="mt-2 text-lg font-black">{answer.value}</p>
+                    </article>
+                  ))}
+              </div>
+              {answers.filter((answer) => answer.testId === activeTestId).length === 0 && (
+                <p className="mt-5 text-center text-lg">Aún no hay respuestas.</p>
+              )}
+            </div>
+          ) : phase === "test" && laUnionTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-6`}>
+              <article className="rounded-3xl px-6 py-7" style={phasePanelStyle}>
+                <h2 className="text-center text-2xl font-black">Letras</h2>
+                <div className="mt-5 grid grid-cols-5 gap-2">
+                  {["A", "B", "C", "D", "E"].map((letter) => (
+                    <span key={letter} className="rounded-xl bg-black/10 py-4 text-2xl font-black">{letter}</span>
+                  ))}
+                </div>
+              </article>
+              <article className="rounded-3xl px-6 py-7" style={phasePanelStyle}>
+                <h2 className="text-center text-2xl font-black">Números</h2>
+                <div className="mt-5 grid grid-cols-5 gap-2">
+                  {["1", "2", "3", "4", "5"].map((number) => (
+                    <span key={number} className="rounded-xl bg-black/10 py-4 text-2xl font-black">{number}</span>
+                  ))}
+                </div>
+              </article>
+            </div>
+          ) : phase === "answers" && laUnionTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl rounded-3xl px-8 py-8`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Relaciones de cada equipo</h2>
+              <div className="mt-6 grid gap-4 md:grid-cols-2">
+                {answers.filter((answer) => answer.testId === activeTestId).map((answer) => (
+                  <article key={answer.id} className="rounded-2xl bg-black/10 p-4">
+                    <h3 className="text-lg font-black">
+                      {teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}
+                    </h3>
+                    <div className="mt-3 grid grid-cols-5 gap-1 text-center text-sm font-black">
+                      {Object.entries(readLaUnionPairs(answer.value)).map(([letter, number]) => (
+                        <span key={letter} className="rounded-lg bg-white/20 p-2">{letter}→{number || "—"}</span>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              {answers.filter((answer) => answer.testId === activeTestId).length === 0 && (
+                <p className="mt-5 text-center text-lg">Aún no hay respuestas.</p>
+              )}
+            </div>
+          ) : phase === "solution" && laUnionTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black">Uniones correctas</h2>
+              <div className="mt-6 grid grid-cols-5 gap-3">
+                {Object.entries(laUnionPairs || {}).map(([letter, number]) => (
+                  <article key={letter} className="rounded-2xl bg-black/10 p-4 text-center">
+                    <p className="text-sm font-black">{letter}</p>
+                    <p className="mt-2 text-3xl font-black" style={{ color: design.accentColor }}>{number}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ) : phase === "test" && elPrecioJustoTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-8 grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-3`}>
+              {test.priceItems.map((item, index) => (
+                <article key={`${item.mediaUrl}-${index}`} className="overflow-hidden rounded-2xl bg-black/10 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.mediaUrl}
+                    alt={item.mediaName || `Producto ${index + 1}`}
+                    className="h-36 w-full rounded-xl object-contain md:h-48"
+                  />
+                </article>
+              ))}
+            </div>
+          ) : phase === "answers" && elPrecioJustoTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Estimaciones recibidas</h2>
+              <div className="mt-7 grid gap-3 sm:grid-cols-2">
+                {answers
+                  .filter((answer) => answer.testId === activeTestId && answer.teamId)
+                  .map((answer) => (
+                    <article key={answer.id} className="flex items-center justify-between gap-4 rounded-2xl bg-black/10 p-4">
+                      <span className="text-lg font-black">
+                        {teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}
+                      </span>
+                      <span className="text-2xl font-black">{answer.value} €</span>
+                    </article>
+                  ))}
+              </div>
+              {answers.filter((answer) => answer.testId === activeTestId && answer.teamId).length === 0 && (
+                <p className="mt-6 text-center text-xl">Aún no hay estimaciones.</p>
+              )}
+            </div>
+          ) : phase === "solution" && elPrecioJustoTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8`} style={phasePanelStyle}>
+              <p className="text-center text-lg font-bold">El precio total era</p>
+              <p className="mt-3 text-center text-6xl font-black md:text-8xl" style={{ color: design.accentColor }}>
+                {test.priceTotal === null
+                  ? "—"
+                  : new Intl.NumberFormat("es-ES", {
+                      style: "currency",
+                      currency: "EUR",
+                    }).format(test.priceTotal)}
+              </p>
+              <div className="mt-8 border-t border-current/15 pt-6">
+                <p className="text-center text-sm font-black uppercase tracking-wider">Ganador{priceWinnerTeamIds.length === 1 ? "" : "es"}</p>
+                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                  {priceWinnerTeamIds.map((teamId) => (
+                    <span key={teamId} className="rounded-full bg-black/10 px-5 py-3 text-lg font-black">
+                      {teams.find((team) => team.id === teamId)?.name || "Equipo"}
+                    </span>
+                  ))}
+                </div>
+                {priceWinnerTeamIds.length === 0 && (
+                  <p className="mt-3 text-center text-lg">Ningún equipo se quedó por debajo del total.</p>
+                )}
+              </div>
+            </div>
           ) : phase === "answers" && orderingTest ? (
             <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">
@@ -888,6 +1280,91 @@ export default function TvPage() {
                 </p>
               )}
             </div>
+          ) : phase === "test" && milOjosTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-8 grid max-w-4xl gap-4 text-left md:grid-cols-2`}>
+              {([milOjosQuestions.first, milOjosQuestions.second] as const).map((question, index) => (
+                <article key={index} className="rounded-2xl bg-black/10 p-5">
+                  <p className="text-sm font-black uppercase tracking-wider" style={{ color: design.accentColor }}>
+                    Pregunta {index + 1}
+                  </p>
+                  <p className="mt-2 text-xl font-black md:text-2xl">{question}</p>
+                </article>
+              ))}
+            </div>
+          ) : phase === "answers" && milOjosTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas recibidas</h2>
+              <div className="mt-7 grid gap-4 md:grid-cols-2">
+                {answers.filter((answer) => answer.testId === activeTestId).map((answer) => {
+                  const response = readMilOjosResponse(answer.value);
+                  return (
+                    <article key={answer.id} className="rounded-2xl bg-black/10 p-5">
+                      <h3 className="text-xl font-black">
+                        {teams.find((team) => team.id === answer.teamId)?.name ||
+                          (answer.teamId ? "Equipo" : "Participante")}
+                      </h3>
+                      <p className="mt-3 text-lg"><strong>1.</strong> {response.first || "—"}</p>
+                      <p className="mt-2 text-lg"><strong>2.</strong> {response.second || "—"}</p>
+                    </article>
+                  );
+                })}
+                {answers.filter((answer) => answer.testId === activeTestId).length === 0 && (
+                  <p className="mt-6 text-center text-xl md:col-span-2">Aún no hay respuestas.</p>
+                )}
+              </div>
+            </div>
+          ) : phase === "solution" && milOjosTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 grid max-w-4xl gap-4 text-left md:grid-cols-2`}>
+              {[milOjosSolutions.first, milOjosSolutions.second].map((solution, index) => (
+                <article key={index} className="rounded-2xl px-6 py-5" style={phasePanelStyle}>
+                  <p className="text-sm font-black uppercase tracking-wider" style={{ color: design.accentColor }}>
+                    Respuesta {index + 1}
+                  </p>
+                  <p className="mt-2 text-2xl font-black md:text-3xl">{solution}</p>
+                </article>
+              ))}
+            </div>
+          ) : phase === "answers" && altoElLapizTest ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los participantes</h2>
+              <div className="mt-7 grid gap-3 md:grid-cols-2">
+                {answers.filter((answer) => answer.testId === activeTestId).map((answer) => (
+                  <article key={answer.id} className="rounded-2xl bg-black/10 p-4">
+                    <p className="text-sm font-bold">{answer.participantName || "Participante"} · {teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}</p>
+                    <p className="mt-2 text-xl font-black">{answer.value}</p>
+                  </article>
+                ))}
+                {answers.filter((answer) => answer.testId === activeTestId).length === 0 && (
+                  <p className="mt-6 text-center text-xl md:col-span-2">Aún no hay respuestas.</p>
+                )}
+              </div>
+            </div>
+          ) : phase === "answers" && (whatNextTest || laListaTest) ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
+              <h2 className="text-center text-3xl font-black md:text-5xl">
+                Respuestas de los equipos
+              </h2>
+              <div className="mt-7 grid gap-4 md:grid-cols-2">
+                {teamAnswers.map((team) => (
+                  <article key={team.id} className="rounded-2xl bg-black/10 p-5">
+                    <h3 className="text-xl font-black">{team.name}</h3>
+                    {team.submittedValues.length > 0 ? (
+                      <ul className="mt-3 space-y-2 text-lg font-bold">
+                        {team.submittedValues.map((value, index) => (
+                          <li key={`${team.id}-${index}`}>
+                            {whatNextTest && isWhatNextOption(value)
+                              ? `${value} — ${whatNextOptions[value]}`
+                              : value}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-3 text-sm">Sin respuesta.</p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </div>
           ) : phase === "answers" && imageGuess ? (
             <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl px-8 py-8 text-left`} style={phasePanelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los equipos</h2>
@@ -914,8 +1391,32 @@ export default function TvPage() {
             <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
               <LetterSequencePresentation
                 value={test.solution}
+                orderingItems={test.orderingItems}
                 className="text-4xl md:text-6xl"
               />
+            </div>
+          ) : whatNextTest && phase === "solution" ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12`} style={phasePanelStyle}>
+              <p className="text-2xl font-bold md:text-4xl">La respuesta correcta era</p>
+              <p className="mt-4 text-6xl font-black md:text-8xl" style={{ color: design.accentColor }}>
+                {correctWhatNextOption || "—"}
+              </p>
+              {isWhatNextOption(correctWhatNextOption) && (
+                <p className="mt-4 text-2xl font-black md:text-4xl">
+                  {whatNextOptions[correctWhatNextOption]}
+                </p>
+              )}
+            </div>
+          ) : geoGuessrTest && phase === "solution" ? (
+            <div className={`${phaseTransitionClass} mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2`}>
+              <article className="rounded-3xl px-6 py-7 text-center" style={phasePanelStyle}>
+                <p className="text-sm font-black uppercase tracking-wider" style={{ color: design.accentColor }}>Calle · 3 puntos</p>
+                <p className="mt-3 text-3xl font-black md:text-5xl">{geoGuessrAnswers.street || "—"}</p>
+              </article>
+              <article className="rounded-3xl px-6 py-7 text-center" style={phasePanelStyle}>
+                <p className="text-sm font-black uppercase tracking-wider" style={{ color: design.accentColor }}>Barrio · 2 puntos</p>
+                <p className="mt-3 text-3xl font-black md:text-5xl">{geoGuessrAnswers.neighborhood || "—"}</p>
+              </article>
             </div>
           ) : phaseContent ? (
             <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
