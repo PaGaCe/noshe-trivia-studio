@@ -405,12 +405,14 @@ export function TestEditorView({
             </label>
             <button type="button" onClick={onOpenMedia} className="text-sm font-bold underline">Abrir biblioteca multimedia</button>
           </div>
-          <div>
+          <div data-presentation-root>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold">Vista previa de introducción</p>
               <PresentationPlayback
+                key={`${editingTestName}-${editingPresentation.soundMode}-${editingPresentation.soundUrl}-${editingPresentation.animation}`}
                 title={editingTestName}
                 settings={editingPresentation}
+                animate={editingPresentation.animation !== "ninguna"}
                 onReplay={() => setPresentationReplay((value) => value + 1)}
               />
             </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { PRESENTATION_WORD_SWAP } from "@/lib/presentation-scenes";
 
 /** Swap measured word positions without hiding the text, including wrapped lines. */
-export function OrbitingTitleWords({ title }: { title: string }) {
+export function OrbitingTitleWords({ title, cueOnSwap = false }: { title: string; cueOnSwap?: boolean }) {
   const containerRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -47,6 +48,7 @@ export function OrbitingTitleWords({ title }: { title: string }) {
         });
         return word.animate(frames, { duration: 1500, easing: "cubic-bezier(.45,0,.2,1)" });
       });
+      if (cueOnSwap) container?.dispatchEvent(new Event(PRESENTATION_WORD_SWAP, { bubbles: true }));
       pair += 1;
     }
 
@@ -67,7 +69,7 @@ export function OrbitingTitleWords({ title }: { title: string }) {
       words.forEach((word) => { word.style.order = ""; });
       order = [];
     };
-  }, [title]);
+  }, [title, cueOnSwap]);
 
   return (
     <span ref={containerRef} className="noshe-title-words" aria-label={title}>

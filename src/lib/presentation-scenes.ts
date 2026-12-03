@@ -1,4 +1,6 @@
 /** Presentation identity is independent from answer mechanics. */
+export const PRESENTATION_WORD_SWAP = "noshe:word-swap";
+
 const scenes = {
   "tu logo me suena": "logo",
   "tiene los ojos de la madre": "eyes",

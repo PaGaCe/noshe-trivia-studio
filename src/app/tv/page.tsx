@@ -680,6 +680,7 @@ export default function TvPage() {
 
   return (
     <main
+      data-presentation-root
       className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
       style={{ backgroundColor: phase === "introduction" && test?.presentation ? test.presentation.backgroundColor : design.primaryColor, color: mainTextColor, backgroundImage: phase === "introduction" && test?.presentation?.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(test.presentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}
     >
@@ -691,6 +692,7 @@ export default function TvPage() {
           key={`${sessionId}-${activeTestId}-audio`}
           title={test.name}
           settings={test.presentation}
+          animate={animateIntroduction}
           volume={mediaVolume}
           autoPlay
           onReplay={() => setIntroductionReplay((value) => value + 1)}

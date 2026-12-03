@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { getPresentationScene } from "@/lib/presentation-scenes";
 import { TheatreCurtain } from "./TheatreCurtain";
+import { PresentationElevator, PresentationSetPieces } from "./PresentationSetPieces";
 
 type Props = {
   title: string;
@@ -19,8 +20,11 @@ export function PresentationScenery({ title, animate, accentColor = "#E8BE50" }:
         className={`noshe-intro-scenery${animate ? " noshe-intro-scenery--animate" : ""}`}
         data-scene={scene}
         style={{ "--scenery-accent": accentColor } as CSSProperties}
-      />
+      >
+        <PresentationSetPieces scene={scene} />
+      </div>
       {scene === "curtain" && <TheatreCurtain animate={animate} />}
+      {scene === "updown" && <PresentationElevator animate={animate} />}
     </>
   );
 }

@@ -4,23 +4,29 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Play, Square, Volume2 } from "lucide-react";
 import type { PresentationSettings } from "@/lib/domain";
 import { presentationAudioSource } from "@/lib/presentation-audio";
+import { getPresentationScene, PRESENTATION_WORD_SWAP } from "@/lib/presentation-scenes";
 
 type Props = {
   title: string;
   settings?: PresentationSettings | null;
+  animate: boolean;
   volume?: number;
   autoPlay?: boolean;
   onReplay: () => void;
 };
 
-export function PresentationPlayback({ title, settings, volume = .7, autoPlay = false, onReplay }: Props) {
+export function PresentationPlayback({ title, settings, animate, volume = .7, autoPlay = false, onReplay }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [swapSoundArmed, setSwapSoundArmed] = useState(false);
+  const listenForSwaps = useRef(false);
   const attempt = useRef(0);
   const soundMode = settings?.soundMode ?? "theme";
   const soundUrl = settings?.soundUrl ?? "";
-  const source = presentationAudioSource(title, soundMode, soundUrl);
+  const swapSound = soundMode === "theme" && getPresentationScene(title) === "ordering";
+  const canSwap = animate && settings?.animation !== "rebote";
+  const source = swapSound && !canSwap ? "" : presentationAudioSource(title, soundMode, soundUrl);
   const hasSound = Boolean(source);
 
   const playSound = useCallback(async () => {
@@ -44,21 +50,35 @@ export function PresentationPlayback({ title, settings, volume = .7, autoPlay = 
 
   const stopPlayback = useCallback((audio: HTMLAudioElement | null) => {
     attempt.current++;
+    listenForSwaps.current = false;
     audio?.pause();
   }, []);
 
   useEffect(() => {
     const audio = audioRef.current;
-    const timer = autoPlay ? window.setTimeout(() => void playSound(), 0) : undefined;
+    const root = audio?.closest("[data-presentation-root]");
+    listenForSwaps.current = autoPlay && swapSound && hasSound;
+    const playSwap = () => {
+      if (listenForSwaps.current) void playSound();
+    };
+    if (swapSound && hasSound) root?.addEventListener(PRESENTATION_WORD_SWAP, playSwap);
+    const timer = autoPlay && hasSound && !swapSound ? window.setTimeout(() => void playSound(), 0) : undefined;
     return () => {
       window.clearTimeout(timer);
+      root?.removeEventListener(PRESENTATION_WORD_SWAP, playSwap);
       stopPlayback(audio);
     };
-  }, [autoPlay, playSound, stopPlayback]);
+  }, [autoPlay, hasSound, playSound, stopPlayback, swapSound]);
 
   function replay() {
     onReplay();
-    void playSound();
+    if (swapSound && hasSound) {
+      listenForSwaps.current = true;
+      setSwapSoundArmed(true);
+      setUnavailable(false);
+    } else {
+      void playSound();
+    }
   }
 
   return (
@@ -83,8 +103,8 @@ export function PresentationPlayback({ title, settings, volume = .7, autoPlay = 
             {hasSound ? <Volume2 size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             {hasSound ? "Reproducir con sonido" : "Repetir presentación"}
           </button>
-          {hasSound && playing && (
-            <button type="button" onClick={() => stopPlayback(audioRef.current)} className="inline-flex items-center gap-2 rounded-xl border border-[#173F32]/20 px-3 py-2 text-sm font-bold">
+          {hasSound && (playing || (swapSound && swapSoundArmed)) && (
+            <button type="button" onClick={() => { stopPlayback(audioRef.current); setSwapSoundArmed(false); }} className="inline-flex items-center gap-2 rounded-xl border border-[#173F32]/20 px-3 py-2 text-sm font-bold">
               <Square size={14} aria-hidden="true" /> Detener sonido
             </button>
           )}
