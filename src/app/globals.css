@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
-@keyframes noshe-word-swap { 0%, 30%, 100% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-0.4em) rotate(-5deg); } 65% { transform: translateY(0.25em) rotate(4deg); } }
+@keyframes noshe-word-swap { 0%, 35% { order: var(--word-start); opacity: 1; transform: translateY(0); } 45% { opacity: 0; transform: translateY(-0.3em); } 50% { order: var(--word-end); opacity: 0; transform: translateY(0.3em); } 60%, 85% { order: var(--word-end); opacity: 1; transform: translateY(0); } 95% { opacity: 0; transform: translateY(-0.3em); } 100% { order: var(--word-start); opacity: 1; transform: translateY(0); } }
 @keyframes noshe-heading-bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-.noshe-title-word { display: inline-block; white-space: pre; animation: noshe-word-swap 3.2s ease-in-out infinite; }
+.noshe-title-words { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0.22em; }
+.noshe-title-word { display: inline-block; animation: noshe-word-swap 5s ease-in-out infinite; }
 .noshe-title-bounce { animation: noshe-heading-bounce 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .noshe-title-word, .noshe-title-bounce { animation: none; } }
 

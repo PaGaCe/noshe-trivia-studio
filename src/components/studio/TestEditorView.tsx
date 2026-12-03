@@ -105,6 +105,7 @@ type TestEditorViewProps = {
   onOpenMedia: () => void;
   onBack: () => void;
   onSave: () => void;
+  onDiscard: () => void;
 };
 
 function PriceProductsEditor({
@@ -262,6 +263,7 @@ export function TestEditorView({
   onOpenMedia,
   onBack,
   onSave,
+  onDiscard,
 }: TestEditorViewProps) {
   const imageGuess = imageGuessKind(editingTestName, editingTestMechanicId);
   const movieEmoji = isMovieEmojiTest(editingTestName);
@@ -332,6 +334,7 @@ export function TestEditorView({
           </h2>
         </div>
 
+        <button type="button" onClick={onDiscard} disabled={saving} className="rounded-xl border border-[#173F32]/20 px-5 py-3 text-sm font-bold disabled:opacity-40">Descartar cambios</button>
         <button
           onClick={onSave}
           disabled={saving}
@@ -364,11 +367,13 @@ export function TestEditorView({
             <label className="block text-sm font-bold">Color de fondo<input type="color" value={editingPresentation.backgroundColor} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundColor: event.target.value })} className="ml-4 h-10 w-16 align-middle" /></label>
             <label className="block text-sm font-bold">Imagen de fondo<select value={editingPresentation.backgroundImageUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundImageUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin imagen</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("image/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
             <label className="block text-sm font-bold">Animación del título<select value={editingPresentation.animation} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, animation: event.target.value as PresentationSettings["animation"] })} className="mt-2 w-full rounded-xl border p-3"><option value="tematica">Temática</option><option value="rebote">Rebote</option><option value="intercambio">Palabras en movimiento</option><option value="ninguna">Sin animación</option></select></label>
+            <label className="block text-sm font-bold">Fuente del título<select value={editingPresentation.font} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, font: event.target.value as PresentationSettings["font"] })} className="mt-2 w-full rounded-xl border p-3"><option value="sistema">Original</option><option value="serif">Clásica</option><option value="redondeada">Redondeada</option><option value="monoespacio">Máquina de escribir</option></select></label>
+            <label className="block text-sm font-bold">Tamaño del título: {editingPresentation.fontSize}%<input type="range" min="50" max="140" step="5" value={editingPresentation.fontSize} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, fontSize: Number(event.target.value) })} className="mt-2 w-full" /></label>
             <label className="block text-sm font-bold">Sonido de presentación<select value={editingPresentation.soundUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, soundUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin sonido</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("audio/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
             {editingPresentation.soundUrl && <audio controls src={editingPresentation.soundUrl} className="w-full" />}
             <button type="button" onClick={onOpenMedia} className="text-sm font-bold underline">Abrir biblioteca multimedia</button>
           </div>
-          <div><p className="mb-2 text-sm font-bold">Vista previa de introducción</p><div className="flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}><TestPresentationTitle title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} className="text-3xl" hero /></div></div>
+          <div><p className="mb-2 text-sm font-bold">Vista previa de introducción</p><div className="flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}><TestPresentationTitle title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} className="text-3xl" hero /></div></div>
         </div>
       )}
       {testTab === "General" && (

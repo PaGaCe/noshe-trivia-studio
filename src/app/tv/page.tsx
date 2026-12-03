@@ -865,6 +865,8 @@ export default function TvPage() {
             level="h1"
             animate={Boolean(phaseTransitionClass) && !(phase === "introduction" && test.presentation?.animation === "ninguna")}
             animation={phase === "introduction" ? test.presentation?.animation : "tematica"}
+            font={phase === "introduction" ? test.presentation?.font : undefined}
+            fontSize={phase === "introduction" ? test.presentation?.fontSize : undefined}
             hero={phase === "introduction"}
             accentColor={design.accentColor}
             className={`text-5xl md:text-8xl ${

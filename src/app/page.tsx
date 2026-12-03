@@ -1615,6 +1615,7 @@ export default function HomePage() {
                 onEditingCinemaItemsChange={updateCinemaItems}
                 onOpenMedia={() => router.push("/media")}
                 onBack={() => setActiveSection("Editor de concurso")}
+                onDiscard={() => { if (selectedTest && window.confirm("¿Descartar todos los cambios de esta prueba desde la última vez que la guardaste?")) editTest(selectedTest); }}
                 onSave={saveTestAndExit}
               />
             ) : activeSection === "Laboratorio IA" ? (
