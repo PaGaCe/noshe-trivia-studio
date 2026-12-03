@@ -855,7 +855,11 @@ export default function TvPage() {
             type={test.type}
             level="h1"
             animate={Boolean(phaseTransitionClass)}
-            className="mt-5 text-5xl md:text-8xl"
+            hero={phase === "introduction"}
+            accentColor={design.accentColor}
+            className={`text-5xl md:text-8xl ${
+              phase === "introduction" ? "mt-1" : "mt-5"
+            }`}
           />
           {test.type && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
           {!isMobilePilot && (
