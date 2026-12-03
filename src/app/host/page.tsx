@@ -43,7 +43,7 @@ import {
   isWhatNextOption,
   isWhatNextTest,
   isMobilePilotOption,
-  MOBILE_PILOT_QUESTION,
+  readPilotSettings,
   MOBILE_PILOT_TEST_ID,
   ORDERING_CLIP_DURATION_MS,
   orderingLetters,
@@ -75,7 +75,6 @@ import {
 import type {
   CinemaClip,
   CinemaLetter,
-  MobilePilotOption,
   MobilePilotResponse,
   OrderingVideo,
 } from "@/lib/domain";
@@ -128,14 +127,14 @@ type HostTeam = {
 type HostParticipant = { id: string; displayName: string; teamId: string | null; connected: boolean };
 type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number; correctLetters: CinemaLetter[]; clueIndex: number };
 
-const MOBILE_PILOT_CORRECT_OPTION: MobilePilotOption = "B";
-
 function mobilePilotDataForPhase(
   phase: Phase,
   responses: MobilePilotResponse[] = [],
+  pilot = readPilotSettings(null),
 ): Record<string, unknown> {
   const data: Record<string, unknown> = {
-    name: MOBILE_PILOT_QUESTION,
+    name: pilot.question,
+    pilotOptions: pilot.answers,
     type: "Pregunta piloto",
     points: 1,
     content: "",
@@ -144,8 +143,8 @@ function mobilePilotDataForPhase(
   };
 
   if (phase === "solution") {
-    data.solution = MOBILE_PILOT_CORRECT_OPTION;
-    data.pilotCorrectOption = MOBILE_PILOT_CORRECT_OPTION;
+    data.solution = pilot.correctOption;
+    data.pilotCorrectOption = pilot.correctOption;
     data.pilotResponses = responses;
   }
 
@@ -389,6 +388,8 @@ export default function HostPage() {
   const [sessionCode, setSessionCode] = useState("");
   const [autoSessionCode, setAutoSessionCode] = useState("");
   const [sessionId, setSessionId] = useState("");
+  const [pilotSettings, setPilotSettings] = useState(() => readPilotSettings(null));
+  const [contestId, setContestId] = useState("");
   const [showJoinQr, setShowJoinQr] = useState(false);
   const [showWelcomeScreen, setShowWelcomeScreen] = useState(false);
   const [pilotCompleted, setPilotCompleted] = useState(false);
@@ -588,6 +589,8 @@ export default function HostPage() {
       }
 
       setSessionId(sessionDocument.id);
+      setContestId(session.contestId);
+      setPilotSettings(readPilotSettings(contestSnapshot.data()?.settings?.pilot));
       setSessionCode(code);
       setSessionStatus(session.status);
       setShowJoinQr(session.showJoinQr === true);
@@ -733,7 +736,7 @@ export default function HostPage() {
       await updateSession({
         status: "live",
         activePhase: phase,
-        activeTestData: mobilePilotDataForPhase(phase, mobilePilotResponses),
+        activeTestData: mobilePilotDataForPhase(phase, mobilePilotResponses, pilotSettings),
         ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
       });
       return;
@@ -781,7 +784,7 @@ export default function HostPage() {
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
     if (updated) setKaraokeStage(false);
-  }, [activeTestId, mobilePilotResponses, pasitoClueIndex, tests, updateSession]);
+  }, [activeTestId, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings]);
 
   async function showNextPasitoClue() {
     if (!activeTest || !pasitoActive || activePhase !== "test") return;
@@ -917,19 +920,28 @@ export default function HostPage() {
     void activateTest(firstTest, true);
   }
 
-  function startMobilePilot() {
+  async function startMobilePilot() {
     if (teams.length === 0 || teams.some((team) => !team.captainUid)) {
       setError("Cada equipo debe elegir a su anfitrión antes de empezar la pregunta piloto.");
       return;
     }
 
-    void updateSession({
+    let pilot = pilotSettings;
+    try {
+      const contest = await getDoc(doc(db, "contests", contestId));
+      pilot = readPilotSettings(contest.data()?.settings?.pilot);
+      setPilotSettings(pilot);
+    } catch {
+      setError("No se pudo cargar la configuración de la piloto. Vuelve a intentarlo.");
+      return;
+    }
+    await updateSession({
       status: "live",
       pilotCompleted: false,
       showWelcomeScreen: false,
       activeTestId: MOBILE_PILOT_TEST_ID,
       activePhase: "test",
-      activeTestData: mobilePilotDataForPhase("test"),
+      activeTestData: mobilePilotDataForPhase("test", [], pilot),
       answerRevealIndex: 0,
     });
   }
@@ -1266,7 +1278,7 @@ export default function HostPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-xs font-black uppercase tracking-wider text-[#96732D]">Práctica · no puntúa</p>
-                      <h3 className="mt-1 font-black">{MOBILE_PILOT_QUESTION}</h3>
+                      <h3 className="mt-1 font-black">{pilotSettings.question}</h3>
                       <p className="mt-1 text-sm text-[#718176]">
                         {new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/{teams.length} equipos han respondido.
                       </p>
@@ -1302,7 +1314,7 @@ export default function HostPage() {
                       </span>
                     )}
                     {activePhase === "solution" && (
-                      <span className="self-center text-xs font-black text-[#37664B]">Respuesta correcta: B</span>
+                      <span className="self-center text-xs font-black text-[#37664B]">Respuesta correcta: {pilotSettings.correctOption} — {pilotSettings.answers[pilotSettings.correctOption]}</span>
                     )}
                   </div>
                 </div>

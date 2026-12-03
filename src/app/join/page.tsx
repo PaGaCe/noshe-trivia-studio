@@ -40,7 +40,7 @@ import {
   isUnoArribaUnoAbajoTest,
   isWordChainTest,
   MOBILE_PILOT_OPTIONS,
-  MOBILE_PILOT_QUESTION,
+  readPilotSettings,
   MOBILE_PILOT_TEST_ID,
   orderingLetters,
   readMobilePilotResponses,
@@ -135,6 +135,7 @@ export default function JoinPage() {
     logoSolutionImageName: string;
     isMobilePilot: boolean;
     pilotCorrectOption: MobilePilotOption | null;
+    pilotOptions: ReturnType<typeof readPilotSettings>["answers"];
     pilotResponses: MobilePilotResponse[];
     isAltoElLapiz: boolean;
     isLaLista: boolean;
@@ -377,6 +378,7 @@ export default function JoinPage() {
             ? test.pilotCorrectOption
             : null,
           pilotResponses: readMobilePilotResponses(test.pilotResponses),
+          pilotOptions: readPilotSettings({ answers: test.pilotOptions }).answers,
           isAltoElLapiz:
             test.isAltoElLapiz === true || isAltoElLapizTest(test.name || ""),
           isLaLista: test.isLaLista === true || isLaListaTest(test.name || ""),
@@ -1073,7 +1075,7 @@ export default function JoinPage() {
             )}
             {activePhase === "test" && mobilePilotActive && (
               <div className="mt-5 rounded-2xl bg-white/70 p-4">
-                <h3 className="text-center text-lg font-black">{MOBILE_PILOT_QUESTION}</h3>
+                <h3 className="text-center text-lg font-black">{activeTest.name}</h3>
                 <div className="mt-4 grid grid-cols-2 gap-3">
                   {MOBILE_PILOT_OPTIONS.map((option) => (
                     <button
@@ -1084,7 +1086,7 @@ export default function JoinPage() {
                       disabled={answerSent || !isTeamCaptain}
                       className={`rounded-xl px-5 py-4 text-2xl font-black text-white disabled:opacity-40 ${answer === option ? "bg-[#E77D62]" : "bg-[#173F32]"}`}
                     >
-                      {option}
+                      <span className="block">{option}</span><span className="mt-1 block break-words text-sm">{activeTest.pilotOptions[option] !== option ? activeTest.pilotOptions[option] : ""}</span>
                     </button>
                   ))}
                 </div>
@@ -1154,6 +1156,7 @@ export default function JoinPage() {
                 <div className="rounded-xl bg-[#173F32] p-4 text-center text-white">
                   <p className="text-xs font-bold">Respuesta correcta</p>
                   <p className="mt-1 text-4xl font-black">{activeTest.pilotCorrectOption || "B"}</p>
+                  <p className="mt-2 text-lg font-black">{activeTest.pilotOptions[activeTest.pilotCorrectOption || "B"]}</p>
                 </div>
               </div>
             ) : activePhase === "test" && mobilePilotActive ? null

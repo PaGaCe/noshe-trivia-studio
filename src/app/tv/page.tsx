@@ -35,7 +35,7 @@ import {
   isSongGuessTest,
   isMobilePilotOption,
   MOBILE_PILOT_OPTIONS,
-  MOBILE_PILOT_QUESTION,
+  readPilotSettings,
   MOBILE_PILOT_TEST_ID,
   orderingLetters,
   readMobilePilotResponses,
@@ -209,6 +209,7 @@ export default function TvPage() {
     whatNextOptions: WhatNextOptions;
     isMobilePilot: boolean;
     pilotCorrectOption: MobilePilotOption | null;
+    pilotOptions: ReturnType<typeof readPilotSettings>["answers"];
     pilotResponses: MobilePilotResponse[];
     isMilOjos: boolean;
     isAlPieDeLaLetra: boolean;
@@ -319,6 +320,7 @@ export default function TvPage() {
             ? activeTest.pilotCorrectOption
             : null,
           pilotResponses: readMobilePilotResponses(activeTest.pilotResponses),
+          pilotOptions: readPilotSettings({ answers: activeTest.pilotOptions }).answers,
           isMilOjos: activeTest.isMilOjos === true || isMilOjosTest(activeTest.name || ""),
           isAlPieDeLaLetra:
             activeTest.isAlPieDeLaLetra === true ||
@@ -1099,15 +1101,15 @@ export default function TvPage() {
                 height={500}
                 className="pointer-events-none absolute -bottom-4 -right-5 z-0 h-28 w-auto object-contain opacity-75 mix-blend-multiply md:h-44"
               />
-              <p className="relative z-10 text-center text-2xl font-black md:text-4xl">{MOBILE_PILOT_QUESTION}</p>
+              <p className="relative z-10 text-center text-2xl font-black md:text-4xl">{test.name}</p>
               <div className="relative z-10 mt-7 grid grid-cols-2 gap-4">
                 {MOBILE_PILOT_OPTIONS.map((option) => (
                   <span
                     key={option}
-                    className="flex aspect-square items-center justify-center rounded-3xl text-5xl font-black md:text-7xl"
+                    className="flex min-h-32 flex-col items-center justify-center gap-2 break-words rounded-3xl p-4 text-2xl font-black md:text-4xl"
                     style={{ backgroundColor: design.accentColor, color: "#173F32" }}
                   >
-                    {option}
+                    <span>{option}</span><span className="text-xl md:text-2xl">{test.pilotOptions[option] !== option ? test.pilotOptions[option] : ""}</span>
                   </span>
                 ))}
               </div>
@@ -1143,6 +1145,7 @@ export default function TvPage() {
                 <p className="text-center text-lg font-bold">La respuesta correcta era</p>
                 <p className="mt-3 text-center text-7xl font-black" style={{ color: design.accentColor }}>
                   {test.pilotCorrectOption || "B"}
+                  <span className="mt-3 block text-2xl">{test.pilotOptions[test.pilotCorrectOption || "B"]}</span>
                 </p>
               </div>
             </div>

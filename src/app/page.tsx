@@ -61,6 +61,7 @@ import {
   readCinemaItems,
   readTestMechanicId,
   readPresentationSettings,
+  readPilotSettings,
   readTestPoints,
   TEST_MECHANICS,
 } from "@/lib/domain";
@@ -147,6 +148,7 @@ export default function HomePage() {
   const [editingTestParticipationMode, setEditingTestParticipationMode] =
     useState<TestParticipationMode>("");
   const [editingPresentation, setEditingPresentation] = useState(() => readPresentationSettings(null));
+  const [pilotSettings, setPilotSettings] = useState(() => readPilotSettings(null));
   const [editingTestMediaUrl, setEditingTestMediaUrl] = useState("");
   const [editingTestMediaName, setEditingTestMediaName] = useState("");
   const [editingTestMediaType, setEditingTestMediaType] = useState("");
@@ -703,7 +705,9 @@ export default function HomePage() {
         const snapshot = await getDoc(doc(db, "contests", firestoreContestId));
         const settings = snapshot.data()?.settings;
 
-        if (!active || !settings) return;
+        if (!active) return;
+        setPilotSettings(readPilotSettings(settings?.pilot));
+        if (!settings) return;
 
         if (settings.design) {
           setDesignSettings((previous) => ({
@@ -836,6 +840,10 @@ export default function HomePage() {
     if (contestSaving) return false;
 
     setAuthError("");
+    if (!pilotSettings.question.trim() || Object.values(pilotSettings.answers).some((answer) => !answer.trim())) {
+      setAuthError("Completa la pregunta y las cuatro opciones de la prueba piloto antes de guardar.");
+      return false;
+    }
 
     if (!featured) {
       setAuthError("Selecciona un concurso antes de guardarlo.");
@@ -867,6 +875,7 @@ export default function HomePage() {
             design: designSettings,
             ambience: ambienceSettings,
             participants: participantSettings,
+            pilot: pilotSettings,
           },
           updatedAt: serverTimestamp(),
         },
@@ -1529,6 +1538,8 @@ export default function HomePage() {
                 editingContestDescription={editingContestDescription}
                 editorTab={editorTab}
                 tests={tests}
+                pilotSettings={pilotSettings}
+                onPilotSettingsChange={setPilotSettings}
                 librarySearch={librarySearch}
                 catalogActionBusy={catalogActionBusy}
                 showNewTestForm={showTestModal}

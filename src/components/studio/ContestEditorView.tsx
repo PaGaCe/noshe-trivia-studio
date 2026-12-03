@@ -6,6 +6,8 @@ import { AmbienceTab } from "./AmbienceTab";
 import { DesignTab } from "./DesignTab";
 import { ParticipantsTab } from "./ParticipantsTab";
 import { TestsTab } from "./TestsTab";
+import { PilotTab } from "./PilotTab";
+import type { PilotSettings } from "@/lib/domain";
 import type {
   AmbienceSettings,
   Contest,
@@ -30,6 +32,8 @@ type ContestEditorViewProps = {
   editingContestDescription: string;
   editorTab: string;
   tests: Test[];
+  pilotSettings: PilotSettings;
+  onPilotSettingsChange: (value: PilotSettings) => void;
   librarySearch: string;
   showNewTestForm: boolean;
   newTestName: string;
@@ -76,6 +80,8 @@ export function ContestEditorView({
   editingContestDescription,
   editorTab,
   tests,
+  pilotSettings,
+  onPilotSettingsChange,
   librarySearch,
   showNewTestForm,
   newTestName,
@@ -247,6 +253,7 @@ export function ContestEditorView({
       <div className="flex flex-wrap gap-2 border-b border-[#173F32]/10 pb-4">
         {[
           { name: "Pruebas", icon: Library },
+          { name: "Prueba piloto", icon: Sparkles },
           { name: "Diseño", icon: Image },
           { name: "Ambientación", icon: Sparkles },
           { name: "Participantes", icon: Users },
@@ -270,6 +277,7 @@ export function ContestEditorView({
         })}
       </div>
 
+      {editorTab === "Prueba piloto" && <PilotTab value={pilotSettings} onChange={onPilotSettingsChange} />}
       {editorTab === "Pruebas" && (
         <TestsTab
           featured={featured}
@@ -315,6 +323,7 @@ export function ContestEditorView({
       )}
 
       {editorTab !== "Pruebas" &&
+        editorTab !== "Prueba piloto" &&
         editorTab !== "Diseño" &&
         editorTab !== "Ambientación" &&
         editorTab !== "Participantes" && (
