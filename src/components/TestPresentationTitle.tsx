@@ -38,6 +38,7 @@ type TestPresentationTitleProps = {
   animation?: "tematica" | "rebote" | "intercambio" | "ninguna";
   font?: PresentationSettings["font"];
   fontSize?: number;
+  titleColor?: string;
 };
 
 type TestTheme = {
@@ -154,6 +155,7 @@ export function TestPresentationTitle({
   animation = "tematica",
   font = "sistema",
   fontSize = 100,
+  titleColor,
 }: TestPresentationTitleProps) {
   const Heading = level;
   const theme = getTheme(title, type);
@@ -191,7 +193,7 @@ export function TestPresentationTitle({
           {theme.first}
         </span>
       )}
-      <Heading aria-label={motherEyes ? title : undefined} style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}>
+      <Heading aria-label={motherEyes ? title : undefined} style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family, color: titleColor || undefined }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}>
         <span aria-hidden={motherEyes || undefined} className="block" style={{ fontSize: `${fontSize * (motherEyes ? 1.15 : 1)}%` }}>
           {eyesWord ? <>{title.slice(0, eyesWord.index)}<span className="whitespace-nowrap">{blinkingEye("first")}{eyesWord[0][1]}{blinkingEye("second")}{eyesWord[0][3]}</span>{title.slice(eyesWord.index + eyesWord[0].length)}</> : animation === "intercambio" && animate ? <OrbitingTitleWords key={`${title}-${font}-${fontSize}`} title={title} /> : title}
         </span>

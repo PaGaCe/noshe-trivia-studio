@@ -869,6 +869,7 @@ export default function TvPage() {
             animation={phase === "introduction" ? test.presentation?.animation : "tematica"}
             font={phase === "introduction" ? test.presentation?.font : undefined}
             fontSize={phase === "introduction" ? test.presentation?.fontSize : undefined}
+            titleColor={phase === "introduction" ? test.presentation?.titleColor : undefined}
             hero={phase === "introduction"}
             accentColor={design.accentColor}
             className={`text-5xl md:text-8xl ${
