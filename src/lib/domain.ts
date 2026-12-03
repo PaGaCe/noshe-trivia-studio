@@ -14,7 +14,19 @@ export type SessionStatus = "waiting" | "live" | "finished";
 
 export type LivePhase = "introduction" | "test" | "answers" | "solution";
 
-export type PresentationSettings = { backgroundColor: string; backgroundImageUrl: string; animation: "tematica" | "rebote" | "intercambio" | "ninguna"; soundUrl: string; font: "sistema" | "serif" | "redondeada" | "monoespacio"; fontSize: number };
+export const PRESENTATION_FONTS = [
+  { id: "sistema", label: "Original", family: "inherit" },
+  { id: "serif", label: "Clásica · Georgia", family: "Georgia, 'Times New Roman', serif" },
+  { id: "redondeada", label: "Redondeada · Trebuchet", family: "'Trebuchet MS', Arial, sans-serif" },
+  { id: "monoespacio", label: "Máquina de escribir · Courier", family: "'Courier New', Courier, monospace" },
+  { id: "impacto", label: "Cartel · Impact", family: "Impact, Haettenschweiler, 'Arial Narrow', sans-serif" },
+  { id: "humanista", label: "Humanista · Verdana", family: "Verdana, Geneva, sans-serif" },
+  { id: "elegante", label: "Elegante · Palatino", family: "Palatino, 'Palatino Linotype', 'Book Antiqua', serif" },
+  { id: "editorial", label: "Editorial · Times", family: "'Times New Roman', Times, serif" },
+  { id: "informal", label: "Informal · Comic Sans", family: "'Comic Sans MS', 'Chalkboard SE', cursive" },
+  { id: "clasica-sans", label: "Clara · Arial", family: "Arial, Helvetica, sans-serif" },
+] as const;
+export type PresentationSettings = { backgroundColor: string; backgroundImageUrl: string; animation: "tematica" | "rebote" | "intercambio" | "ninguna"; soundUrl: string; font: (typeof PRESENTATION_FONTS)[number]["id"]; fontSize: number };
 export function readPresentationSettings(value: unknown): PresentationSettings {
   const data = value && typeof value === "object" ? value as Record<string, unknown> : {};
   return {
@@ -22,7 +34,7 @@ export function readPresentationSettings(value: unknown): PresentationSettings {
     backgroundImageUrl: typeof data.backgroundImageUrl === "string" ? data.backgroundImageUrl : "",
     animation: data.animation === "rebote" || data.animation === "intercambio" || data.animation === "ninguna" ? data.animation : "tematica",
     soundUrl: typeof data.soundUrl === "string" ? data.soundUrl : "",
-    font: data.font === "serif" || data.font === "redondeada" || data.font === "monoespacio" ? data.font : "sistema",
+    font: PRESENTATION_FONTS.find((font) => font.id === data.font)?.id || "sistema",
     fontSize: typeof data.fontSize === "number" && Number.isFinite(data.fontSize) ? Math.min(140, Math.max(50, data.fontSize)) : 100,
   };
 }

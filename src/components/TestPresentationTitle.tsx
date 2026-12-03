@@ -23,7 +23,8 @@ import {
   Video,
   type LucideIcon,
 } from "lucide-react";
-import type { CSSProperties } from "react";
+import { OrbitingTitleWords } from "@/components/OrbitingTitleWords";
+import { PRESENTATION_FONTS } from "@/lib/domain";
 import type { PresentationSettings } from "@/lib/domain";
 
 type TestPresentationTitleProps = {
@@ -184,8 +185,10 @@ export function TestPresentationTitle({
           {theme.first}
         </span>
       )}
-      <Heading style={{ fontFamily: { sistema: "inherit", serif: "Georgia, serif", redondeada: "'Trebuchet MS', sans-serif", monoespacio: "monospace" }[font], ...(fontSize !== 100 ? { fontSize: `clamp(${fontSize * 0.03}rem, ${fontSize * 0.08}vw, ${fontSize * 0.06}rem)` } : {}) }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate ? "noshe-title-bounce" : ""} ${className}`}>
-        {animation === "intercambio" && animate ? <span className="noshe-title-words" aria-label={title}>{title.trim().split(/\s+/).map((word, index, words) => <span aria-hidden="true" key={index} className="noshe-title-word" style={{ "--word-start": index, "--word-end": words.length - index - 1 } as CSSProperties}>{word}</span>)}</span> : title}
+      <Heading style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate ? "noshe-title-bounce" : ""} ${className}`}>
+        <span className="block" style={{ fontSize: `${fontSize}%` }}>
+          {animation === "intercambio" && animate ? <OrbitingTitleWords key={`${title}-${font}-${fontSize}`} title={title} /> : title}
+        </span>
       </Heading>
       {!hero && (
         <span className="noshe-test-title__motif noshe-test-title__motif--second" aria-hidden="true">

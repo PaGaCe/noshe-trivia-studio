@@ -7,6 +7,7 @@ import {
   LA_UNION_NUMBERS,
   MULTIPLE_CHOICE_OPTIONS,
   TEST_MECHANICS,
+  PRESENTATION_FONTS,
   WHAT_NEXT_OPTIONS,
   areDistinctWhatNextOptions,
   defaultImageGuessPrompt,
@@ -367,7 +368,8 @@ export function TestEditorView({
             <label className="block text-sm font-bold">Color de fondo<input type="color" value={editingPresentation.backgroundColor} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundColor: event.target.value })} className="ml-4 h-10 w-16 align-middle" /></label>
             <label className="block text-sm font-bold">Imagen de fondo<select value={editingPresentation.backgroundImageUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundImageUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin imagen</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("image/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
             <label className="block text-sm font-bold">Animación del título<select value={editingPresentation.animation} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, animation: event.target.value as PresentationSettings["animation"] })} className="mt-2 w-full rounded-xl border p-3"><option value="tematica">Temática</option><option value="rebote">Rebote</option><option value="intercambio">Palabras en movimiento</option><option value="ninguna">Sin animación</option></select></label>
-            <label className="block text-sm font-bold">Fuente del título<select value={editingPresentation.font} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, font: event.target.value as PresentationSettings["font"] })} className="mt-2 w-full rounded-xl border p-3"><option value="sistema">Original</option><option value="serif">Clásica</option><option value="redondeada">Redondeada</option><option value="monoespacio">Máquina de escribir</option></select></label>
+            <label className="block text-sm font-bold">Fuente del título<select value={editingPresentation.font} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, font: event.target.value as PresentationSettings["font"] })} className="mt-2 w-full rounded-xl border p-3">{PRESENTATION_FONTS.map((option) => <option key={option.id} value={option.id} style={{ fontFamily: option.family }}>{option.label}</option>)}</select></label>
+            <p className="text-xs text-[#829487]">Las fuentes disponibles dependen del dispositivo. Comprueba la elegida en la TV.</p>
             <label className="block text-sm font-bold">Tamaño del título: {editingPresentation.fontSize}%<input type="range" min="50" max="140" step="5" value={editingPresentation.fontSize} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, fontSize: Number(event.target.value) })} className="mt-2 w-full" /></label>
             <label className="block text-sm font-bold">Sonido de presentación<select value={editingPresentation.soundUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, soundUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin sonido</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("audio/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
             {editingPresentation.soundUrl && <audio controls src={editingPresentation.soundUrl} className="w-full" />}
