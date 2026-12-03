@@ -376,7 +376,9 @@ export function TestEditorView({
 
           <div>
             <label className="mb-2 block text-sm font-bold">
-              {laLista ? "Duración de la ronda" : "Duración (minutos)"}
+              {laLista
+                ? "Duración de la ronda (minutos, opcional)"
+                : "Duración (minutos, opcional)"}
             </label>
             {altoElLapiz ? (
               <p className="rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
@@ -387,11 +389,17 @@ export function TestEditorView({
                 type="number"
                 min="1"
                 value={editingTestDuration}
+                placeholder="Sin límite de tiempo"
                 onChange={(event) =>
                   onEditingTestDurationChange(event.target.value)
                 }
                 className="w-full rounded-xl border p-3 text-sm"
               />
+            )}
+            {!altoElLapiz && (
+              <p className="mt-1 text-xs text-[#829487]">
+                Si lo dejas vacío, la prueba no tendrá cuenta atrás.
+              </p>
             )}
           </div>
 

@@ -22,7 +22,6 @@ import { auth, db } from "@/lib/firebase";
 import {
   CINEMA_CLIP_DURATION_MS,
   CINEMA_LETTERS,
-  LA_LISTA_DURATION_MS,
   areDistinctWhatNextOptions,
   cinemaAwardedPoints,
   isAltoElLapizTest,
@@ -67,6 +66,7 @@ import {
   normalizeAltoElLapizAnswer,
   readWhatNextOptions,
   readTestPoints,
+  readTimestampMillis,
   isNumericAnswerWithinOne,
 } from "@/lib/domain";
 import type {
@@ -86,6 +86,7 @@ type HostTest = {
   mediaName: string;
   mediaType: string;
   description: string;
+  duration: string;
   points: number;
   content: string;
   solution: string;
@@ -220,6 +221,7 @@ function publicTestForPhase(
   whatNextStage: WhatNextStage = "preview",
   karaokeStage = false,
   pasitoClueIndex = 0,
+  answerDeadline?: Timestamp,
 ) {
   const movieEmojiTest = isMovieEmojiTest(test.name);
   const orderingTest = isOrderingTest(test.name);
@@ -337,15 +339,9 @@ function publicTestForPhase(
       ? {
           isLaLista: true,
           participationMode: "team",
-          ...(phase === "test"
-            ? {
-                answerDeadline: Timestamp.fromMillis(
-                  Date.now() + LA_LISTA_DURATION_MS,
-                ),
-              }
-            : {}),
         }
       : {}),
+    ...(phase === "test" && answerDeadline ? { answerDeadline } : {}),
     ...(whatNextTest && phase === "test"
       ? {
           isWhatNext: true,
@@ -404,6 +400,7 @@ export default function HostPage() {
   const [sessionStatus, setSessionStatus] = useState<SessionState>("waiting");
   const [activeTestId, setActiveTestId] = useState("");
   const [activePhase, setActivePhase] = useState<Phase | null>(null);
+  const [activeAnswerDeadline, setActiveAnswerDeadline] = useState(0);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [pasitoClueIndex, setPasitoClueIndex] = useState(0);
   const [karaokeStage, setKaraokeStage] = useState(false);
@@ -606,6 +603,9 @@ export default function HostPage() {
       );
       setActiveTestId(session.activeTestId || "");
       setActivePhase(session.activePhase || null);
+      setActiveAnswerDeadline(
+        readTimestampMillis(session.activeTestData?.answerDeadline),
+      );
       setAnswerRevealIndex(Number(session.answerRevealIndex) || 0);
       setPasitoClueIndex(
         typeof session.activeTestData?.pasitoClueIndex === "number"
@@ -636,6 +636,10 @@ export default function HostPage() {
             mediaName: testDocument.data().mediaName || "",
             mediaType: testDocument.data().mediaType || "",
             description: testDocument.data().description || "",
+            duration:
+              testDocument.data().duration == null
+                ? ""
+                : String(testDocument.data().duration),
             points: readTestPoints(testDocument.data().points),
             content: testDocument.data().content || "",
             solution: testDocument.data().solution || "",
@@ -704,6 +708,11 @@ export default function HostPage() {
       if (updates.pilotCompleted !== undefined) setPilotCompleted(updates.pilotCompleted);
       if (updates.activeTestId !== undefined) setActiveTestId(updates.activeTestId || "");
       if (updates.activePhase !== undefined) setActivePhase(updates.activePhase);
+      if (updates.activeTestData !== undefined) {
+        setActiveAnswerDeadline(
+          readTimestampMillis(updates.activeTestData.answerDeadline),
+        );
+      }
       if (updates.answerRevealIndex !== undefined) setAnswerRevealIndex(updates.answerRevealIndex);
       if (updates.orderingPlaybackIndex !== undefined) setOrderingPlaybackIndex(updates.orderingPlaybackIndex);
       if (updates.orderingPlaybackStartedAt !== undefined) setOrderingPlaybackStartedAt(updates.orderingPlaybackStartedAt);
@@ -741,6 +750,14 @@ export default function HostPage() {
     if (phase === "test" && isCinemaTest(test.name)) {
       cinemaPlaybackUpdateRef.current = null;
     }
+    const durationMinutes = Number(test.duration);
+    const answerDeadline =
+      phase === "test" &&
+      test.duration.trim() &&
+      Number.isFinite(durationMinutes) &&
+      durationMinutes >= 1
+        ? Timestamp.fromMillis(Date.now() + durationMinutes * 60_000)
+        : undefined;
     const updated = await updateSession({
       status: "live",
       activePhase: phase,
@@ -750,6 +767,7 @@ export default function HostPage() {
         "preview",
         false,
         pasitoClueIndex,
+        answerDeadline,
       ),
       ...(phase === "test" && isOrderingTest(test.name)
         ? {
@@ -785,6 +803,9 @@ export default function HostPage() {
         "preview",
         false,
         nextClueIndex,
+        activeAnswerDeadline
+          ? Timestamp.fromMillis(activeAnswerDeadline)
+          : undefined,
       ),
     });
     if (updated) setPasitoClueIndex(nextClueIndex);
@@ -831,7 +852,16 @@ export default function HostPage() {
     await updateSession({
       status: "live",
       activePhase: "test",
-      activeTestData: publicTestForPhase(test, "test", stage),
+      activeTestData: publicTestForPhase(
+        test,
+        "test",
+        stage,
+        false,
+        0,
+        activeAnswerDeadline
+          ? Timestamp.fromMillis(activeAnswerDeadline)
+          : undefined,
+      ),
     });
   }
 

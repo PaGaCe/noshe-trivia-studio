@@ -132,7 +132,7 @@ export default function HomePage() {
   const [editingTestName, setEditingTestName] = useState("");
   const [editingTestType, setEditingTestType] = useState("");
   const [editingTestDescription, setEditingTestDescription] = useState("");
-  const [editingTestDuration, setEditingTestDuration] = useState("5");
+  const [editingTestDuration, setEditingTestDuration] = useState("");
   const [editingTestPoints, setEditingTestPoints] = useState("1");
   const [editingTestContent, setEditingTestContent] = useState("");
   const [editingTestSolution, setEditingTestSolution] = useState("");
@@ -311,8 +311,8 @@ export default function HomePage() {
       setAuthError("La prueba necesita un nombre.");
       return false;
     }
-    if (!editingTestDuration || !Number.isFinite(duration) || duration < 1) {
-      setAuthError("La duración debe ser de al menos 1 minuto.");
+    if (editingTestDuration && (!Number.isFinite(duration) || duration < 1)) {
+      setAuthError("La duración debe estar vacía o ser de al menos 1 minuto.");
       return false;
     }
     if (!editingTestPoints || !Number.isSafeInteger(points) || points < 1) {
@@ -335,7 +335,7 @@ export default function HomePage() {
       name: editingTestName.trim(),
       type: editingTestType.trim(),
       description: editingTestDescription.trim(),
-      duration: editingTestDuration,
+      duration: editingTestDuration.trim(),
       points,
       content: editingTestContent,
       solution: editingTestSolution,
@@ -467,7 +467,7 @@ export default function HomePage() {
               type: "Nueva mecánica",
               icon: "🎯",
               description: "",
-              duration: "5",
+              duration: "",
               points: 1,
               content: "",
               solution: "",
@@ -493,7 +493,7 @@ export default function HomePage() {
           type: "Nueva mecánica",
           icon: "🎯",
           description: "",
-          duration: "5",
+          duration: "",
           points: 1,
           content: "",
           solution: "",
@@ -634,7 +634,7 @@ export default function HomePage() {
               type: data.type || "Nueva mecánica",
               icon: data.icon || "🎯",
               description: data.description || "",
-              duration: String(data.duration || "5"),
+              duration: data.duration == null ? "" : String(data.duration),
               points: readTestPoints(data.points),
               content: data.content || "",
               solution: data.solution || "",
@@ -1155,7 +1155,7 @@ export default function HomePage() {
           type: aiMechanic,
           icon: "✨",
           description: "Borrador generado con el Laboratorio IA. Revisar antes de usar.",
-          duration: "5",
+          duration: "",
           points: 1,
           content: aiOutput,
           solution: "",
@@ -1179,7 +1179,7 @@ export default function HomePage() {
       type: aiMechanic,
       icon: "✨",
       description: "Borrador generado con el Laboratorio IA. Revisar antes de usar.",
-      duration: "5",
+      duration: "",
       points: 1,
       content: aiOutput,
       solution: "",
@@ -1189,7 +1189,7 @@ export default function HomePage() {
     setEditingTestName(name);
     setEditingTestType(aiMechanic);
     setEditingTestDescription("Borrador generado con el Laboratorio IA. Revisar antes de usar.");
-    setEditingTestDuration("5");
+    setEditingTestDuration("");
     setEditingTestPoints("1");
     setEditingTestContent(aiOutput);
     setEditingTestSolution("");
@@ -1215,7 +1215,7 @@ export default function HomePage() {
           type: "Mecánica generada con IA",
           icon: "✨",
           description: "Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.",
-          duration: "5",
+          duration: "",
           points: 1,
           content: aiMechanicIdea,
           solution: "",
@@ -1239,7 +1239,7 @@ export default function HomePage() {
       type: "Mecánica generada con IA",
       icon: "✨",
       description: "Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.",
-      duration: "5",
+      duration: "",
       points: 1,
       content: aiMechanicIdea,
       solution: "",
@@ -1249,7 +1249,7 @@ export default function HomePage() {
     setEditingTestName(name);
     setEditingTestType("Mecánica generada con IA");
     setEditingTestDescription("Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.");
-    setEditingTestDuration("5");
+    setEditingTestDuration("");
     setEditingTestPoints("1");
     setEditingTestContent(aiMechanicIdea);
     setEditingTestSolution("");
@@ -1286,7 +1286,7 @@ export default function HomePage() {
         type: aiMechanic,
         icon: "✨",
         description: explanation || "Pregunta generada con el Laboratorio IA. Revisar antes de usar.",
-        duration: "5",
+        duration: "",
         points: 1,
         content,
         solution,

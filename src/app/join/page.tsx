@@ -202,12 +202,15 @@ export default function JoinPage() {
   const anagramActive = Boolean(
     activeTest && isAnagramTest(activeTest.name),
   );
-  const laListaSecondsRemaining = laListaActive
+  const answerSecondsRemaining = activeTest?.answerDeadline
     ? Math.max(
         0,
-        Math.ceil(((activeTest?.answerDeadline || 0) - currentTime) / 1000),
+        Math.ceil((activeTest.answerDeadline - currentTime) / 1000),
       )
     : 0;
+  const responseTimeExpired = Boolean(
+    activeTest?.answerDeadline && answerSecondsRemaining === 0,
+  );
   const whatNextOptions = activeTest?.whatNextOptions || {
     A: "",
     B: "",
@@ -242,7 +245,6 @@ export default function JoinPage() {
 
   useEffect(() => {
     if (
-      !laListaActive ||
       activePhase !== "test" ||
       !activeTest?.answerDeadline
     ) {
@@ -258,7 +260,7 @@ export default function JoinPage() {
       window.clearTimeout(initialUpdate);
       window.clearInterval(timer);
     };
-  }, [activePhase, activeTest?.answerDeadline, laListaActive]);
+  }, [activePhase, activeTest?.answerDeadline]);
 
   useEffect(() => {
     if (sessionCode.length !== 6) return;
@@ -522,11 +524,14 @@ export default function JoinPage() {
       return;
     }
     if (
-      laListaActive &&
-      (!activeTest?.answerDeadline ||
-        Date.now() >= activeTest.answerDeadline)
+      activeTest?.answerDeadline &&
+      Date.now() >= activeTest.answerDeadline
     ) {
-      setError("Se acabó el minuto. Ya no se pueden añadir palabras.");
+      setError(
+        laListaActive
+          ? "Se acabó el tiempo. Ya no se pueden añadir palabras."
+          : "Se acabó el tiempo para responder a esta prueba.",
+      );
       return;
     }
     if (orderingActive && orderingPlaybackIndex < orderingLetters.length) {
@@ -1102,17 +1107,20 @@ export default function JoinPage() {
                 </span>
               </div>
             )}
-            {laListaActive && activePhase === "test" && (
-              <p
-                aria-live="polite"
-                className={`mt-4 rounded-xl bg-[#173F32] p-4 text-center text-2xl font-black text-[#F6EEDC] ${
-                  laListaSecondsRemaining === 0 ? "text-[#E77D62]" : ""
-                }`}
-              >
-                {Math.floor(laListaSecondsRemaining / 60)}:
-                {String(laListaSecondsRemaining % 60).padStart(2, "0")}
-              </p>
-            )}
+            {laListaActive &&
+              activePhase === "test" &&
+              currentTime > 0 &&
+              activeTest?.answerDeadline > 0 && (
+                <p
+                  aria-live="polite"
+                  className={`mt-4 rounded-xl bg-[#173F32] p-4 text-center text-2xl font-black text-[#F6EEDC] ${
+                    answerSecondsRemaining === 0 ? "text-[#E77D62]" : ""
+                  }`}
+                >
+                  {Math.floor(answerSecondsRemaining / 60)}:
+                  {String(answerSecondsRemaining % 60).padStart(2, "0")}
+                </p>
+              )}
             {!orderingActive &&
               !songGuessActive &&
               !whatNextActive &&
@@ -1339,7 +1347,7 @@ export default function JoinPage() {
                       type="text"
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
-                      disabled={answerSent || (laListaActive && (laListaSecondsRemaining === 0 || !isTeamCaptain))}
+                      disabled={answerSent || (laListaActive && (responseTimeExpired || !isTeamCaptain))}
                       placeholder={laListaActive ? "Añade una palabra de la temática..." : `Palabra que empiece por ${activeTest.altoLetter}...`}
                       className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
@@ -1425,13 +1433,13 @@ export default function JoinPage() {
                 </label>
                 <button
                   type="submit"
-                  disabled={busy || (answerSent && !laListaActive) || !isAnswerReady || (laListaActive && laListaSecondsRemaining === 0) || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                  disabled={busy || (answerSent && !laListaActive) || !isAnswerReady || responseTimeExpired || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                   className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                 >
                   {laListaActive
                     ? busy
                       ? "Añadiendo..."
-                      : laListaSecondsRemaining === 0
+                      : responseTimeExpired
                         ? "Tiempo terminado"
                         : "+ Añadir palabra"
                     : altoElLapizActive

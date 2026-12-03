@@ -386,8 +386,7 @@ export default function TvPage() {
   useEffect(() => {
     if (
       phase !== "test" ||
-      !test?.isLaLista ||
-      !test.answerDeadline
+      !test?.answerDeadline
     ) {
       return;
     }
@@ -401,7 +400,7 @@ export default function TvPage() {
       window.clearTimeout(initialUpdate);
       window.clearInterval(timer);
     };
-  }, [phase, test?.answerDeadline, test?.isLaLista]);
+  }, [phase, test?.answerDeadline]);
 
   useEffect(() => {
     const previousPhase = previousPhaseRef.current;
@@ -542,9 +541,10 @@ export default function TvPage() {
           test.priceTotal,
         );
   const isMobilePilot = test?.isMobilePilot === true;
-  const laListaSecondsRemaining = laListaTest
-    ? Math.max(0, Math.ceil(((test?.answerDeadline || 0) - currentTime) / 1000))
-    : 0;
+  const answerSecondsRemaining =
+    phase === "test" && test?.answerDeadline
+      ? Math.max(0, Math.ceil((test.answerDeadline - currentTime) / 1000))
+      : 0;
   const whatNextOptions = test?.whatNextOptions || {
     A: "",
     B: "",
@@ -862,6 +862,23 @@ export default function TvPage() {
             }`}
           />
           {test.type && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
+          {phase === "test" && test.answerDeadline > 0 && currentTime > 0 && (
+            <div
+              role="timer"
+              aria-label={`Tiempo restante: ${Math.floor(answerSecondsRemaining / 60)} minutos y ${answerSecondsRemaining % 60} segundos`}
+              className={`mx-auto mt-5 w-fit rounded-full px-6 py-3 text-3xl font-black tabular-nums md:text-5xl ${
+                answerSecondsRemaining <= 10 ? "bg-[#E77D62] text-white" : "text-[#173F32]"
+              }`}
+              style={
+                answerSecondsRemaining <= 10
+                  ? undefined
+                  : { backgroundColor: design.accentColor }
+              }
+            >
+              {Math.floor(answerSecondsRemaining / 60)}:
+              {String(answerSecondsRemaining % 60).padStart(2, "0")}
+            </div>
+          )}
           {!isMobilePilot && (
             <p
               className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
@@ -893,7 +910,7 @@ export default function TvPage() {
           )}
           {phase === "test" && laListaTest && (
             <div
-              className="mx-auto mt-8 flex w-full max-w-4xl items-center justify-between gap-5 rounded-[2rem] p-6 md:p-10"
+              className="mx-auto mt-8 flex w-full max-w-4xl items-center justify-center rounded-[2rem] p-6 text-center md:p-10"
               style={{ backgroundColor: softPanelColor }}
             >
               <div>
@@ -901,15 +918,6 @@ export default function TvPage() {
                   Temática
                 </p>
                 <p className="mt-2 text-3xl font-black md:text-5xl">{test.content}</p>
-              </div>
-              <div
-                aria-live="polite"
-                className={`shrink-0 text-4xl font-black md:text-6xl ${
-                  laListaSecondsRemaining === 0 ? "text-[#E77D62]" : ""
-                }`}
-              >
-                {Math.floor(laListaSecondsRemaining / 60)}:
-                {String(laListaSecondsRemaining % 60).padStart(2, "0")}
               </div>
             </div>
           )}
