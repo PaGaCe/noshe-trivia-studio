@@ -22,7 +22,7 @@ import { auth, db } from "@/lib/firebase";
 import {
   CINEMA_CLIP_DURATION_MS,
   CINEMA_LETTERS,
-  ALTO_EL_LAPIZ_DURATION_MS,
+  LA_LISTA_DURATION_MS,
   areDistinctWhatNextOptions,
   cinemaAwardedPoints,
   isAltoElLapizTest,
@@ -331,13 +331,6 @@ function publicTestForPhase(
           participationMode: "individual",
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
-          ...(phase === "test"
-            ? {
-                answerDeadline: Timestamp.fromMillis(
-                  Date.now() + ALTO_EL_LAPIZ_DURATION_MS,
-                ),
-              }
-            : {}),
         }
       : {}),
     ...(laListaTest
@@ -347,7 +340,7 @@ function publicTestForPhase(
           ...(phase === "test"
             ? {
                 answerDeadline: Timestamp.fromMillis(
-                  Date.now() + ALTO_EL_LAPIZ_DURATION_MS,
+                  Date.now() + LA_LISTA_DURATION_MS,
                 ),
               }
             : {}),
@@ -1426,7 +1419,7 @@ export default function HostPage() {
                         )}
                         {isAltoElLapizTest(test.name) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
-                            Cada concursante envía una respuesta. Espera a que todos contesten antes de evaluar respuestas repetidas; el plazo es de un minuto.
+                            Cada concursante envía una única respuesta y no hay límite de tiempo. El presentador valida las respuestas y asigna los puntos.
                           </p>
                         )}
                         {isLaListaTest(test.name) && activePhase === "test" && (

@@ -376,11 +376,11 @@ export function TestEditorView({
 
           <div>
             <label className="mb-2 block text-sm font-bold">
-              {altoElLapiz || laLista ? "Duración de la ronda" : "Duración (minutos)"}
+              {laLista ? "Duración de la ronda" : "Duración (minutos)"}
             </label>
             {altoElLapiz ? (
               <p className="rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
-                Un minuto fijo para añadir palabras.
+                Sin límite de tiempo: cada participante envía una respuesta.
               </p>
             ) : (
               <input

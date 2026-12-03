@@ -143,7 +143,6 @@ service cloud.firestore {
             && sessionDocument(sessionId).get('activeTestData', {}).get('isAltoElLapiz', false) == true
             && request.resource.data.value is string
             && answerId == request.resource.data.testId + '_' + request.auth.uid
-            && request.time < sessionDocument(sessionId).get('activeTestData', {}).get('answerDeadline', request.time)
           )
           || (
             sessionDocument(sessionId).get('activeTestData', {}).get('isLaLista', false) == true

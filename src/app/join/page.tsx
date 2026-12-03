@@ -202,7 +202,7 @@ export default function JoinPage() {
   const anagramActive = Boolean(
     activeTest && isAnagramTest(activeTest.name),
   );
-  const altoSecondsRemaining = altoElLapizActive || laListaActive
+  const laListaSecondsRemaining = laListaActive
     ? Math.max(
         0,
         Math.ceil(((activeTest?.answerDeadline || 0) - currentTime) / 1000),
@@ -242,7 +242,7 @@ export default function JoinPage() {
 
   useEffect(() => {
     if (
-      (!altoElLapizActive && !laListaActive) ||
+      !laListaActive ||
       activePhase !== "test" ||
       !activeTest?.answerDeadline
     ) {
@@ -258,7 +258,7 @@ export default function JoinPage() {
       window.clearTimeout(initialUpdate);
       window.clearInterval(timer);
     };
-  }, [activePhase, activeTest?.answerDeadline, altoElLapizActive, laListaActive]);
+  }, [activePhase, activeTest?.answerDeadline, laListaActive]);
 
   useEffect(() => {
     if (sessionCode.length !== 6) return;
@@ -522,7 +522,7 @@ export default function JoinPage() {
       return;
     }
     if (
-      (altoElLapizActive || laListaActive) &&
+      laListaActive &&
       (!activeTest?.answerDeadline ||
         Date.now() >= activeTest.answerDeadline)
     ) {
@@ -1100,26 +1100,17 @@ export default function JoinPage() {
                 <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#E8BE50] text-3xl font-black text-[#173F32]">
                   {activeTest.altoLetter}
                 </span>
-                <p
-                  aria-live="polite"
-                  className={`min-w-[4rem] text-right text-2xl font-black ${
-                    altoSecondsRemaining === 0 ? "text-[#E77D62]" : ""
-                  }`}
-                >
-                  {Math.floor(altoSecondsRemaining / 60)}:
-                  {String(altoSecondsRemaining % 60).padStart(2, "0")}
-                </p>
               </div>
             )}
             {laListaActive && activePhase === "test" && (
               <p
                 aria-live="polite"
                 className={`mt-4 rounded-xl bg-[#173F32] p-4 text-center text-2xl font-black text-[#F6EEDC] ${
-                  altoSecondsRemaining === 0 ? "text-[#E77D62]" : ""
+                  laListaSecondsRemaining === 0 ? "text-[#E77D62]" : ""
                 }`}
               >
-                {Math.floor(altoSecondsRemaining / 60)}:
-                {String(altoSecondsRemaining % 60).padStart(2, "0")}
+                {Math.floor(laListaSecondsRemaining / 60)}:
+                {String(laListaSecondsRemaining % 60).padStart(2, "0")}
               </p>
             )}
             {!orderingActive &&
@@ -1250,7 +1241,7 @@ export default function JoinPage() {
               <form onSubmit={submitAnswer} className="mt-5">
                 {altoElLapizActive && (
                   <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
-                    Cada participante envía una sola palabra. Al llegar a 0:00 se cierra la ronda.
+                    Cada participante envía una única respuesta. No hay límite de tiempo.
                   </p>
                 )}
                 {laListaActive && (
@@ -1348,7 +1339,7 @@ export default function JoinPage() {
                       type="text"
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
-                      disabled={answerSent || altoSecondsRemaining === 0 || (laListaActive && !isTeamCaptain)}
+                      disabled={answerSent || (laListaActive && (laListaSecondsRemaining === 0 || !isTeamCaptain))}
                       placeholder={laListaActive ? "Añade una palabra de la temática..." : `Palabra que empiece por ${activeTest.altoLetter}...`}
                       className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
@@ -1434,13 +1425,13 @@ export default function JoinPage() {
                 </label>
                 <button
                   type="submit"
-                  disabled={busy || (answerSent && !laListaActive) || !isAnswerReady || ((altoElLapizActive || laListaActive) && altoSecondsRemaining === 0) || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                  disabled={busy || (answerSent && !laListaActive) || !isAnswerReady || (laListaActive && laListaSecondsRemaining === 0) || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                   className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                 >
                   {laListaActive
                     ? busy
                       ? "Añadiendo..."
-                      : altoSecondsRemaining === 0
+                      : laListaSecondsRemaining === 0
                         ? "Tiempo terminado"
                         : "+ Añadir palabra"
                     : altoElLapizActive
@@ -1448,9 +1439,7 @@ export default function JoinPage() {
                       ? "Respuesta enviada"
                       : busy
                         ? "Enviando..."
-                        : altoSecondsRemaining === 0
-                          ? "Tiempo terminado"
-                          : "Enviar respuesta"
+                        : "Enviar respuesta"
                     : answerSent
                       ? "Respuesta enviada"
                       : busy

@@ -386,7 +386,7 @@ export default function TvPage() {
   useEffect(() => {
     if (
       phase !== "test" ||
-      (!test?.isAltoElLapiz && !test?.isLaLista) ||
+      !test?.isLaLista ||
       !test.answerDeadline
     ) {
       return;
@@ -401,7 +401,7 @@ export default function TvPage() {
       window.clearTimeout(initialUpdate);
       window.clearInterval(timer);
     };
-  }, [phase, test?.answerDeadline, test?.isAltoElLapiz, test?.isLaLista]);
+  }, [phase, test?.answerDeadline, test?.isLaLista]);
 
   useEffect(() => {
     const previousPhase = previousPhaseRef.current;
@@ -542,7 +542,7 @@ export default function TvPage() {
           test.priceTotal,
         );
   const isMobilePilot = test?.isMobilePilot === true;
-  const altoSecondsRemaining = altoElLapizTest || laListaTest
+  const laListaSecondsRemaining = laListaTest
     ? Math.max(0, Math.ceil(((test?.answerDeadline || 0) - currentTime) / 1000))
     : 0;
   const whatNextOptions = test?.whatNextOptions || {
@@ -868,7 +868,7 @@ export default function TvPage() {
           )}
           {phase === "test" && altoElLapizTest && (
             <div
-              className="mx-auto mt-8 grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-center gap-5 rounded-[2rem] p-6 md:p-10"
+              className="mx-auto mt-8 grid w-full max-w-4xl grid-cols-[1fr_auto] items-center gap-5 rounded-[2rem] p-6 md:p-10"
               style={{ backgroundColor: softPanelColor }}
             >
               <div className="text-left">
@@ -885,15 +885,6 @@ export default function TvPage() {
               >
                 {test.altoLetter}
               </span>
-              <div
-                aria-live="polite"
-                className={`text-right text-4xl font-black md:text-6xl ${
-                  altoSecondsRemaining === 0 ? "text-[#E77D62]" : ""
-                }`}
-              >
-                {Math.floor(altoSecondsRemaining / 60)}:
-                {String(altoSecondsRemaining % 60).padStart(2, "0")}
-              </div>
             </div>
           )}
           {phase === "test" && laListaTest && (
@@ -910,11 +901,11 @@ export default function TvPage() {
               <div
                 aria-live="polite"
                 className={`shrink-0 text-4xl font-black md:text-6xl ${
-                  altoSecondsRemaining === 0 ? "text-[#E77D62]" : ""
+                  laListaSecondsRemaining === 0 ? "text-[#E77D62]" : ""
                 }`}
               >
-                {Math.floor(altoSecondsRemaining / 60)}:
-                {String(altoSecondsRemaining % 60).padStart(2, "0")}
+                {Math.floor(laListaSecondsRemaining / 60)}:
+                {String(laListaSecondsRemaining % 60).padStart(2, "0")}
               </div>
             </div>
           )}
@@ -1327,11 +1318,16 @@ export default function TvPage() {
           ) : phase === "answers" && altoElLapizTest ? (
             <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los participantes</h2>
-              <div className="mt-7 grid gap-3 md:grid-cols-2">
+              <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {answers.filter((answer) => answer.testId === activeTestId).map((answer) => (
-                  <article key={answer.id} className="rounded-2xl bg-black/10 p-4">
-                    <p className="text-sm font-bold">{answer.participantName || "Participante"} · {teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}</p>
-                    <p className="mt-2 text-xl font-black">{answer.value}</p>
+                  <article key={answer.id} className="flex min-h-32 flex-col items-center justify-center rounded-2xl bg-black/10 p-5 text-center">
+                    <p className="break-words text-2xl font-black md:text-3xl">{answer.value}</p>
+                    <p className="mt-3 text-sm font-bold">{answer.participantName || "Participante"}</p>
+                    {answer.teamId && (
+                      <p className="mt-1 text-xs opacity-75">
+                        {teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}
+                      </p>
+                    )}
                   </article>
                 ))}
                 {answers.filter((answer) => answer.testId === activeTestId).length === 0 && (
