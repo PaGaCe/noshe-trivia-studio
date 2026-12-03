@@ -52,6 +52,7 @@ import {
   readWhatNextOptions,
   readGeoGuessrAnswers,
   readLaUnionPairs,
+  readLaUnionLabels,
   singleWord,
   writeLaUnionPairs,
   writeMilOjosResponse,
@@ -140,6 +141,7 @@ export default function JoinPage() {
     isPasitoAPasito: boolean;
     pasitoClueIndex: number;
     isLaUnion: boolean;
+    laUnionLabels: ReturnType<typeof readLaUnionLabels>;
     altoLetter: AltoElLapizLetter;
     altoTheme: string;
     answerDeadline: number;
@@ -192,6 +194,7 @@ export default function JoinPage() {
   const pasitoAPasitoActive = activeTest?.isPasitoAPasito === true;
   const laUnionActive = activeTest?.isLaUnion === true;
   const laUnionPairs = readLaUnionPairs(activeTest?.solution || "");
+  const laUnionLabels = activeTest?.laUnionLabels;
   const anagramActive = Boolean(
     activeTest && isAnagramTest(activeTest.name),
   );
@@ -384,6 +387,7 @@ export default function JoinPage() {
               : 0,
           isLaUnion:
             test.isLaUnion === true || isLaUnionTest(test.name || "", test.mechanicId),
+          laUnionLabels: readLaUnionLabels(test.content || ""),
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
           answerDeadline: readTimestampMillis(test.answerDeadline),

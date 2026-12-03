@@ -166,11 +166,10 @@ service cloud.firestore {
             && sessionDocument(sessionId).get('activeTestData', {}).get('isPasitoAPasito', false) != true
             && (
               (
-                sessionDocument(sessionId).get('activeTestData', {}).get('isImageGuess', false) != true
-                && sessionDocument(sessionId).get('activeTestData', {}).get('isLogoGuess', false) != true
+                activeParticipationMode(sessionId) != 'team'
+                || (request.resource.data.teamId != null
+                  && answerId == request.resource.data.testId + '_' + request.resource.data.teamId)
               )
-              || (request.resource.data.teamId != null
-                && answerId == request.resource.data.testId + '_' + request.resource.data.teamId)
             )
           )
         );

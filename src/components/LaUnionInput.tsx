@@ -5,6 +5,7 @@ import {
   LA_UNION_LETTERS,
   LA_UNION_NUMBERS,
   readLaUnionPairs,
+  readLaUnionLabels,
   writeLaUnionPairs,
 } from "@/lib/domain";
 
@@ -27,6 +28,7 @@ export function LaUnionInput({
       (number) => number || missing.shift() || LA_UNION_NUMBERS[0],
     );
   }, [value]);
+  const labels = readLaUnionLabels(value);
   const orderedNumbersRef = useRef(orderedNumbers);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -92,10 +94,10 @@ export function LaUnionInput({
           }`}
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#173F32] text-xl font-black text-white">
-            {letter}
+            {labels.letters[letter] || letter}
           </span>
           <span className="flex-1 text-center text-sm font-bold text-[#829487]">
-            coincide con
+            une con
           </span>
           <button
             type="button"
@@ -106,9 +108,9 @@ export function LaUnionInput({
             onPointerCancel={finishDrag}
             className="flex h-12 w-16 touch-none items-center justify-center rounded-lg text-xl font-black text-[#173F32] disabled:opacity-50"
             style={{ backgroundColor: rowNumbers[index] }}
-            aria-label={`Arrastra el número ${orderedNumbers[index]} para relacionarlo con la letra ${letter}`}
+            aria-label={`Arrastra ${labels.numbers[orderedNumbers[index]]} para relacionarlo con ${labels.letters[letter]}`}
           >
-            {orderedNumbers[index]}
+            {labels.numbers[orderedNumbers[index]] || orderedNumbers[index]}
           </button>
           <div className="flex flex-col">
             <button

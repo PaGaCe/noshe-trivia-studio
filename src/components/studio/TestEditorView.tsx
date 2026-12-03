@@ -33,6 +33,7 @@ import {
   readMilOjosQuestions,
   readMilOjosSolutions,
   readLaUnionPairs,
+  readLaUnionLabels,
   readGeoGuessrAnswers,
   readPriceProducts,
   priceProductsTotal,
@@ -284,6 +285,7 @@ export function TestEditorView({
   const milOjosQuestions = readMilOjosQuestions(editingTestContent);
   const milOjosSolutions = readMilOjosSolutions(editingTestSolution);
   const laUnionPairs = readLaUnionPairs(editingTestSolution);
+  const laUnionLabels = readLaUnionLabels(editingTestContent);
   const geoGuessrAnswers = readGeoGuessrAnswers(editingTestSolution);
   const priceProducts = readPriceProducts(editingTestContent);
   const priceTotal = priceProductsTotal(priceProducts);
@@ -986,10 +988,15 @@ export function TestEditorView({
               </div>
             ) : laUnion ? (
               <div className="space-y-3">
+                <p className="text-xs font-bold text-[#829487]">Personaliza los textos que aparecerán en cada lado:</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {LA_UNION_LETTERS.map((key) => <label key={`left-${key}`} className="text-xs font-bold">Opción {key}<input value={laUnionLabels.letters[key]} onChange={(event) => onEditingTestContentChange(JSON.stringify({ ...laUnionLabels, letters: { ...laUnionLabels.letters, [key]: event.target.value } }))} className="mt-1 w-full rounded-xl border p-3 text-sm" /></label>)}
+                  {LA_UNION_NUMBERS.map((key) => <label key={`right-${key}`} className="text-xs font-bold">Opción {key}<input value={laUnionLabels.numbers[key]} onChange={(event) => onEditingTestContentChange(JSON.stringify({ ...laUnionLabels, numbers: { ...laUnionLabels.numbers, [key]: event.target.value } }))} className="mt-1 w-full rounded-xl border p-3 text-sm" /></label>)}
+                </div>
                 {LA_UNION_LETTERS.map((letter) => (
                   <label key={letter} className="flex items-center gap-3 text-sm font-bold">
                     <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#173F32] text-white">
-                      {letter}
+                      {laUnionLabels.letters[letter] || letter}
                     </span>
                     <span className="flex-1">se une con</span>
                     <select
@@ -1018,7 +1025,7 @@ export function TestEditorView({
                               laUnionPairs[other] === number,
                           )}
                         >
-                          {number}
+                          {laUnionLabels.numbers[number] || number}
                         </option>
                       ))}
                     </select>

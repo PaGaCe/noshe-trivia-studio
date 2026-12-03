@@ -45,6 +45,7 @@ import {
   readPriceImages,
   closestPriceGuessTeamIds,
   readLaUnionPairs,
+  readLaUnionLabels,
   readOrderingItems,
   readAltoElLapizPrompt,
   readTestPoints,
@@ -213,6 +214,7 @@ export default function TvPage() {
     priceTotal: number | null;
     isLaUnion: boolean;
     laUnionPairs: LaUnionPairs;
+    laUnionLabels: ReturnType<typeof readLaUnionLabels>;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -330,6 +332,7 @@ export default function TvPage() {
             activeTest.isLaUnion === true ||
             isLaUnionTest(activeTest.name || "", activeTest.mechanicId),
           laUnionPairs: readLaUnionPairs(activeTest.solution || ""),
+          laUnionLabels: readLaUnionLabels(activeTest.content || ""),
         });
       },
       () => setError("Se perdió la conexión con la sesión."),
@@ -1155,16 +1158,16 @@ export default function TvPage() {
               <article className="rounded-3xl px-6 py-7" style={phasePanelStyle}>
                 <h2 className="text-center text-2xl font-black">Letras</h2>
                 <div className="mt-5 grid grid-cols-5 gap-2">
-                  {["A", "B", "C", "D", "E"].map((letter) => (
-                    <span key={letter} className="rounded-xl bg-black/10 py-4 text-2xl font-black">{letter}</span>
+                  {Object.values(test.laUnionLabels.letters).map((letter, index) => (
+                    <span key={index} className="rounded-xl bg-black/10 py-4 text-2xl font-black">{letter}</span>
                   ))}
                 </div>
               </article>
               <article className="rounded-3xl px-6 py-7" style={phasePanelStyle}>
                 <h2 className="text-center text-2xl font-black">Números</h2>
                 <div className="mt-5 grid grid-cols-5 gap-2">
-                  {["1", "2", "3", "4", "5"].map((number) => (
-                    <span key={number} className="rounded-xl bg-black/10 py-4 text-2xl font-black">{number}</span>
+                  {Object.values(test.laUnionLabels.numbers).map((number, index) => (
+                    <span key={index} className="rounded-xl bg-black/10 py-4 text-2xl font-black">{number}</span>
                   ))}
                 </div>
               </article>
@@ -1176,11 +1179,11 @@ export default function TvPage() {
                 {answers.filter((answer) => answer.testId === activeTestId).map((answer) => (
                   <article key={answer.id} className="rounded-2xl bg-black/10 p-4">
                     <h3 className="text-lg font-black">
-                      {teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}
+                      {teams.find((team) => team.id === answer.teamId)?.name || "Participante"}
                     </h3>
                     <div className="mt-3 grid grid-cols-5 gap-1 text-center text-sm font-black">
                       {Object.entries(readLaUnionPairs(answer.value)).map(([letter, number]) => (
-                        <span key={letter} className="rounded-lg bg-white/20 p-2">{letter}→{number || "—"}</span>
+                        <span key={letter} className="rounded-lg bg-white/20 p-2">{test.laUnionLabels.letters[letter as keyof typeof test.laUnionLabels.letters]}→{number ? test.laUnionLabels.numbers[number as keyof typeof test.laUnionLabels.numbers] : "—"}</span>
                       ))}
                     </div>
                   </article>
@@ -1196,8 +1199,8 @@ export default function TvPage() {
               <div className="mt-6 grid grid-cols-5 gap-3">
                 {Object.entries(laUnionPairs || {}).map(([letter, number]) => (
                   <article key={letter} className="rounded-2xl bg-black/10 p-4 text-center">
-                    <p className="text-sm font-black">{letter}</p>
-                    <p className="mt-2 text-3xl font-black" style={{ color: design.accentColor }}>{number}</p>
+                    <p className="text-sm font-black">{test.laUnionLabels.letters[letter as keyof typeof test.laUnionLabels.letters]}</p>
+                    <p className="mt-2 text-3xl font-black" style={{ color: design.accentColor }}>{number ? test.laUnionLabels.numbers[number as keyof typeof test.laUnionLabels.numbers] : "—"}</p>
                   </article>
                 ))}
               </div>

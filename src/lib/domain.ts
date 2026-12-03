@@ -283,6 +283,34 @@ export const LA_UNION_NUMBERS = ["1", "2", "3", "4", "5"] as const;
 export type LaUnionLetter = (typeof LA_UNION_LETTERS)[number];
 export type LaUnionNumber = (typeof LA_UNION_NUMBERS)[number];
 export type LaUnionPairs = Record<LaUnionLetter, LaUnionNumber | "">;
+export type LaUnionLabels = {
+  letters: Record<LaUnionLetter, string>;
+  numbers: Record<LaUnionNumber, string>;
+};
+
+export function defaultLaUnionLabels(): LaUnionLabels {
+  return {
+    letters: { A: "A", B: "B", C: "C", D: "D", E: "E" },
+    numbers: { "1": "1", "2": "2", "3": "3", "4": "4", "5": "5" },
+  };
+}
+
+export function readLaUnionLabels(content: string): LaUnionLabels {
+  try {
+    const parsed: unknown = JSON.parse(content);
+    if (!parsed || typeof parsed !== "object") return defaultLaUnionLabels();
+    const raw = parsed as Record<string, unknown>;
+    const letters = raw.letters && typeof raw.letters === "object" ? raw.letters as Record<string, unknown> : {};
+    const numbers = raw.numbers && typeof raw.numbers === "object" ? raw.numbers as Record<string, unknown> : {};
+    const defaults = defaultLaUnionLabels();
+    return {
+      letters: Object.fromEntries(LA_UNION_LETTERS.map((key) => [key, typeof letters[key] === "string" ? letters[key] : defaults.letters[key]])) as LaUnionLabels["letters"],
+      numbers: Object.fromEntries(LA_UNION_NUMBERS.map((key) => [key, typeof numbers[key] === "string" ? numbers[key] : defaults.numbers[key]])) as LaUnionLabels["numbers"],
+    };
+  } catch {
+    return defaultLaUnionLabels();
+  }
+}
 
 export function isLaUnionTest(name: string, mechanicId?: TestMechanicId) {
   if (mechanicId && mechanicId !== "custom") {

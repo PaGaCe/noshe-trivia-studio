@@ -60,6 +60,7 @@ import {
   readGeoGuessrAnswers,
   hasCompleteLaUnionPairs,
   readLaUnionPairs,
+  readLaUnionLabels,
   readPriceProducts,
   priceProductsTotal,
   closestPriceGuessTeamIds,
@@ -257,6 +258,7 @@ function publicTestForPhase(
     ...(pasitoTest && phase === "solution" ? { solution: test.solution } : {}),
     participationMode: test.participationMode,
     mechanicId: test.mechanicId,
+    laUnionLabels: readLaUnionLabels(test.content),
     isImageGuess: isImageGuessTest(test.name, test.mechanicId),
     isMilOjos: milOjosTest,
     ...(laUnionTest ? { isLaUnion: true } : {}),
@@ -1629,7 +1631,7 @@ export default function HostPage() {
                           <p>Pregunta 1: {readMilOjosResponse(answer.value).first || "—"}</p>
                           <p>Pregunta 2: {readMilOjosResponse(answer.value).second || "—"}</p>
                         </div>
-                      ) : activeTest && isLaUnionTest(activeTest.name) ? (
+                      ) : activeTest && isLaUnionTest(activeTest.name, activeTest.mechanicId) ? (
                         <div className="grid grid-cols-5 gap-1 text-center text-xs font-black">
                           {Object.entries(readLaUnionPairs(answer.value)).map(
                             ([letter, number]) => (
