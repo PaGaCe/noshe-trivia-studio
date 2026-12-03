@@ -531,6 +531,7 @@ export default function TvPage() {
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
   const imageGuess = isImageGuessTest(test?.name || "", test?.mechanicId);
   const motherEyesIntroduction = phase === "introduction" && isMotherEyesTitle(test?.name || "");
+  const titleOnlyIntroduction = motherEyesIntroduction || (phase === "introduction" && isWordChainTest(test?.name || ""));
   const movieEmojiTest = isMovieEmojiTest(test?.name || "");
   const wordChainTest = isWordChainTest(test?.name || "");
   const orderingTest = isOrderingTest(test?.name || "", test?.mechanicId);
@@ -706,7 +707,7 @@ export default function TvPage() {
           </section>
         </div>
       )}
-      {leaderboardVisible && !motherEyesIntroduction && (
+      {leaderboardVisible && !titleOnlyIntroduction && (
         <div
           className="absolute right-6 top-6 max-h-[82vh] overflow-y-auto rounded-2xl p-4 text-left backdrop-blur"
           style={{ backgroundColor: softPanelColor }}
@@ -863,7 +864,7 @@ export default function TvPage() {
               />
             </div>
           )}
-          {!motherEyesIntroduction && <p className="text-sm font-black uppercase tracking-[0.3em]" style={{ color: design.accentColor }}>{phaseLabel}</p>}
+          {!titleOnlyIntroduction && <p className="text-sm font-black uppercase tracking-[0.3em]" style={{ color: design.accentColor }}>{phaseLabel}</p>}
           <TestPresentationTitle
             key={`${activeTestId}-${phase || "pending"}`}
             title={test.name}
@@ -881,7 +882,7 @@ export default function TvPage() {
             }`}
           />
           {phase === "introduction" && test.presentation?.soundUrl && <audio key={`${activeTestId}-intro`} src={test.presentation.soundUrl} autoPlay controls muted={mediaMuted} className="mx-auto mt-4" aria-label="Sonido de presentación" />}
-          {test.type && !motherEyesIntroduction && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
+          {test.type && !titleOnlyIntroduction && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
           {phase === "test" && test.answerDeadline > 0 && currentTime > 0 && (
             <div
               role="timer"
@@ -899,7 +900,7 @@ export default function TvPage() {
               {String(answerSecondsRemaining % 60).padStart(2, "0")}
             </div>
           )}
-          {!isMobilePilot && !motherEyesIntroduction && (
+          {!isMobilePilot && !titleOnlyIntroduction && (
             <p
               className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
               style={{ backgroundColor: design.accentColor, color: "#173F32" }}
@@ -1447,7 +1448,7 @@ export default function TvPage() {
                 <p className="mt-3 text-3xl font-black md:text-5xl">{geoGuessrAnswers.neighborhood || "—"}</p>
               </article>
             </div>
-          ) : phaseContent && !motherEyesIntroduction ? (
+          ) : phaseContent && !titleOnlyIntroduction ? (
             <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
               {phaseContent}
             </div>

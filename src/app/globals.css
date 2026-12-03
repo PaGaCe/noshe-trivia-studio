@@ -1,5 +1,22 @@
 @import "tailwindcss";
 
+.noshe-chain-title { display: flex; flex-direction: column; align-items: center; padding: 0.25em 0; line-height: 1.05; }
+.noshe-chain-title__word { display: block; position: relative; z-index: 1; }
+.noshe-chain-title__word--first { transform: rotate(-3deg); }
+.noshe-chain-title__word--last { font-size: 1.15em; transform: rotate(2deg); text-decoration: underline; text-decoration-color: var(--chain-accent); text-decoration-thickness: 0.045em; text-underline-offset: 0.13em; }
+.noshe-chain-title__connection { position: relative; display: grid; place-items: center; height: 1.35em; width: 1.5em; margin: 0.04em 0 0.08em; }
+.noshe-chain-title__wire { position: absolute; inset: 0 50%; width: 0.035em; background: var(--chain-accent); opacity: 0.5; }
+.noshe-chain-title__middle { position: relative; z-index: 1; display: grid; place-items: center; font-size: 0.3em; width: 2.4em; height: 1.7em; color: #173f32; background: var(--chain-accent); border-radius: 999px; transform: rotate(-8deg); }
+.noshe-chain-title__spark { position: absolute; z-index: 2; top: 0; left: calc(50% - 0.045em); width: 0.09em; height: 0.09em; border-radius: 50%; background: var(--chain-accent); box-shadow: 0 0 0.2em var(--chain-accent); opacity: 0; }
+.noshe-chain-title--animate .noshe-chain-title__word--first { animation: noshe-chain-arrive 0.7s cubic-bezier(.16,1,.3,1) both, noshe-chain-nudge 5s ease-in-out 2.4s infinite; }
+.noshe-chain-title--animate .noshe-chain-title__middle { animation: noshe-chain-arrive 0.6s cubic-bezier(.16,1,.3,1) 0.5s both, noshe-chain-nudge 5s ease-in-out 2.9s infinite; }
+.noshe-chain-title--animate .noshe-chain-title__word--last { animation: noshe-chain-arrive 0.7s cubic-bezier(.16,1,.3,1) 1s both, noshe-chain-nudge 5s ease-in-out 3.4s infinite; }
+.noshe-chain-title--animate .noshe-chain-title__spark { animation: noshe-chain-pulse 5s ease-in-out 2.4s infinite; }
+@keyframes noshe-chain-arrive { from { opacity: 0; translate: -0.5em 0.15em; rotate: -10deg; } to { opacity: 1; translate: 0 0; rotate: 0deg; } }
+@keyframes noshe-chain-nudge { 0%, 20%, 100% { translate: 0 0; } 8% { translate: 0.045em -0.025em; } }
+@keyframes noshe-chain-pulse { 0% { top: 0; opacity: 0; } 4% { opacity: 1; } 20% { top: 100%; opacity: 1; } 24%, 100% { top: 100%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .noshe-chain-title--animate .noshe-chain-title__word, .noshe-chain-title--animate .noshe-chain-title__middle, .noshe-chain-title--animate .noshe-chain-title__spark { animation: none; } }
+
 .noshe-curtain { position: absolute; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
 .noshe-curtain__panel { position: absolute; top: 0; bottom: 0; width: 51%; background: repeating-linear-gradient(90deg, #510f20 0%, #a92c46 7%, #74182b 14%, #3b0a17 20%); box-shadow: inset 0 -0.5rem 1rem #20040e80, 0 0 2rem #0008; border-bottom: 0.18rem solid #e8be50; }
 .noshe-curtain__panel--left { left: 0; transform: translateX(-98%); border-right: 0.15rem solid #e8be50; }
