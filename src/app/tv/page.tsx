@@ -50,6 +50,7 @@ import {
   readAltoElLapizPrompt,
   readTestPoints,
   readTestMechanicId,
+  readPresentationSettings,
   readTimestampMillis,
   readWhatNextOptions,
   isWordChainTest,
@@ -180,6 +181,7 @@ export default function TvPage() {
     name: string;
     type: string;
     mechanicId: import("@/lib/domain").TestMechanicId;
+    presentation: import("@/lib/domain").PresentationSettings | null;
     description: string;
     points: number;
     content: string;
@@ -278,6 +280,7 @@ export default function TvPage() {
           name: activeTest.name || "Prueba activa",
           type: activeTest.type || "",
           mechanicId: readTestMechanicId(activeTest.mechanicId, activeTest.name || ""),
+          presentation: activeTest.presentation ? readPresentationSettings(activeTest.presentation) : null,
           description: activeTest.description || "",
           points: readTestPoints(activeTest.points),
           content: activeTest.content || "",
@@ -665,7 +668,7 @@ export default function TvPage() {
   return (
     <main
       className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
-      style={{ backgroundColor: design.primaryColor, color: mainTextColor }}
+      style={{ backgroundColor: phase === "introduction" && test?.presentation ? test.presentation.backgroundColor : design.primaryColor, color: mainTextColor, backgroundImage: phase === "introduction" && test?.presentation?.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(test.presentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}
     >
       {showJoinQr && accessCode && typeof window !== "undefined" && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102C24]/95 p-6 text-center text-[#173F32] backdrop-blur-sm md:p-12">
@@ -860,13 +863,15 @@ export default function TvPage() {
             title={test.name}
             type={test.type}
             level="h1"
-            animate={Boolean(phaseTransitionClass)}
+            animate={Boolean(phaseTransitionClass) && !(phase === "introduction" && test.presentation?.animation === "ninguna")}
+            animation={phase === "introduction" ? test.presentation?.animation : "tematica"}
             hero={phase === "introduction"}
             accentColor={design.accentColor}
             className={`text-5xl md:text-8xl ${
               phase === "introduction" ? "mt-1" : "mt-5"
             }`}
           />
+          {phase === "introduction" && test.presentation?.soundUrl && <audio key={`${activeTestId}-intro`} src={test.presentation.soundUrl} autoPlay controls muted={mediaMuted} className="mx-auto mt-4" aria-label="Sonido de presentación" />}
           {test.type && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
           {phase === "test" && test.answerDeadline > 0 && currentTime > 0 && (
             <div

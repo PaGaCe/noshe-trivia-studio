@@ -68,6 +68,7 @@ import {
   readWhatNextOptions,
   readTestPoints,
   readTestMechanicId,
+  readPresentationSettings,
   readTimestampMillis,
   isNumericAnswerWithinOne,
 } from "@/lib/domain";
@@ -84,6 +85,7 @@ type HostTest = {
   name: string;
   type: string;
   mechanicId: import("@/lib/domain").TestMechanicId;
+  presentation: import("@/lib/domain").PresentationSettings | null;
   order: number;
   mediaUrl: string;
   mediaName: string;
@@ -258,6 +260,7 @@ function publicTestForPhase(
     ...(pasitoTest && phase === "solution" ? { solution: test.solution } : {}),
     participationMode: test.participationMode,
     mechanicId: test.mechanicId,
+    ...(test.presentation ? { presentation: test.presentation } : {}),
     laUnionLabels: readLaUnionLabels(test.content),
     isImageGuess: isImageGuessTest(test.name, test.mechanicId),
     isMilOjos: milOjosTest,
@@ -624,6 +627,7 @@ export default function HostPage() {
             name: testDocument.data().name || "Prueba sin nombre",
             type: testDocument.data().type || "",
             mechanicId: readTestMechanicId(testDocument.data().mechanicId, testDocument.data().name || ""),
+            presentation: testDocument.data().presentation ? readPresentationSettings(testDocument.data().presentation) : null,
             order: testDocument.data().order ?? 0,
             mediaUrl: testDocument.data().mediaUrl || "",
             mediaName: testDocument.data().mediaName || "",

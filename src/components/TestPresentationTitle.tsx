@@ -32,6 +32,7 @@ type TestPresentationTitleProps = {
   className: string;
   hero?: boolean;
   accentColor?: string;
+  animation?: "tematica" | "rebote" | "intercambio" | "ninguna";
 };
 
 type TestTheme = {
@@ -145,6 +146,7 @@ export function TestPresentationTitle({
   className,
   hero = false,
   accentColor = "#E8BE50",
+  animation = "tematica",
 }: TestPresentationTitleProps) {
   const Heading = level;
   const theme = getTheme(title, type);
@@ -176,8 +178,8 @@ export function TestPresentationTitle({
           {theme.first}
         </span>
       )}
-      <Heading className={`relative z-10 m-0 font-black leading-tight ${className}`}>
-        {title}
+      <Heading className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate ? "noshe-title-bounce" : ""} ${className}`}>
+        {animation === "intercambio" && animate ? title.split(/\s+/).map((word, index) => <span key={index} className="noshe-title-word" style={{ animationDelay: `${index * 0.13}s` }}>{word} </span>) : title}
       </Heading>
       {!hero && (
         <span className="noshe-test-title__motif noshe-test-title__motif--second" aria-hidden="true">

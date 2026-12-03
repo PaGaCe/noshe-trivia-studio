@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@keyframes noshe-word-swap { 0%, 30%, 100% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-0.4em) rotate(-5deg); } 65% { transform: translateY(0.25em) rotate(4deg); } }
+@keyframes noshe-heading-bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+.noshe-title-word { display: inline-block; white-space: pre; animation: noshe-word-swap 3.2s ease-in-out infinite; }
+.noshe-title-bounce { animation: noshe-heading-bounce 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .noshe-title-word, .noshe-title-bounce { animation: none; } }
+
 :root {
   --background: #ffffff;
   --foreground: #171717;

@@ -1,4 +1,6 @@
 import { testParticipationOptions } from "./data";
+import { TestPresentationTitle } from "@/components/TestPresentationTitle";
+import type { PresentationSettings } from "@/lib/domain";
 import {
   ALTO_EL_LAPIZ_LETTERS,
   LA_UNION_LETTERS,
@@ -72,6 +74,8 @@ type TestEditorViewProps = {
   editingTestContent: string;
   editingTestSolution: string;
   editingTestParticipationMode: TestParticipationMode;
+  editingPresentation: PresentationSettings;
+  onEditingPresentationChange: (value: PresentationSettings) => void;
   editingTestMediaUrl: string;
   editingWhatNextPreviewUrl: string;
   editingLogoMysteryImageUrl: string;
@@ -229,6 +233,8 @@ export function TestEditorView({
   editingTestContent,
   editingTestSolution,
   editingTestParticipationMode,
+  editingPresentation,
+  onEditingPresentationChange,
   editingTestMediaUrl,
   editingWhatNextPreviewUrl,
   editingLogoMysteryImageUrl,
@@ -336,7 +342,7 @@ export function TestEditorView({
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-[#173F32]/10 pb-4">
-        {["General", "Contenido"].map((tab) => (
+        {["General", "Contenido", "Presentación"].map((tab) => (
           <button
             key={tab}
             onClick={() => onTestTabChange(tab)}
@@ -351,6 +357,20 @@ export function TestEditorView({
         ))}
       </div>
 
+      {testTab === "Presentación" && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="space-y-4 rounded-2xl bg-white/70 p-6">
+            <h3 className="text-xl font-black">Presentación de la prueba</h3>
+            <label className="block text-sm font-bold">Color de fondo<input type="color" value={editingPresentation.backgroundColor} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundColor: event.target.value })} className="ml-4 h-10 w-16 align-middle" /></label>
+            <label className="block text-sm font-bold">Imagen de fondo<select value={editingPresentation.backgroundImageUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundImageUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin imagen</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("image/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
+            <label className="block text-sm font-bold">Animación del título<select value={editingPresentation.animation} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, animation: event.target.value as PresentationSettings["animation"] })} className="mt-2 w-full rounded-xl border p-3"><option value="tematica">Temática</option><option value="rebote">Rebote</option><option value="intercambio">Palabras en movimiento</option><option value="ninguna">Sin animación</option></select></label>
+            <label className="block text-sm font-bold">Sonido de presentación<select value={editingPresentation.soundUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, soundUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin sonido</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("audio/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
+            {editingPresentation.soundUrl && <audio controls src={editingPresentation.soundUrl} className="w-full" />}
+            <button type="button" onClick={onOpenMedia} className="text-sm font-bold underline">Abrir biblioteca multimedia</button>
+          </div>
+          <div><p className="mb-2 text-sm font-bold">Vista previa de introducción</p><div className="flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}><TestPresentationTitle title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} className="text-3xl" hero /></div></div>
+        </div>
+      )}
       {testTab === "General" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>

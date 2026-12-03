@@ -60,6 +60,7 @@ import {
   readOrderingItems,
   readCinemaItems,
   readTestMechanicId,
+  readPresentationSettings,
   readTestPoints,
   TEST_MECHANICS,
 } from "@/lib/domain";
@@ -145,6 +146,7 @@ export default function HomePage() {
   const [editingTestSolution, setEditingTestSolution] = useState("");
   const [editingTestParticipationMode, setEditingTestParticipationMode] =
     useState<TestParticipationMode>("");
+  const [editingPresentation, setEditingPresentation] = useState(() => readPresentationSettings(null));
   const [editingTestMediaUrl, setEditingTestMediaUrl] = useState("");
   const [editingTestMediaName, setEditingTestMediaName] = useState("");
   const [editingTestMediaType, setEditingTestMediaType] = useState("");
@@ -379,6 +381,7 @@ export default function HomePage() {
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
       participationMode: editingTestParticipationMode || undefined,
+      presentation: editingPresentation,
       ...(isOrderingTest(editingTestName, editingTestMechanicId)
         ? { orderingItems: editingOrderingItems }
         : {}),
@@ -418,6 +421,7 @@ export default function HomePage() {
           logoSolutionImageUrl: updatedTest.logoSolutionImageUrl || "",
           logoSolutionImageName: updatedTest.logoSolutionImageName || "",
           participationMode: updatedTest.participationMode || "",
+          presentation: updatedTest.presentation,
           ...(updatedTest.orderingItems
             ? { orderingItems: updatedTest.orderingItems }
             : {}),
@@ -654,6 +658,7 @@ export default function HomePage() {
               logoSolutionImageUrl: data.logoSolutionImageUrl || "",
               logoSolutionImageName: data.logoSolutionImageName || "",
               participationMode: readTestParticipationMode(data.participationMode) || undefined,
+              presentation: data.presentation ? readPresentationSettings(data.presentation) : undefined,
               libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
               ...(isOrderingTest(data.name || "", readTestMechanicId(data.mechanicId, data.name || ""))
                 ? { orderingItems: readOrderingItems(data.orderingItems) }
@@ -775,6 +780,7 @@ export default function HomePage() {
     );
     setEditingTestSolution(test.solution);
     setEditingTestParticipationMode(test.participationMode || "");
+    setEditingPresentation(readPresentationSettings(test.presentation));
     setEditingTestMediaUrl(test.mediaUrl || "");
     setEditingTestMediaName(test.mediaName || "");
     setEditingTestMediaType(test.mediaType || "");
@@ -1573,6 +1579,8 @@ export default function HomePage() {
                 editingTestContent={editingTestContent}
                 editingTestSolution={editingTestSolution}
                 editingTestParticipationMode={editingTestParticipationMode}
+                editingPresentation={editingPresentation}
+                onEditingPresentationChange={setEditingPresentation}
                 editingTestMediaUrl={editingTestMediaUrl}
                 editingWhatNextPreviewUrl={editingWhatNextPreviewUrl}
                 editingLogoMysteryImageUrl={editingLogoMysteryImageUrl}

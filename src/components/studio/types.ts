@@ -2,6 +2,7 @@ import type {
   CinemaClip,
   OrderingVideo,
   ParticipationMode,
+  PresentationSettings,
   TestMechanicId,
 } from "@/lib/domain";
 
@@ -44,6 +45,7 @@ export type Test = {
   logoSolutionImageUrl?: string;
   logoSolutionImageName?: string;
   participationMode?: ParticipationMode;
+  presentation?: PresentationSettings;
   orderingItems?: OrderingVideo[];
   cinemaItems?: CinemaClip[];
 };

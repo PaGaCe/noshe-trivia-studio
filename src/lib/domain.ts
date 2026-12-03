@@ -14,6 +14,17 @@ export type SessionStatus = "waiting" | "live" | "finished";
 
 export type LivePhase = "introduction" | "test" | "answers" | "solution";
 
+export type PresentationSettings = { backgroundColor: string; backgroundImageUrl: string; animation: "tematica" | "rebote" | "intercambio" | "ninguna"; soundUrl: string };
+export function readPresentationSettings(value: unknown): PresentationSettings {
+  const data = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  return {
+    backgroundColor: typeof data.backgroundColor === "string" && /^#[0-9a-f]{6}$/i.test(data.backgroundColor) ? data.backgroundColor : "#173F32",
+    backgroundImageUrl: typeof data.backgroundImageUrl === "string" ? data.backgroundImageUrl : "",
+    animation: data.animation === "rebote" || data.animation === "intercambio" || data.animation === "ninguna" ? data.animation : "tematica",
+    soundUrl: typeof data.soundUrl === "string" ? data.soundUrl : "",
+  };
+}
+
 export const TEST_MECHANICS = [
   { id: "short_answer", label: "Respuesta corta" },
   { id: "image_guess", label: "Adivinar una imagen" },
