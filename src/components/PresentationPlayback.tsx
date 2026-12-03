@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Play, Square, Volume2 } from "lucide-react";
 import type { PresentationSettings } from "@/lib/domain";
 import { presentationAudioSource } from "@/lib/presentation-audio";
-import { getPresentationScene } from "@/lib/presentation-scenes";
 
 type Props = {
   title: string;
@@ -21,23 +20,22 @@ export function PresentationPlayback({ title, settings, volume = .7, autoPlay = 
   const attempt = useRef(0);
   const soundMode = settings?.soundMode ?? "theme";
   const soundUrl = settings?.soundUrl ?? "";
-  const hasSound = soundMode === "file" ? Boolean(soundUrl) : soundMode === "theme" && Boolean(getPresentationScene(title));
+  const source = presentationAudioSource(title, soundMode, soundUrl);
+  const hasSound = Boolean(source);
 
   const playSound = useCallback(async () => {
     const audio = audioRef.current;
-    if (!audio || !hasSound) return;
+    if (!audio || !source) return;
     const id = ++attempt.current;
     try {
-      const source = presentationAudioSource(title, soundMode, soundUrl);
       audio.pause();
-      if (audio.getAttribute("src") !== source) audio.src = source;
       audio.currentTime = 0;
       await audio.play();
       if (id === attempt.current) setUnavailable(false);
     } catch {
       if (id === attempt.current) setUnavailable(true);
     }
-  }, [hasSound, soundMode, soundUrl, title]);
+  }, [source]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -65,7 +63,14 @@ export function PresentationPlayback({ title, settings, volume = .7, autoPlay = 
 
   return (
     <>
-      <audio ref={audioRef} preload="none" onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+      <audio
+        ref={audioRef}
+        src={source || undefined}
+        preload={soundMode === "file" ? "metadata" : "auto"}
+        onPlaying={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
       {autoPlay ? (
         hasSound && unavailable && (
           <button type="button" onClick={replay} className="fixed bottom-5 left-5 z-50 flex items-center gap-2 rounded-full bg-[#F6EEDC] px-4 py-2 text-sm font-bold text-[#173F32] shadow-lg">
