@@ -3,6 +3,8 @@ import {
   ALTO_EL_LAPIZ_LETTERS,
   LA_UNION_LETTERS,
   LA_UNION_NUMBERS,
+  MULTIPLE_CHOICE_OPTIONS,
+  TEST_MECHANICS,
   WHAT_NEXT_OPTIONS,
   areDistinctWhatNextOptions,
   defaultImageGuessPrompt,
@@ -13,6 +15,7 @@ import {
   isAnagramTest,
   isCinemaTest,
   isImageGuessTest,
+  isTestMechanicId,
   isLaPeruanadaTest,
   isLaListaTest,
   isLaUnionTest,
@@ -34,6 +37,7 @@ import {
   readPriceProducts,
   priceProductsTotal,
   readWhatNextOptions,
+  readMultipleChoiceContent,
   readWordChainWords,
   singleWord,
   writeMilOjosQuestions,
@@ -44,9 +48,15 @@ import {
   writeAltoElLapizPrompt,
   writeAlPieDeLaLetraKaraoke,
   writeWhatNextOptions,
+  writeMultipleChoiceContent,
   writeWordChainWords,
 } from "@/lib/domain";
-import type { CinemaClip, OrderingVideo, PriceProduct } from "@/lib/domain";
+import type {
+  CinemaClip,
+  OrderingVideo,
+  PriceProduct,
+  TestMechanicId,
+} from "@/lib/domain";
 import type { MediaAsset, Test, TestParticipationMode } from "./types";
 
 type TestEditorViewProps = {
@@ -54,7 +64,7 @@ type TestEditorViewProps = {
   saving: boolean;
   testTab: string;
   editingTestName: string;
-  editingTestType: string;
+  editingTestMechanicId: TestMechanicId;
   editingTestDescription: string;
   editingTestDuration: string;
   editingTestPoints: string;
@@ -72,7 +82,7 @@ type TestEditorViewProps = {
   mediaAssets: MediaAsset[];
   onTestTabChange: (tab: string) => void;
   onEditingTestNameChange: (value: string) => void;
-  onEditingTestTypeChange: (value: string) => void;
+  onEditingTestMechanicIdChange: (value: TestMechanicId) => void;
   onEditingTestDescriptionChange: (value: string) => void;
   onEditingTestDurationChange: (value: string) => void;
   onEditingTestPointsChange: (value: string) => void;
@@ -211,7 +221,7 @@ export function TestEditorView({
   saving,
   testTab,
   editingTestName,
-  editingTestType,
+  editingTestMechanicId,
   editingTestDescription,
   editingTestDuration,
   editingTestPoints,
@@ -229,7 +239,7 @@ export function TestEditorView({
   mediaAssets,
   onTestTabChange,
   onEditingTestNameChange,
-  onEditingTestTypeChange,
+  onEditingTestMechanicIdChange,
   onEditingTestDescriptionChange,
   onEditingTestDurationChange,
   onEditingTestPointsChange,
@@ -246,27 +256,31 @@ export function TestEditorView({
   onBack,
   onSave,
 }: TestEditorViewProps) {
-  const imageGuess = imageGuessKind(editingTestName);
+  const imageGuess = imageGuessKind(editingTestName, editingTestMechanicId);
   const movieEmoji = isMovieEmojiTest(editingTestName);
   const laPeruanada = isLaPeruanadaTest(editingTestName);
   const laLista = isLaListaTest(editingTestName);
-  const laUnion = isLaUnionTest(editingTestName);
+  const laUnion = isLaUnionTest(editingTestName, editingTestMechanicId);
   const pasitoAPasito = isPasitoAPasitoTest(editingTestName);
   const geoGuessr = isGeoGuessrTest(editingTestName);
   const unoArribaUnoAbajo = isUnoArribaUnoAbajoTest(editingTestName);
   const elPrecioJusto = isElPrecioJustoTest(editingTestName);
   const milOjos = isMilOjosTest(editingTestName);
   const wordChain = isWordChainTest(editingTestName);
-  const orderingTest = isOrderingTest(editingTestName);
+  const orderingTest = isOrderingTest(editingTestName, editingTestMechanicId);
   const altoElLapiz = isAltoElLapizTest(editingTestName);
   const anagram = isAnagramTest(editingTestName);
   const cinemaTest = isCinemaTest(editingTestName);
-  const songGuess = isSongGuessTest(editingTestName);
+  const songGuess = isSongGuessTest(editingTestName, editingTestMechanicId);
+  const multipleChoice =
+    editingTestMechanicId === "multiple_choice";
   const alPieDeLaLetra = isAlPieDeLaLetraTest(editingTestName);
   const whatNext = isWhatNextTest(editingTestName);
   const chainWords = readWordChainWords(editingTestContent);
   const altoPrompt = readAltoElLapizPrompt(editingTestContent);
   const whatNextOptions = readWhatNextOptions(editingTestContent);
+  const multipleChoiceContent =
+    readMultipleChoiceContent(editingTestContent);
   const milOjosQuestions = readMilOjosQuestions(editingTestContent);
   const milOjosSolutions = readMilOjosSolutions(editingTestSolution);
   const laUnionPairs = readLaUnionPairs(editingTestSolution);
@@ -352,12 +366,23 @@ export function TestEditorView({
             <label className="mb-2 block text-sm font-bold">
               Tipo de mecánica
             </label>
-            <input
-              value={editingTestType}
-              onChange={(event) => onEditingTestTypeChange(event.target.value)}
-              placeholder="Ej. Emojis, ordenar, imágenes..."
+            <select
+              value={editingTestMechanicId}
+              onChange={(event) => {
+                if (!isTestMechanicId(event.target.value)) return;
+                onEditingTestMechanicIdChange(event.target.value);
+              }}
               className="w-full rounded-xl border p-3 text-sm"
-            />
+            >
+              {TEST_MECHANICS.map((mechanic) => (
+                <option key={mechanic.id} value={mechanic.id}>
+                  {mechanic.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-[#829487]">
+              El formato elegido define los campos y cómo responderán los participantes.
+            </p>
           </div>
 
           <div>
@@ -429,7 +454,7 @@ export function TestEditorView({
               Esta prueba puede usar su propia modalidad. Si eliges «Según el
               concurso», se aplicará la configuración general de Participantes.
             </p>
-            {isImageGuessTest(editingTestName) || orderingTest || altoElLapiz || laLista || whatNext || anagram || cinemaTest || milOjos || pasitoAPasito || elPrecioJusto || laUnion ? (
+            {isImageGuessTest(editingTestName, editingTestMechanicId) || orderingTest || altoElLapiz || laLista || whatNext || anagram || cinemaTest || milOjos || pasitoAPasito || elPrecioJusto || laUnion || multipleChoice ? (
               <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
                 {orderingTest
                   ? "👥 Por equipos — cada equipo ordena las cinco letras antes de revelar la combinación correcta."
@@ -538,7 +563,52 @@ export function TestEditorView({
                       ? "Frase de la pregunta"
                       : "Pregunta o contenido"}
             </label>
-            {alPieDeLaLetra ? (
+            {multipleChoice ? (
+              <div className="space-y-3">
+                <label className="block text-xs font-bold text-[#829487]">
+                  Pregunta
+                  <textarea
+                    value={multipleChoiceContent.question}
+                    onChange={(event) =>
+                      onEditingTestContentChange(
+                        writeMultipleChoiceContent({
+                          ...multipleChoiceContent,
+                          question: event.target.value,
+                        }),
+                      )
+                    }
+                    placeholder="Escribe la pregunta que verán los equipos..."
+                    className="mt-1 min-h-20 w-full rounded-xl border p-3 text-sm"
+                  />
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {MULTIPLE_CHOICE_OPTIONS.map((option) => (
+                    <label
+                      key={option}
+                      className="text-xs font-bold text-[#829487]"
+                    >
+                      Opción {option}
+                      <input
+                        value={multipleChoiceContent.answers[option]}
+                        onChange={(event) =>
+                          onEditingTestContentChange(
+                            writeMultipleChoiceContent({
+                              ...multipleChoiceContent,
+                              answers: {
+                                ...multipleChoiceContent.answers,
+                                [option]: event.target.value,
+                              },
+                            }),
+                          )
+                        }
+                        placeholder={`Respuesta ${option}`}
+                        className="mt-1 w-full rounded-xl border p-3 text-sm"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : alPieDeLaLetra ? (
               <div>
                 <p className="mb-3 text-xs text-[#829487]">
                   Selecciona la canción completa para reproducir después de revelar la frase.
@@ -644,10 +714,18 @@ export function TestEditorView({
                 Los participantes podrán responder cuando termine la secuencia.
               </p>
             ) : songGuess ? (
-              <div className="rounded-xl bg-[#DCE9DF] p-4 text-sm leading-relaxed text-[#37664B]">
-                El fragmento de audio se reproducirá en la TV durante la
-                prueba. Los participantes escribirán el título de la canción
-                desde el móvil.
+              <div className="space-y-3">
+                <p className="rounded-xl bg-[#DCE9DF] p-4 text-sm leading-relaxed text-[#37664B]">
+                  El audio se reproducirá en la TV durante la prueba. Los participantes responderán desde el móvil.
+                </p>
+                <textarea
+                  value={editingTestContent}
+                  onChange={(event) =>
+                    onEditingTestContentChange(event.target.value)
+                  }
+                  placeholder="Pregunta o instrucciones para los equipos (opcional)"
+                  className="min-h-24 w-full rounded-xl border p-3 text-sm"
+                />
               </div>
             ) : altoElLapiz ? (
               <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
@@ -800,7 +878,7 @@ export function TestEditorView({
                     : laPeruanada
                       ? "Escribe el título utilizado en Latinoamérica..."
                     : imageGuess
-                      ? defaultImageGuessPrompt(editingTestName)
+                    ? defaultImageGuessPrompt(editingTestName, editingTestMechanicId)
                       : "Escribe aquí el contenido de la prueba..."
                 }
                 className="min-h-40 w-full rounded-xl border p-3 text-sm"
@@ -834,9 +912,30 @@ export function TestEditorView({
                               ? "Resultado exacto"
                         : anagram
                           ? "Palabra objetivo"
+                    : multipleChoice
+                      ? "Respuesta correcta"
                     : "Solución"}
             </label>
-            {unoArribaUnoAbajo ? (
+            {multipleChoice ? (
+              <select
+                value={editingTestSolution}
+                onChange={(event) =>
+                  onEditingTestSolutionChange(event.target.value)
+                }
+                className="w-full rounded-xl border p-3 text-sm"
+              >
+                <option value="">Elige la respuesta correcta…</option>
+                {MULTIPLE_CHOICE_OPTIONS.map((option) => (
+                  <option
+                    key={option}
+                    value={option}
+                    disabled={!multipleChoiceContent.answers[option].trim()}
+                  >
+                    {option} — {multipleChoiceContent.answers[option] || "Sin texto"}
+                  </option>
+                ))}
+              </select>
+            ) : unoArribaUnoAbajo ? (
               <input
                 type="number"
                 step="1"
@@ -1326,7 +1425,7 @@ export function TestEditorView({
               )}
             </div>
           )}
-          {isImageGuessTest(editingTestName) && (
+          {isImageGuessTest(editingTestName, editingTestMechanicId) && (
             <div className="grid gap-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4 md:grid-cols-2">
               {[
                 {

@@ -14,6 +14,70 @@ export type SessionStatus = "waiting" | "live" | "finished";
 
 export type LivePhase = "introduction" | "test" | "answers" | "solution";
 
+export const TEST_MECHANICS = [
+  { id: "short_answer", label: "Respuesta corta" },
+  { id: "image_guess", label: "Adivinar una imagen" },
+  { id: "audio_guess", label: "Adivinar con audio" },
+  { id: "multiple_choice", label: "Elegir entre cuatro opciones" },
+  { id: "ordering", label: "Ordenar respuestas" },
+  { id: "matching", label: "Unir respuestas" },
+  { id: "custom", label: "Mecánica especializada" },
+] as const;
+
+export type TestMechanicId = (typeof TEST_MECHANICS)[number]["id"];
+
+export function isTestMechanicId(value: unknown): value is TestMechanicId {
+  return TEST_MECHANICS.some((mechanic) => mechanic.id === value);
+}
+
+export const MULTIPLE_CHOICE_OPTIONS = ["A", "B", "C", "D"] as const;
+export type MultipleChoiceOption = (typeof MULTIPLE_CHOICE_OPTIONS)[number];
+export type MultipleChoiceAnswers = Record<MultipleChoiceOption, string>;
+export type MultipleChoiceContent = {
+  question: string;
+  answers: MultipleChoiceAnswers;
+};
+
+export function readMultipleChoiceAnswers(value: unknown): MultipleChoiceAnswers {
+  const rawAnswers =
+    typeof value === "object" && value !== null
+      ? (value as Record<string, unknown>)
+      : {};
+  return {
+    A: typeof rawAnswers.A === "string" ? rawAnswers.A : "",
+    B: typeof rawAnswers.B === "string" ? rawAnswers.B : "",
+    C: typeof rawAnswers.C === "string" ? rawAnswers.C : "",
+    D: typeof rawAnswers.D === "string" ? rawAnswers.D : "",
+  };
+}
+
+export function isMultipleChoiceOption(
+  value: unknown,
+): value is MultipleChoiceOption {
+  return MULTIPLE_CHOICE_OPTIONS.some((option) => option === value);
+}
+
+export function readMultipleChoiceContent(content: string): MultipleChoiceContent {
+  try {
+    const parsed: unknown = JSON.parse(content);
+    if (typeof parsed !== "object" || parsed === null) {
+      return { question: "", answers: { A: "", B: "", C: "", D: "" } };
+    }
+
+    const data = parsed as Record<string, unknown>;
+    return {
+      question: typeof data.question === "string" ? data.question : "",
+      answers: readMultipleChoiceAnswers(data.answers),
+    };
+  } catch {
+    return { question: content, answers: { A: "", B: "", C: "", D: "" } };
+  }
+}
+
+export function writeMultipleChoiceContent(value: MultipleChoiceContent) {
+  return JSON.stringify(value);
+}
+
 export const MOBILE_PILOT_TEST_ID = "mobile-answer-pilot";
 export const MOBILE_PILOT_QUESTION = "¿Dónde suele dormir Eloy?";
 export const MOBILE_PILOT_OPTIONS = ["A", "B", "C", "D"] as const;
@@ -52,17 +116,23 @@ export function readMobilePilotResponses(value: unknown): MobilePilotResponse[] 
   });
 }
 
-export type ImageGuessKind = "logo" | "person";
+export type ImageGuessKind = "logo" | "person" | "image";
 
-export function imageGuessKind(name: string): ImageGuessKind | null {
+export function imageGuessKind(
+  name: string,
+  mechanicId?: TestMechanicId,
+): ImageGuessKind | null {
+  if (mechanicId && mechanicId !== "custom") {
+    return mechanicId === "image_guess" ? "image" : null;
+  }
   const normalizedName = name.trim().toLocaleLowerCase("es");
   if (normalizedName === "tu logo me suena") return "logo";
   if (normalizedName === "tiene los ojos de la madre") return "person";
   return null;
 }
 
-export function isImageGuessTest(name: string) {
-  return imageGuessKind(name) !== null;
+export function isImageGuessTest(name: string, mechanicId?: TestMechanicId) {
+  return imageGuessKind(name, mechanicId) !== null;
 }
 
 export function isMovieEmojiTest(name: string) {
@@ -83,7 +153,10 @@ export function isLaPeruanadaTest(name: string) {
   return normalizedName === "la peruanada";
 }
 
-export function isSongGuessTest(name: string) {
+export function isSongGuessTest(name: string, mechanicId?: TestMechanicId) {
+  if (mechanicId && mechanicId !== "custom") {
+    return mechanicId === "audio_guess";
+  }
   const normalizedName = name
     .trim()
     .normalize("NFD")
@@ -211,7 +284,10 @@ export type LaUnionLetter = (typeof LA_UNION_LETTERS)[number];
 export type LaUnionNumber = (typeof LA_UNION_NUMBERS)[number];
 export type LaUnionPairs = Record<LaUnionLetter, LaUnionNumber | "">;
 
-export function isLaUnionTest(name: string) {
+export function isLaUnionTest(name: string, mechanicId?: TestMechanicId) {
+  if (mechanicId && mechanicId !== "custom") {
+    return mechanicId === "matching";
+  }
   const normalizedName = name
     .trim()
     .normalize("NFD")
@@ -587,7 +663,10 @@ export type OrderingVideo = {
   year: string;
 };
 
-export function isOrderingTest(name: string) {
+export function isOrderingTest(name: string, mechanicId?: TestMechanicId) {
+  if (mechanicId && mechanicId !== "custom") {
+    return mechanicId === "ordering";
+  }
   const normalizedName = name
     .trim()
     .normalize("NFD")
@@ -607,6 +686,36 @@ export function isCinemaTest(name: string) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
   return normalizedName === "cinefilos";
+}
+
+export function readTestMechanicId(
+  value: unknown,
+  name: string,
+): TestMechanicId {
+  if (isTestMechanicId(value)) return value;
+  if (isImageGuessTest(name)) return "image_guess";
+  if (isSongGuessTest(name)) return "audio_guess";
+  if (isOrderingTest(name)) return "ordering";
+  if (isLaUnionTest(name)) return "matching";
+  if (
+    isMovieEmojiTest(name) ||
+    isLaPeruanadaTest(name) ||
+    isAlPieDeLaLetraTest(name) ||
+    isAltoElLapizTest(name) ||
+    isLaListaTest(name) ||
+    isPasitoAPasitoTest(name) ||
+    isWhatNextTest(name) ||
+    isGeoGuessrTest(name) ||
+    isUnoArribaUnoAbajoTest(name) ||
+    isElPrecioJustoTest(name) ||
+    isMilOjosTest(name) ||
+    isAnagramTest(name) ||
+    isWordChainTest(name) ||
+    isCinemaTest(name)
+  ) {
+    return "custom";
+  }
+  return "short_answer";
 }
 
 export type CinemaClip = {
@@ -738,10 +847,16 @@ export function readTestPoints(value: unknown) {
     : 1;
 }
 
-export function defaultImageGuessPrompt(name: string) {
-  return imageGuessKind(name) === "logo"
+export function defaultImageGuessPrompt(
+  name: string,
+  mechanicId?: TestMechanicId,
+) {
+  const kind = imageGuessKind(name, mechanicId);
+  return kind === "logo"
     ? "¿Qué marca es?"
-    : "¿Quién es esta persona?";
+    : kind === "person"
+      ? "¿Quién es esta persona?"
+      : "¿Qué aparece en la imagen?";
 }
 
 export type FirestoreDate = string;

@@ -66,6 +66,7 @@ import {
   normalizeAltoElLapizAnswer,
   readWhatNextOptions,
   readTestPoints,
+  readTestMechanicId,
   readTimestampMillis,
   isNumericAnswerWithinOne,
 } from "@/lib/domain";
@@ -81,6 +82,7 @@ type HostTest = {
   id: string;
   name: string;
   type: string;
+  mechanicId: import("@/lib/domain").TestMechanicId;
   order: number;
   mediaUrl: string;
   mediaName: string;
@@ -158,14 +160,14 @@ function canActivateTest(test: HostTest) {
   const priceProducts = readPriceProducts(test.content);
   const laUnionPairs = readLaUnionPairs(test.solution);
   return !(
-    (isImageGuessTest(test.name) &&
+    (isImageGuessTest(test.name, test.mechanicId) &&
       (!test.logoMysteryImageUrl ||
         !test.logoSolutionImageUrl ||
         !test.solution.trim())) ||
-    (isOrderingTest(test.name) &&
+    (isOrderingTest(test.name, test.mechanicId) &&
       (test.orderingItems.some((item) => !item.mediaUrl) ||
         !isCompleteLetterSequence(test.solution))) ||
-    (isSongGuessTest(test.name) &&
+    (isSongGuessTest(test.name, test.mechanicId) &&
       (!test.mediaUrl ||
         !test.mediaType.startsWith("audio/") ||
         !test.solution.trim())) ||
@@ -192,7 +194,7 @@ function canActivateTest(test: HostTest) {
         !test.solution.trim())) ||
     (isElPrecioJustoTest(test.name) &&
       priceProductsTotal(priceProducts) === null) ||
-    (isLaUnionTest(test.name) && !hasCompleteLaUnionPairs(laUnionPairs)) ||
+    (isLaUnionTest(test.name, test.mechanicId) && !hasCompleteLaUnionPairs(laUnionPairs)) ||
     (isWhatNextTest(test.name) &&
       (!test.mediaUrl ||
         !test.mediaType.startsWith("video/") ||
@@ -224,8 +226,8 @@ function publicTestForPhase(
   answerDeadline?: Timestamp,
 ) {
   const movieEmojiTest = isMovieEmojiTest(test.name);
-  const orderingTest = isOrderingTest(test.name);
-  const songGuessTest = isSongGuessTest(test.name);
+  const orderingTest = isOrderingTest(test.name, test.mechanicId);
+  const songGuessTest = isSongGuessTest(test.name, test.mechanicId);
   const altoElLapizTest = isAltoElLapizTest(test.name);
   const laListaTest = isLaListaTest(test.name);
   const whatNextTest = isWhatNextTest(test.name);
@@ -235,7 +237,7 @@ function publicTestForPhase(
   const pasitoTest = isPasitoAPasitoTest(test.name);
   const pasitoClues = readPasitoClues(test.content);
   const priceTest = isElPrecioJustoTest(test.name);
-  const laUnionTest = isLaUnionTest(test.name);
+  const laUnionTest = isLaUnionTest(test.name, test.mechanicId);
   const priceProducts = readPriceProducts(test.content);
   const priceTotal = priceProductsTotal(priceProducts);
   const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
@@ -253,19 +255,9 @@ function publicTestForPhase(
           : ""
         : test.content,
     ...(pasitoTest && phase === "solution" ? { solution: test.solution } : {}),
-    participationMode: pasitoTest || priceTest || laUnionTest
-      ? "team"
-      :
-      isImageGuessTest(test.name) ||
-      orderingTest ||
-      cinemaTest ||
-      milOjosTest ||
-      laListaTest ||
-      whatNextTest ||
-      isAnagramTest(test.name)
-        ? "team"
-        : test.participationMode,
-    isImageGuess: isImageGuessTest(test.name),
+    participationMode: test.participationMode,
+    mechanicId: test.mechanicId,
+    isImageGuess: isImageGuessTest(test.name, test.mechanicId),
     isMilOjos: milOjosTest,
     ...(laUnionTest ? { isLaUnion: true } : {}),
     ...(pasitoTest
@@ -288,7 +280,7 @@ function publicTestForPhase(
         }
       : {}),
     ...(
-      isImageGuessTest(test.name) ||
+      isImageGuessTest(test.name, test.mechanicId) ||
       orderingTest ||
       cinemaTest ||
       (whatNextTest && phase !== "test") ||
@@ -330,7 +322,6 @@ function publicTestForPhase(
     ...(altoElLapizTest
       ? {
           isAltoElLapiz: true,
-          participationMode: "individual",
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
         }
@@ -338,7 +329,6 @@ function publicTestForPhase(
     ...(laListaTest
       ? {
           isLaLista: true,
-          participationMode: "team",
         }
       : {}),
     ...(phase === "test" && answerDeadline ? { answerDeadline } : {}),
@@ -631,6 +621,7 @@ export default function HostPage() {
             id: testDocument.id,
             name: testDocument.data().name || "Prueba sin nombre",
             type: testDocument.data().type || "",
+            mechanicId: readTestMechanicId(testDocument.data().mechanicId, testDocument.data().name || ""),
             order: testDocument.data().order ?? 0,
             mediaUrl: testDocument.data().mediaUrl || "",
             mediaName: testDocument.data().mediaName || "",
@@ -744,7 +735,7 @@ export default function HostPage() {
 
     const test = tests.find((item) => item.id === activeTestId);
     if (!test) return;
-    if (phase === "test" && isOrderingTest(test.name)) {
+    if (phase === "test" && isOrderingTest(test.name, test.mechanicId)) {
       orderingPlaybackUpdateRef.current = null;
     }
     if (phase === "test" && isCinemaTest(test.name)) {
@@ -769,7 +760,7 @@ export default function HostPage() {
         pasitoClueIndex,
         answerDeadline,
       ),
-      ...(phase === "test" && isOrderingTest(test.name)
+      ...(phase === "test" && isOrderingTest(test.name, test.mechanicId)
         ? {
           orderingPlaybackIndex: 0,
           orderingPlaybackStartedAt: Date.now(),
@@ -941,7 +932,7 @@ export default function HostPage() {
     if (
       !sessionId ||
       activePhase !== "test" ||
-      (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.name))) ||
+      (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.name, activeTest.mechanicId))) ||
       teams.length === 0
     ) return;
 
@@ -1009,7 +1000,7 @@ export default function HostPage() {
     if (
       !sessionId ||
       activePhase !== "answers" ||
-      (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.name))) ||
+      (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.name, activeTest.mechanicId))) ||
       orderedTeamAnswers.length === 0
     ) return;
 
@@ -1357,7 +1348,7 @@ export default function HostPage() {
                         {test.mediaName && <p className="mt-2 truncate px-1 text-xs text-[#829487]">{test.mediaName}</p>}
                       </div>
                     )}
-                    {isImageGuessTest(test.name) && (
+                    {isImageGuessTest(test.name, test.mechanicId) && (
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         {[
                           { label: "Imagen por descubrir", url: test.logoMysteryImageUrl },
@@ -1398,7 +1389,7 @@ export default function HostPage() {
                     {activeTestId === test.id && (
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
                         <div className="flex flex-wrap gap-2">
-                        {(["introduction", "test", ...(isImageGuessTest(test.name) || isOrderingTest(test.name) || isAltoElLapizTest(test.name) || isLaListaTest(test.name) || isAlPieDeLaLetraTest(test.name) || isWhatNextTest(test.name) || isAnagramTest(test.name) || isCinemaTest(test.name) || isMilOjosTest(test.name) || isElPrecioJustoTest(test.name) || isLaUnionTest(test.name) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
+                        {(["introduction", "test", ...(isImageGuessTest(test.name, test.mechanicId) || isOrderingTest(test.name, test.mechanicId) || isAltoElLapizTest(test.name) || isLaListaTest(test.name) || isAlPieDeLaLetraTest(test.name) || isWhatNextTest(test.name) || isAnagramTest(test.name) || isCinemaTest(test.name) || isMilOjosTest(test.name) || isElPrecioJustoTest(test.name) || isLaUnionTest(test.name, test.mechanicId) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
@@ -1479,22 +1470,22 @@ export default function HostPage() {
                             Fragmento {Math.min(cinemaPlaybackIndex + 1, CINEMA_LETTERS.length)} de {CINEMA_LETTERS.length}; tras los siete se habilitan las respuestas A–G.
                           </p>
                         )}
-                        {isImageGuessTest(test.name) && activePhase === "test" && (
+                        {isImageGuessTest(test.name, test.mechanicId) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Equipos que han respondido: {new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/{teams.length}. La pantalla avanzará sola cuando todos contesten.
                           </p>
                         )}
-                        {isImageGuessTest(test.name) && activePhase === "answers" && (
+                        {isImageGuessTest(test.name, test.mechanicId) && activePhase === "answers" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}; después se revelará la solución.
                           </p>
                         )}
-                        {isOrderingTest(test.name) && activePhase === "answers" && (
+                        {isOrderingTest(test.name, test.mechanicId) && activePhase === "answers" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Mostrando las combinaciones enviadas. Pulsa «Solución» para revelar el orden correcto.
                           </p>
                         )}
-                        {isOrderingTest(test.name) && activePhase === "test" && (
+                        {isOrderingTest(test.name, test.mechanicId) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             {orderingPlaybackIndex < orderingLetters.length
                               ? `Reproduciendo fragmento ${orderingLetters[orderingPlaybackIndex]} (${orderingPlaybackIndex + 1} de ${orderingLetters.length}); cada vídeo dura unos 20 segundos.`

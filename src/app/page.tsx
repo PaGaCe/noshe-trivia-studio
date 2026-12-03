@@ -50,7 +50,6 @@ import type {
 import { auth, db, storage } from "@/lib/firebase";
 import {
   isAltoElLapizTest,
-  isAnagramTest,
   isCinemaTest,
   defaultImageGuessPrompt,
   emptyOrderingItems,
@@ -60,9 +59,15 @@ import {
   isWhatNextTest,
   readOrderingItems,
   readCinemaItems,
+  readTestMechanicId,
   readTestPoints,
+  TEST_MECHANICS,
 } from "@/lib/domain";
-import type { CinemaClip, OrderingVideo } from "@/lib/domain";
+import type {
+  CinemaClip,
+  OrderingVideo,
+  TestMechanicId,
+} from "@/lib/domain";
 
 export default function HomePage() {
   const router = useRouter();
@@ -131,6 +136,8 @@ export default function HomePage() {
   const [testTab, setTestTab] = useState("General");
   const [editingTestName, setEditingTestName] = useState("");
   const [editingTestType, setEditingTestType] = useState("");
+  const [editingTestMechanicId, setEditingTestMechanicId] =
+    useState<TestMechanicId>("short_answer");
   const [editingTestDescription, setEditingTestDescription] = useState("");
   const [editingTestDuration, setEditingTestDuration] = useState("");
   const [editingTestPoints, setEditingTestPoints] = useState("1");
@@ -334,25 +341,26 @@ export default function HomePage() {
       ...selectedTest,
       name: editingTestName.trim(),
       type: editingTestType.trim(),
+      mechanicId: editingTestMechanicId,
       description: editingTestDescription.trim(),
       duration: editingTestDuration.trim(),
       points,
       content: editingTestContent,
       solution: editingTestSolution,
       mediaUrl:
-        isOrderingTest(editingTestName) ||
+        isOrderingTest(editingTestName, editingTestMechanicId) ||
         isAltoElLapizTest(editingTestName) ||
         isCinemaTest(editingTestName)
           ? ""
           : editingTestMediaUrl,
       mediaName:
-        isOrderingTest(editingTestName) ||
+        isOrderingTest(editingTestName, editingTestMechanicId) ||
         isAltoElLapizTest(editingTestName) ||
         isCinemaTest(editingTestName)
           ? ""
           : editingTestMediaName,
       mediaType:
-        isOrderingTest(editingTestName) ||
+        isOrderingTest(editingTestName, editingTestMechanicId) ||
         isAltoElLapizTest(editingTestName) ||
         isCinemaTest(editingTestName)
           ? ""
@@ -370,15 +378,8 @@ export default function HomePage() {
       logoMysteryImageName: editingLogoMysteryImageName,
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
-      participationMode:
-        isImageGuessTest(editingTestName) ||
-        isOrderingTest(editingTestName) ||
-        isAltoElLapizTest(editingTestName) ||
-        isWhatNextTest(editingTestName) ||
-        isAnagramTest(editingTestName)
-          ? "team"
-          : editingTestParticipationMode || undefined,
-      ...(isOrderingTest(editingTestName)
+      participationMode: editingTestParticipationMode || undefined,
+      ...(isOrderingTest(editingTestName, editingTestMechanicId)
         ? { orderingItems: editingOrderingItems }
         : {}),
       ...(isCinemaTest(editingTestName)
@@ -400,6 +401,7 @@ export default function HomePage() {
         {
           name: updatedTest.name,
           type: updatedTest.type,
+          mechanicId: updatedTest.mechanicId,
           description: updatedTest.description,
           duration: updatedTest.duration,
           points: updatedTest.points,
@@ -464,7 +466,8 @@ export default function HomePage() {
             collection(db, "contests", featured.firestoreId, "tests"),
             {
               name,
-              type: "Nueva mecánica",
+              type: "Respuesta corta",
+              mechanicId: "short_answer",
               icon: "🎯",
               description: "",
               duration: "",
@@ -490,7 +493,8 @@ export default function HomePage() {
           id: Date.now(),
           firestoreId,
           name,
-          type: "Nueva mecánica",
+          type: "Respuesta corta",
+          mechanicId: "short_answer",
           icon: "🎯",
           description: "",
           duration: "",
@@ -632,6 +636,7 @@ export default function HomePage() {
               firestoreId: document.id,
               name: data.name || "Nueva prueba",
               type: data.type || "Nueva mecánica",
+              mechanicId: readTestMechanicId(data.mechanicId, data.name || ""),
               icon: data.icon || "🎯",
               description: data.description || "",
               duration: data.duration == null ? "" : String(data.duration),
@@ -650,7 +655,7 @@ export default function HomePage() {
               logoSolutionImageName: data.logoSolutionImageName || "",
               participationMode: readTestParticipationMode(data.participationMode) || undefined,
               libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
-              ...(isOrderingTest(data.name || "")
+              ...(isOrderingTest(data.name || "", readTestMechanicId(data.mechanicId, data.name || ""))
                 ? { orderingItems: readOrderingItems(data.orderingItems) }
                 : {}),
               ...(isCinemaTest(data.name || "")
@@ -750,15 +755,22 @@ export default function HomePage() {
   }
 
   function editTest(test: Test) {
+    const mechanicId = readTestMechanicId(test.mechanicId, test.name);
     setSelectedTestId(test.id);
     setEditingTestName(test.name);
-    setEditingTestType(test.type);
+    setEditingTestMechanicId(mechanicId);
+    setEditingTestType(
+      mechanicId === "custom"
+        ? test.type
+        : TEST_MECHANICS.find((mechanic) => mechanic.id === mechanicId)?.label ||
+            test.type,
+    );
     setEditingTestDescription(test.description);
     setEditingTestDuration(test.duration);
     setEditingTestPoints(String(test.points));
     setEditingTestContent(
-      isImageGuessTest(test.name) && !test.content.trim()
-        ? defaultImageGuessPrompt(test.name)
+      isImageGuessTest(test.name, mechanicId) && !test.content.trim()
+        ? defaultImageGuessPrompt(test.name, mechanicId)
         : test.content,
     );
     setEditingTestSolution(test.solution);
@@ -1153,6 +1165,7 @@ export default function HomePage() {
         const document = await addDoc(collection(db, "contests", featured.firestoreId, "tests"), {
           name,
           type: aiMechanic,
+          mechanicId: "short_answer",
           icon: "✨",
           description: "Borrador generado con el Laboratorio IA. Revisar antes de usar.",
           duration: "",
@@ -1177,6 +1190,7 @@ export default function HomePage() {
       firestoreId,
       name,
       type: aiMechanic,
+      mechanicId: "short_answer",
       icon: "✨",
       description: "Borrador generado con el Laboratorio IA. Revisar antes de usar.",
       duration: "",
@@ -1188,6 +1202,7 @@ export default function HomePage() {
     setSelectedTestId(localId);
     setEditingTestName(name);
     setEditingTestType(aiMechanic);
+    setEditingTestMechanicId("short_answer");
     setEditingTestDescription("Borrador generado con el Laboratorio IA. Revisar antes de usar.");
     setEditingTestDuration("");
     setEditingTestPoints("1");
@@ -1213,6 +1228,7 @@ export default function HomePage() {
         const document = await addDoc(collection(db, "contests", featured.firestoreId, "tests"), {
           name,
           type: "Mecánica generada con IA",
+          mechanicId: "custom",
           icon: "✨",
           description: "Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.",
           duration: "",
@@ -1237,6 +1253,7 @@ export default function HomePage() {
       firestoreId,
       name,
       type: "Mecánica generada con IA",
+      mechanicId: "custom",
       icon: "✨",
       description: "Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.",
       duration: "",
@@ -1248,6 +1265,7 @@ export default function HomePage() {
     setSelectedTestId(localId);
     setEditingTestName(name);
     setEditingTestType("Mecánica generada con IA");
+    setEditingTestMechanicId("custom");
     setEditingTestDescription("Propuesta generada con el Laboratorio IA. Revisar reglas antes de usar.");
     setEditingTestDuration("");
     setEditingTestPoints("1");
@@ -1272,7 +1290,7 @@ export default function HomePage() {
     }
 
     const orderStart = tests.length;
-    const localTests = blocks.map((block, index) => {
+    const localTests: Test[] = blocks.map((block, index) => {
       const withoutNumber = block.replace(/^\s*\d+[.)]\s*/, "");
       const answerMatch = withoutNumber.match(/\n\s*Respuesta:\s*([\s\S]*?)(?=\n\s*Explicación:|$)/i);
       const explanationMatch = withoutNumber.match(/\n\s*Explicación:\s*([\s\S]*)$/i);
@@ -1284,6 +1302,7 @@ export default function HomePage() {
         id,
         name: `${aiTopic.trim().slice(0, 42)} · ${index + 1}`,
         type: aiMechanic,
+        mechanicId: "short_answer",
         icon: "✨",
         description: explanation || "Pregunta generada con el Laboratorio IA. Revisar antes de usar.",
         duration: "",
@@ -1304,6 +1323,7 @@ export default function HomePage() {
           batch.set(testRef, {
             name: test.name,
             type: test.type,
+            mechanicId: readTestMechanicId(test.mechanicId, test.name),
             icon: test.icon,
             description: test.description,
             duration: test.duration,
@@ -1349,6 +1369,7 @@ export default function HomePage() {
         const document = await addDoc(collection(db, "contests", featured.firestoreId, "tests"), {
           name: test.name,
           type: test.type,
+          mechanicId: readTestMechanicId(test.mechanicId, test.name),
           icon: test.icon,
           description: test.description,
           duration: test.duration,
@@ -1375,6 +1396,7 @@ export default function HomePage() {
       {
         ...test,
         id: localId,
+        mechanicId: readTestMechanicId(test.mechanicId, test.name),
         libraryId: test.libraryId ?? test.id,
         firestoreId,
         order,
@@ -1544,7 +1566,7 @@ export default function HomePage() {
                 saving={testSaving}
                 testTab={testTab}
                 editingTestName={editingTestName}
-                editingTestType={editingTestType}
+                editingTestMechanicId={editingTestMechanicId}
                 editingTestDescription={editingTestDescription}
                 editingTestDuration={editingTestDuration}
                 editingTestPoints={editingTestPoints}
@@ -1562,7 +1584,13 @@ export default function HomePage() {
                 mediaAssets={mediaAssets}
                 onTestTabChange={setTestTab}
                 onEditingTestNameChange={setEditingTestName}
-                onEditingTestTypeChange={setEditingTestType}
+                onEditingTestMechanicIdChange={(mechanicId) => {
+                  setEditingTestMechanicId(mechanicId);
+                  const mechanic = TEST_MECHANICS.find(
+                    (entry) => entry.id === mechanicId,
+                  );
+                  if (mechanic) setEditingTestType(mechanic.label);
+                }}
                 onEditingTestDescriptionChange={setEditingTestDescription}
                 onEditingTestDurationChange={setEditingTestDuration}
                 onEditingTestPointsChange={setEditingTestPoints}

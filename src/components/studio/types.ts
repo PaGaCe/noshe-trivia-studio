@@ -1,4 +1,9 @@
-import type { CinemaClip, OrderingVideo, ParticipationMode } from "@/lib/domain";
+import type {
+  CinemaClip,
+  OrderingVideo,
+  ParticipationMode,
+  TestMechanicId,
+} from "@/lib/domain";
 
 export type Contest = {
   id: number;
@@ -20,6 +25,7 @@ export type Test = {
   libraryId?: number;
   name: string;
   type: string;
+  mechanicId?: TestMechanicId;
   icon: string;
   description: string;
   duration: string;

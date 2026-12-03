@@ -47,6 +47,7 @@ import {
   readMilOjosQuestions,
   readAltoElLapizPrompt,
   readTestPoints,
+  readTestMechanicId,
   readTimestampMillis,
   readWhatNextOptions,
   readGeoGuessrAnswers,
@@ -119,6 +120,7 @@ export default function JoinPage() {
   const [activeTest, setActiveTest] = useState<{
     name: string;
     type: string;
+    mechanicId: import("@/lib/domain").TestMechanicId;
     description: string;
     points: number;
     content: string;
@@ -158,16 +160,7 @@ export default function JoinPage() {
     useState("team");
   const [testParticipationMode, setTestParticipationMode] = useState("");
   const participationMode =
-    activeTest &&
-    (isImageGuessTest(activeTest.name) ||
-      isOrderingTest(activeTest.name) ||
-      isWhatNextTest(activeTest.name) ||
-      isLaListaTest(activeTest.name) ||
-      isElPrecioJustoTest(activeTest.name) ||
-      isPasitoAPasitoTest(activeTest.name) ||
-      isLaUnionTest(activeTest.name) ||
-      isAnagramTest(activeTest.name) ||
-      activeTestId === MOBILE_PILOT_TEST_ID)
+    activeTestId === MOBILE_PILOT_TEST_ID
       ? "team"
       : testParticipationMode || sessionParticipationMode;
   const isTeamCaptain = Boolean(
@@ -186,7 +179,7 @@ export default function JoinPage() {
   );
   const mobilePilotActive = activeTestId === MOBILE_PILOT_TEST_ID;
   const orderingActive = Boolean(
-    activeTest && isOrderingTest(activeTest.name),
+    activeTest && isOrderingTest(activeTest.name, activeTest.mechanicId),
   );
   const altoElLapizActive = activeTest?.isAltoElLapiz === true;
   const laListaActive = activeTest?.isLaLista === true;
@@ -218,7 +211,7 @@ export default function JoinPage() {
     D: "",
   };
   const songGuessActive = Boolean(
-    activeTest && isSongGuessTest(activeTest.name),
+    activeTest && isSongGuessTest(activeTest.name, activeTest.mechanicId),
   );
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
   const [requireName, setRequireName] = useState(true);
@@ -362,6 +355,7 @@ export default function JoinPage() {
         setActiveTest({
           name: test.name || "Prueba activa",
           type: test.type || "",
+          mechanicId: readTestMechanicId(test.mechanicId, test.name || ""),
           description: test.description || "",
           points: readTestPoints(test.points),
           content: test.content || "",
@@ -389,7 +383,7 @@ export default function JoinPage() {
               ? test.pasitoClueIndex
               : 0,
           isLaUnion:
-            test.isLaUnion === true || isLaUnionTest(test.name || ""),
+            test.isLaUnion === true || isLaUnionTest(test.name || "", test.mechanicId),
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
           answerDeadline: readTimestampMillis(test.answerDeadline),
@@ -809,7 +803,7 @@ export default function JoinPage() {
       : transitionStyle === "Rebote divertido"
         ? "noshe-phase-transition-bounce"
         : "noshe-phase-transition";
-  const imageGuess = isImageGuessTest(activeTest?.name || "");
+  const imageGuess = isImageGuessTest(activeTest?.name || "", activeTest?.mechanicId);
   const movieEmojiActive = isMovieEmojiTest(activeTest?.name || "");
   const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive
     ? ""

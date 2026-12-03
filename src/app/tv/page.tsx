@@ -48,6 +48,7 @@ import {
   readOrderingItems,
   readAltoElLapizPrompt,
   readTestPoints,
+  readTestMechanicId,
   readTimestampMillis,
   readWhatNextOptions,
   isWordChainTest,
@@ -177,6 +178,7 @@ export default function TvPage() {
   const [test, setTest] = useState<{
     name: string;
     type: string;
+    mechanicId: import("@/lib/domain").TestMechanicId;
     description: string;
     points: number;
     content: string;
@@ -273,6 +275,7 @@ export default function TvPage() {
         setTest({
           name: activeTest.name || "Prueba activa",
           type: activeTest.type || "",
+          mechanicId: readTestMechanicId(activeTest.mechanicId, activeTest.name || ""),
           description: activeTest.description || "",
           points: readTestPoints(activeTest.points),
           content: activeTest.content || "",
@@ -325,7 +328,7 @@ export default function TvPage() {
               : null,
           isLaUnion:
             activeTest.isLaUnion === true ||
-            isLaUnionTest(activeTest.name || ""),
+            isLaUnionTest(activeTest.name || "", activeTest.mechanicId),
           laUnionPairs: readLaUnionPairs(activeTest.solution || ""),
         });
       },
@@ -516,16 +519,16 @@ export default function TvPage() {
   }
 
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
-  const imageGuess = isImageGuessTest(test?.name || "");
+  const imageGuess = isImageGuessTest(test?.name || "", test?.mechanicId);
   const movieEmojiTest = isMovieEmojiTest(test?.name || "");
   const wordChainTest = isWordChainTest(test?.name || "");
-  const orderingTest = isOrderingTest(test?.name || "");
+  const orderingTest = isOrderingTest(test?.name || "", test?.mechanicId);
   const altoElLapizTest =
     test?.isAltoElLapiz === true || isAltoElLapizTest(test?.name || "");
   const laListaTest = test?.isLaLista === true || isLaListaTest(test?.name || "");
   const whatNextTest =
     test?.isWhatNext === true || isWhatNextTest(test?.name || "");
-  const songGuessTest = isSongGuessTest(test?.name || "");
+  const songGuessTest = isSongGuessTest(test?.name || "", test?.mechanicId);
   const alPieDeLaLetraTest = test?.isAlPieDeLaLetra === true;
   const milOjosTest = test?.isMilOjos === true;
   const geoGuessrTest = isGeoGuessrTest(test?.name || "");
