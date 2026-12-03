@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { TheatreCurtain } from "@/components/TheatreCurtain";
+import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
@@ -531,7 +532,7 @@ export default function TvPage() {
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
   const imageGuess = isImageGuessTest(test?.name || "", test?.mechanicId);
   const motherEyesIntroduction = phase === "introduction" && isMotherEyesTitle(test?.name || "");
-  const titleOnlyIntroduction = motherEyesIntroduction || (phase === "introduction" && isWordChainTest(test?.name || ""));
+  const titleOnlyIntroduction = phase === "introduction" && Boolean(getPresentationScene(test?.name || ""));
   const movieEmojiTest = isMovieEmojiTest(test?.name || "");
   const wordChainTest = isWordChainTest(test?.name || "");
   const orderingTest = isOrderingTest(test?.name || "", test?.mechanicId);

@@ -385,7 +385,7 @@ export function TestEditorView({
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold">Vista previa de introducción</p>
-              {(movieEmoji || wordChain) && <button type="button" className="text-sm font-bold underline" onClick={() => setCurtainReplay((value) => value + 1)}>{movieEmoji ? "Repetir apertura del telón" : "Repetir reacción"}</button>}
+              <button type="button" className="text-sm font-bold underline" onClick={() => setCurtainReplay((value) => value + 1)}>{movieEmoji ? "Repetir apertura del telón" : "Repetir presentación"}</button>
             </div>
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
               <TestPresentationTitle key={curtainReplay} title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} className="text-3xl" hero />
