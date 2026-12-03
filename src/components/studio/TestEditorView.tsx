@@ -320,7 +320,7 @@ export function TestEditorView({
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-[#173F32]/10 pb-4">
-        {["General", "Contenido", "Presentación", "Ambientación"].map((tab) => (
+        {["General", "Contenido"].map((tab) => (
           <button
             key={tab}
             onClick={() => onTestTabChange(tab)}
@@ -1385,39 +1385,6 @@ export function TestEditorView({
               </p>
             </div>
           )}
-        </div>
-      )}
-
-      {testTab === "Presentación" && (
-        <div className="grid gap-4 md:grid-cols-3">
-          {["1. Introducción", "2. Prueba", "3. Solución"].map((phase) => (
-            <div key={phase} className="rounded-2xl bg-white/70 p-6">
-              <span className="text-2xl">🎬</span>
-              <h3 className="mt-3 font-black">{phase}</h3>
-              <p className="mt-2 text-xs text-[#829487]">
-                Aquí configuraremos el contenido visual de esta fase.
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {testTab === "Ambientación" && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[
-            "Animaciones",
-            "Música",
-            "Efectos de sonido",
-            "Fondos y vídeos",
-          ].map((item) => (
-            <div key={item} className="rounded-2xl bg-white/70 p-6">
-              <span className="text-2xl">✨</span>
-              <h3 className="mt-3 font-black">{item}</h3>
-              <p className="mt-2 text-xs text-[#829487]">
-                Próximamente podrás personalizar este apartado.
-              </p>
-            </div>
-          ))}
         </div>
       )}
     </div>
