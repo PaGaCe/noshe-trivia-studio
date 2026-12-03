@@ -275,8 +275,10 @@ export default function JoinPage() {
         );
         const sessionDocument = sessionSnapshot.docs[0];
         if (!sessionDocument) return;
-        setAllowTeamCreation(sessionDocument.data().settings?.allowTeamCreation !== false);
-        setRequireName(sessionDocument.data().settings?.requireName !== false);
+        const sessionData = sessionDocument.data();
+        setSessionParticipationMode(readParticipationMode(sessionData.settings?.participationMode) || "team");
+        setAllowTeamCreation(sessionData.settings?.allowTeamCreation !== false);
+        setRequireName(sessionData.settings?.requireName !== false);
 
         const teamSnapshot = await getDocs(
           collection(db, "sessions", sessionDocument.id, "teams"),
@@ -710,7 +712,7 @@ export default function JoinPage() {
   async function joinSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!sessionCode || (requireName && !displayName.trim())) return;
-    if (!selectedTeamId && !teamName.trim()) {
+    if (sessionParticipationMode === "team" && !selectedTeamId && !teamName.trim()) {
       setError("Crea un equipo o selecciona uno existente para unirte al concurso.");
       return;
     }
@@ -735,11 +737,12 @@ export default function JoinPage() {
       }
 
       const sessionData = sessionDocument.data();
+      const teamMode = sessionData.settings?.participationMode === "team";
       if (sessionData.status === "live" && sessionData.settings?.allowLateJoin === false) {
         setError("El presentador ha cerrado las incorporaciones a esta sesión.");
         return;
       }
-      if (teamName.trim() && sessionData.settings?.allowTeamCreation === false) {
+      if (teamMode && teamName.trim() && sessionData.settings?.allowTeamCreation === false) {
         setError("El presentador ha desactivado la creación de equipos nuevos.");
         return;
       }
@@ -747,7 +750,7 @@ export default function JoinPage() {
       let teamId: string | null = null;
       let teamCreatorId = "";
       let teamCaptain = { uid: "", name: "" };
-      if (selectedTeamId) {
+      if (teamMode && selectedTeamId) {
         teamId = selectedTeamId;
         const selectedTeam = availableTeams.find((team) => team.id === selectedTeamId);
         teamCreatorId = selectedTeam?.createdBy || "";
@@ -755,7 +758,7 @@ export default function JoinPage() {
           uid: selectedTeam?.captainUid || "",
           name: selectedTeam?.captainName || "",
         };
-      } else if (teamName.trim()) {
+      } else if (teamMode && teamName.trim()) {
         const team = await addDoc(
           collection(db, "sessions", sessionDocument.id, "teams"),
           {
@@ -778,14 +781,14 @@ export default function JoinPage() {
           sessionId: sessionDocument.id,
           authUid: credential.user.uid,
           displayName: displayName.trim(),
-          teamId,
+          teamId: teamMode ? teamId : null,
           connected: true,
           joinedAt: serverTimestamp(),
         },
       );
 
       setSessionId(sessionDocument.id);
-      setJoinedTeamId(teamId);
+      setJoinedTeamId(teamMode ? teamId : null);
       setIsJoinedTeamCreator(Boolean(teamId && teamCreatorId === credential.user.uid));
       setTeamCaptainUid(teamCaptain.uid);
       setTeamCaptainName(teamCaptain.name);
@@ -899,7 +902,7 @@ export default function JoinPage() {
             />
           </label>
 
-          <label className="mt-4 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
+          {sessionParticipationMode === "team" && <label className="mt-4 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
             Elige o crea tu equipo
             {availableTeams.length > 0 && (
               <select
@@ -931,11 +934,11 @@ export default function JoinPage() {
                   : "No hay equipos disponibles. Pide al presentador que permita crear uno."}
               </p>
             )}
-          </label>
+          </label>}
 
           <button
             type="submit"
-            disabled={busy || sessionCode.length !== 6 || (requireName && !displayName.trim()) || (!selectedTeamId && !teamName.trim())}
+            disabled={busy || sessionCode.length !== 6 || (requireName && !displayName.trim()) || (sessionParticipationMode === "team" && !selectedTeamId && !teamName.trim())}
             className="mt-6 w-full rounded-xl bg-[#173F32] px-5 py-3 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? "Entrando..." : "Unirme a la sesión"}
