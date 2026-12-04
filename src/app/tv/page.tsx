@@ -15,6 +15,8 @@ import {
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
+import { IntermissionPresentation } from "@/components/IntermissionPresentation";
+import { readContestTestProgress, type ContestTestProgress } from "@/lib/contest-progress";
 import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
@@ -167,6 +169,8 @@ export default function TvPage() {
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
   const [activeTestId, setActiveTestId] = useState("");
+  const [testProgress, setTestProgress] = useState<ContestTestProgress | null>(null);
+  const [intermission, setIntermission] = useState(false);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
   const [showScores, setShowScores] = useState(true);
@@ -262,6 +266,8 @@ export default function TvPage() {
           setPhase(null);
         }
         setActiveTestId(data.activeTestId || "");
+        setTestProgress(readContestTestProgress(data.testProgress));
+        setIntermission(Boolean(data.intermissionNextTestId));
         setAccessCode(data.accessCode || "");
         setContestName(data.contestName || "");
         setShowJoinQr(data.showJoinQr === true);
@@ -701,6 +707,12 @@ export default function TvPage() {
       className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
       style={{ backgroundColor: phase === "introduction" && test?.presentation ? test.presentation.backgroundColor : design.primaryColor, color: mainTextColor, backgroundImage: phase === "introduction" && test?.presentation?.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(test.presentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}
     >
+      {status === "live" && intermission && <IntermissionPresentation animate={animationsEnabled} />}
+      {status === "live" && test && !isMobilePilot && testProgress && (
+        <p className="absolute left-4 top-4 z-20 rounded-full border border-[#F6EEDC]/60 bg-[#173F32]/95 px-3 py-1.5 text-sm font-black text-[#F6EEDC] md:left-7 md:top-7 md:px-4 md:py-2 md:text-base">
+          Prueba {testProgress.number} de {testProgress.total}
+        </p>
+      )}
       {status === "live" && phase === "introduction" && test && (
         <PresentationScenery
           key={introductionKey}

@@ -999,6 +999,9 @@ export type SessionDocument = {
   status: SessionStatus;
   activeTestId: string | null;
   activePhase: LivePhase | null;
+  testProgress?: import("./contest-progress").ContestTestProgress | null;
+  intermissionNextTestId?: string | null;
+  intermissionShown?: boolean;
   settings: SessionSettings;
   createdAt: FirestoreDate;
   updatedAt: FirestoreDate;

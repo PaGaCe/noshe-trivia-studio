@@ -21,6 +21,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { getContestTestProgress, readContestTestProgress, shouldShowIntermission } from "@/lib/contest-progress";
 import {
   fixedRoundParticipation, isPerformanceRound, MATH_ROUND_MS, projectRound,
   rankTopTen, readExactNumber, readPerformanceRound, readPrompts, readTopTen,
@@ -414,6 +415,7 @@ export default function HostPage() {
   const [sessionStatus, setSessionStatus] = useState<SessionState>("waiting");
   const [activeTestId, setActiveTestId] = useState("");
   const [activePhase, setActivePhase] = useState<Phase | null>(null);
+  const [intermissionNextTestId, setIntermissionNextTestId] = useState<string | null>(null);
   const [activeAnswerDeadline, setActiveAnswerDeadline] = useState(0);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [pasitoClueIndex, setPasitoClueIndex] = useState(0);
@@ -438,6 +440,10 @@ export default function HostPage() {
   const cinemaPlaybackUpdateRef = useRef<number | null>(null);
 
   const activeTest = tests.find((test) => test.id === activeTestId);
+  const activeTestProgress = getContestTestProgress(tests, activeTestId);
+  const intermissionTest = intermissionNextTestId
+    ? tests.find((test) => test.id === intermissionNextTestId) ?? tests.slice(Math.ceil(tests.length / 2)).find(canActivateTest)
+    : undefined;
   const pasitoActive = Boolean(activeTest && isPasitoAPasitoTest(activeTest.name));
   const pasitoClues = activeTest ? readPasitoClues(activeTest.content) : [];
   const pasitoPoints = Math.max(1, 4 - pasitoClueIndex);
@@ -448,7 +454,15 @@ export default function HostPage() {
   useEffect(() => {
     if (!sessionId) return;
     return onSnapshot(doc(db, "sessions", sessionId), (snapshot) => {
-      const active = snapshot.data()?.activeTestData;
+      const session = snapshot.data();
+      if (!session) return;
+      const phase = session.activePhase;
+      const active = session.activeTestData;
+      if (session.status === "waiting" || session.status === "live" || session.status === "finished") setSessionStatus(session.status);
+      setActiveTestId(session.activeTestId || "");
+      setActivePhase(phase === "introduction" || phase === "test" || phase === "answers" || phase === "solution" ? phase : null);
+      setPilotCompleted(session.pilotCompleted === true || Boolean(session.activeTestId && session.activeTestId !== MOBILE_PILOT_TEST_ID));
+      setIntermissionNextTestId(typeof session.intermissionNextTestId === "string" ? session.intermissionNextTestId : null);
       setPerformance(readPerformanceRound(active?.performance));
       setTopTenScored(Array.isArray(active?.topTenResults));
       if (active?.mechanicId === "silhouette") setPasitoClueIndex(active.pasitoClueIndex === 1 ? 1 : 0);
@@ -633,6 +647,7 @@ export default function HostPage() {
           Boolean(session.activeTestId && session.activeTestId !== MOBILE_PILOT_TEST_ID),
       );
       setActiveTestId(session.activeTestId || "");
+      setIntermissionNextTestId(typeof session.intermissionNextTestId === "string" ? session.intermissionNextTestId : null);
       setPerformance(readPerformanceRound(session.activeTestData?.performance));
       setTopTenScored(Array.isArray(session.activeTestData?.topTenResults));
       setActivePhase(session.activePhase || null);
@@ -658,8 +673,7 @@ export default function HostPage() {
       setCinemaPlaybackStartedAt(Number(session.cinemaPlaybackStartedAt) || 0);
       orderingPlaybackUpdateRef.current = null;
       autoAnswersStartedRef.current = "";
-      setTests(
-        testSnapshot.docs
+      const orderedTests = testSnapshot.docs
           .map((testDocument) => ({
             id: testDocument.id,
             name: testDocument.data().name || "Prueba sin nombre",
@@ -689,8 +703,19 @@ export default function HostPage() {
             whatNextPreviewName: testDocument.data().whatNextPreviewName || "",
             whatNextPreviewType: testDocument.data().whatNextPreviewType || "",
           }))
-          .sort((first, second) => first.order - second.order),
-      );
+          .sort((first, second) => first.order - second.order || first.id.localeCompare(second.id));
+      setTests(orderedTests);
+      const progress = getContestTestProgress(orderedTests, session.activeTestId);
+      const storedProgress = readContestTestProgress(session.testProgress);
+      if (session.status === "live" && progress && (!storedProgress || progress.number !== storedProgress.number || progress.total !== storedProgress.total)) {
+        const sessionRef = sessionDocument.ref;
+        await runTransaction(db, async (transaction) => {
+          const current = (await transaction.get(sessionRef)).data();
+          if (current?.status === "live" && current.activeTestId === session.activeTestId && !current.intermissionNextTestId) {
+            transaction.update(sessionRef, { testProgress: progress });
+          }
+        });
+      }
       setMessage("Sesión cargada. Ya puedes controlar el concurso.");
     } catch (loadError) {
       console.error(loadError);
@@ -722,6 +747,8 @@ export default function HostPage() {
     activeTestId?: string | null;
     activePhase?: Phase | null;
     activeTestData?: Record<string, unknown>;
+    testProgress?: null;
+    intermissionNextTestId?: null;
     answerRevealIndex?: number;
     orderingPlaybackIndex?: number;
     orderingPlaybackStartedAt?: number;
@@ -1002,8 +1029,8 @@ export default function HostPage() {
     if (updated) setKaraokeStage(true);
   }
 
-  async function activateTest(test: HostTest, completingPilot = false) {
-    if (!pilotCompleted && !completingPilot) return;
+  async function activateTest(test: HostTest, options: { completingPilot?: boolean; resumeIntermission?: boolean } = {}) {
+    if (!sessionId || busy || (!pilotCompleted && !options.completingPilot)) return;
     if (!canActivateTest(test)) {
       setError(roundContentError(test) || "Completa el contenido de la prueba antes de activarla.");
       return;
@@ -1013,20 +1040,64 @@ export default function HostPage() {
       setError("Cada equipo debe tener un anfitrión asignado antes de empezar.");
       return;
     }
-    orderingPlaybackUpdateRef.current = null;
-    setPasitoClueIndex(0);
-    setKaraokeStage(false);
-    await updateSession({
-      status: "live",
-      pilotCompleted: true,
-      showWelcomeScreen: false,
-      activeTestId: test.id,
-      activePhase: "introduction",
-      activeTestData: publicTestForPhase(test, "introduction", "preview", false, 0),
-      answerRevealIndex: 0,
-      orderingPlaybackIndex: 0,
-      orderingPlaybackStartedAt: 0,
-    });
+    const nextProgress = getContestTestProgress(tests, test.id);
+    if (!nextProgress) return;
+
+    setBusy(true);
+    setError("");
+    try {
+      const sessionRef = doc(db, "sessions", sessionId);
+      const changed = await runTransaction(db, async (transaction) => {
+        const current = (await transaction.get(sessionRef)).data();
+        if (!current || current.status === "finished") return false;
+        if (options.resumeIntermission) {
+          if (!intermissionNextTestId || current.intermissionNextTestId !== intermissionNextTestId) return false;
+        } else if (current.intermissionNextTestId) {
+          return false;
+        }
+        if (options.completingPilot && (current.activeTestId !== MOBILE_PILOT_TEST_ID || current.activePhase !== "solution")) return false;
+
+        const currentProgress = getContestTestProgress(tests, current.activeTestId);
+        const intermission = !options.resumeIntermission && shouldShowIntermission(currentProgress, nextProgress, current.intermissionShown === true);
+        transaction.update(sessionRef, {
+          status: "live",
+          pilotCompleted: true,
+          showWelcomeScreen: false,
+          activeTestId: intermission ? null : test.id,
+          activePhase: intermission ? null : "introduction",
+          activeTestData: intermission ? {} : publicTestForPhase(test, "introduction", "preview", false, 0),
+          testProgress: intermission ? null : nextProgress,
+          intermissionNextTestId: intermission ? test.id : null,
+          intermissionShown: intermission || current.intermissionShown === true,
+          answerRevealIndex: 0,
+          orderingPlaybackIndex: 0,
+          orderingPlaybackStartedAt: 0,
+          cinemaPlaybackIndex: 0,
+          cinemaPlaybackStartedAt: 0,
+          updatedAt: new Date().toISOString(),
+        });
+        return true;
+      });
+
+      if (changed) {
+        orderingPlaybackUpdateRef.current = null;
+        cinemaPlaybackUpdateRef.current = null;
+        autoAnswersStartedRef.current = "";
+        setPasitoClueIndex(0);
+        setKaraokeStage(false);
+        setActiveAnswerDeadline(0);
+        setAnswerRevealIndex(0);
+        setOrderingPlaybackIndex(0);
+        setOrderingPlaybackStartedAt(0);
+        setCinemaPlaybackIndex(0);
+        setCinemaPlaybackStartedAt(0);
+      }
+    } catch (activationError) {
+      console.error(activationError);
+      setError("No se pudo avanzar a la siguiente prueba.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function startTestsAfterPilot() {
@@ -1042,7 +1113,7 @@ export default function HostPage() {
       setError("Configura la primera prueba antes de empezar el concurso.");
       return;
     }
-    void activateTest(firstTest, true);
+    void activateTest(firstTest, { completingPilot: true });
   }
 
   async function startMobilePilot() {
@@ -1331,9 +1402,11 @@ export default function HostPage() {
               <h2 className="mt-2 text-3xl font-black">
                 {sessionStatus === "waiting"
                   ? showWelcomeScreen ? "Bienvenida en TV" : "Esperando jugadores"
-                  : sessionStatus === "live" ? "En directo" : "Finalizada"}
+                  : sessionStatus === "live" ? intermissionNextTestId ? "Descansito en TV" : "En directo" : "Finalizada"}
               </h2>
-              <p className="mt-2 text-sm text-[#D7E1D8]">{tests.length} pruebas disponibles.</p>
+              <p className="mt-2 text-sm text-[#D7E1D8]">
+                {activeTestProgress ? `Prueba ${activeTestProgress.number} de ${activeTestProgress.total}` : `${tests.length} pruebas disponibles.`}
+              </p>
               <div className="mt-6 flex flex-wrap gap-2">
                 <button
                   onClick={() => updateSession({ showJoinQr: !showJoinQr })}
@@ -1368,6 +1441,8 @@ export default function HostPage() {
                     activeTestId: null,
                     activePhase: null,
                     activeTestData: {},
+                    testProgress: null,
+                    intermissionNextTestId: null,
                     answerRevealIndex: 0,
                   })}
                   disabled={busy}
@@ -1383,6 +1458,29 @@ export default function HostPage() {
 
             <section className="rounded-3xl bg-white/80 p-6">
               <h2 className="text-xl font-black">Pruebas</h2>
+              {sessionStatus === "live" && intermissionNextTestId && (
+                <div className="mt-4 rounded-2xl border border-[#E8BE50] bg-[#F7EBCB] p-4">
+                  <h3 className="font-black">Descansito</h3>
+                  {intermissionTest ? (
+                    <>
+                      <p className="mt-1 text-sm text-[#536859]">Siguiente prueba · {intermissionTest.name}</p>
+                      <button
+                        type="button"
+                        onClick={() => void activateTest(intermissionTest, { resumeIntermission: true })}
+                        disabled={busy || !canActivateTest(intermissionTest)}
+                        className="mt-3 rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
+                      >
+                        Continuar concurso
+                      </button>
+                      {!canActivateTest(intermissionTest) && (
+                        <p className="mt-2 text-xs font-bold text-[#9B4E3D]">{roundContentError(intermissionTest)}</p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm text-[#9B4E3D]">La siguiente prueba ya no está disponible.</p>
+                  )}
+                </div>
+              )}
               {!pilotCompleted && !isPilotActive && (
                 <div className="mt-4 rounded-2xl border border-[#E8BE50] bg-[#F7EBCB] p-4">
                   <p className="text-xs font-black uppercase tracking-wider text-[#96732D]">Antes de empezar</p>
@@ -1479,7 +1577,7 @@ export default function HostPage() {
                       </div>
                       <button
                         onClick={() => void activateTest(test)}
-                        disabled={busy || !pilotCompleted || !canActivateTest(test) || (activeTestId === test.id && isPerformanceRound(test.mechanicId) && Boolean(performance))}
+                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || !canActivateTest(test) || (activeTestId === test.id && isPerformanceRound(test.mechanicId) && Boolean(performance))}
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
                         {!pilotCompleted ? "Tras la piloto" : "Activar"}

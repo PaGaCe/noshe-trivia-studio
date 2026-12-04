@@ -925,6 +925,9 @@ export default function HomePage() {
         pilotCompleted: false,
         activeTestId: null,
         activePhase: null,
+        testProgress: null,
+        intermissionNextTestId: null,
+        intermissionShown: false,
         orderingPlaybackIndex: 0,
         orderingPlaybackStartedAt: 0,
         settings: {

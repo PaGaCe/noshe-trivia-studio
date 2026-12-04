@@ -108,6 +108,7 @@ export default function JoinPage() {
   const [error, setError] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [sessionStatus, setSessionStatus] = useState<"waiting" | "live" | "finished">("waiting");
+  const [intermission, setIntermission] = useState(false);
   const [joined, setJoined] = useState(false);
   const [joinedTeamId, setJoinedTeamId] = useState<string | null>(null);
   const [isJoinedTeamCreator, setIsJoinedTeamCreator] = useState(false);
@@ -329,6 +330,7 @@ export default function JoinPage() {
         if (status === "waiting" || status === "live" || status === "finished") {
           setSessionStatus(status);
         }
+        setIntermission(Boolean(data?.intermissionNextTestId));
         if (data?.activePhase === "introduction" || data?.activePhase === "test" || data?.activePhase === "answers" || data?.activePhase === "solution") {
           setActivePhase(data.activePhase);
           if (data.activePhase === "test" && lastPhaseRef.current !== "test") {
@@ -869,6 +871,7 @@ export default function JoinPage() {
     .filter((entry, index, list) => list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index)
     .slice(0, answerRevealIndex);
   const liveTestScreen = joined && sessionStatus === "live" && activeTest !== null;
+  const intermissionScreen = joined && sessionStatus === "live" && intermission;
 
   return (
     <main className={`min-h-screen text-[#173F32] ${
@@ -886,7 +889,7 @@ export default function JoinPage() {
           ¡Noshe de Trivia!
         </p>
         <h1 className="mt-2 text-3xl font-black">
-          {joined
+          {intermissionScreen ? "Descansito" : joined
             ? sessionStatus === "finished"
               ? "Concurso terminado"
               : sessionStatus === "live"
@@ -895,7 +898,7 @@ export default function JoinPage() {
             : "Únete a la sesión"}
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#718176]">
-          {joined
+          {intermissionScreen ? "El concurso continuará cuando lo indique el presentador." : joined
             ? sessionStatus === "waiting"
               ? "Esperando a que el presentador empiece."
               : sessionStatus === "live"
