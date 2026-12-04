@@ -23,6 +23,7 @@ export function ThemedTitleScene({ title, scene, animate, accentColor }: Props) 
     case "remix":
       content = <span className="noshe-scene__whirl">{words.map(word)}</span>;
       break;
+    case "school":
     case "pencil": {
       const count = Array.from(words.join("")).length;
       content = (

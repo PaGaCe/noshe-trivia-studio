@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { Brain, Mic, Music2 } from "lucide-react";
 import type { PresentationScene } from "@/lib/presentation-scenes";
+import { RoundPresentationSet } from "./RoundPresentationSet";
 
 const banknotes = [
   [-46, -23, -32, .03], [-36, 12, 22, .58], [-47, 22, -9, 1.1],
@@ -48,7 +49,7 @@ export function PresentationSetPieces({ scene }: { scene: PresentationScene }) {
         </div>
       );
     default:
-      return null;
+      return <RoundPresentationSet scene={scene} />;
   }
 }
 
