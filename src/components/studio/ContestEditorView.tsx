@@ -28,6 +28,8 @@ type ContestEditorViewProps = {
   testAdding: boolean;
   catalogActionBusy: boolean;
   deletingTestId: number | null;
+  cloningTestId: number | null;
+  clonedTestId?: number;
   editingContestName: string;
   editingContestDescription: string;
   editorTab: string;
@@ -51,6 +53,7 @@ type ContestEditorViewProps = {
   onNewTestNameChange: (value: string) => void;
   onAddTest: () => void;
   onDeleteTest: (id: number) => void;
+  onCloneTest: (test: Test) => void;
   onMoveTest: (index: number, direction: number) => void;
   onEditTest: (test: Test) => void;
   onDesignSettingsChange: Dispatch<SetStateAction<DesignSettings>>;
@@ -76,6 +79,8 @@ export function ContestEditorView({
   testAdding,
   catalogActionBusy,
   deletingTestId,
+  cloningTestId,
+  clonedTestId,
   editingContestName,
   editingContestDescription,
   editorTab,
@@ -99,6 +104,7 @@ export function ContestEditorView({
   onNewTestNameChange,
   onAddTest,
   onDeleteTest,
+  onCloneTest,
   onMoveTest,
   onEditTest,
   onDesignSettingsChange,
@@ -285,6 +291,8 @@ export function ContestEditorView({
           adding={testAdding}
           catalogActionBusy={catalogActionBusy}
           deletingTestId={deletingTestId}
+          cloningTestId={cloningTestId}
+          clonedTestId={clonedTestId}
           librarySearch={librarySearch}
           showNewTestForm={showNewTestForm}
           newTestName={newTestName}
@@ -294,6 +302,7 @@ export function ContestEditorView({
           onNewTestNameChange={onNewTestNameChange}
           onAddTest={onAddTest}
           onDeleteTest={onDeleteTest}
+          onCloneTest={onCloneTest}
           onMoveTest={onMoveTest}
           onEditTest={onEditTest}
         />

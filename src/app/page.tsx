@@ -16,11 +16,14 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   query,
+  runTransaction,
   setDoc,
   where,
   serverTimestamp,
   writeBatch,
+  type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { getDownloadURL, getMetadata, listAll, ref } from "firebase/storage";
 import { AiLabView } from "@/components/studio/AiLabView";
@@ -72,6 +75,42 @@ import type {
   TestMechanicId,
 } from "@/lib/domain";
 
+function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrder: number): Test {
+  const data = document.data();
+  const name = data.name || "Nueva prueba";
+  const mechanicId = readTestMechanicId(data.mechanicId, name);
+
+  return {
+    id,
+    firestoreId: document.id,
+    name,
+    type: data.type || "Nueva mecánica",
+    mechanicId,
+    icon: data.icon || "🎯",
+    description: data.description || "",
+    duration: data.duration == null ? "" : String(data.duration),
+    points: readTestPoints(data.points),
+    content: data.content || "",
+    solution: data.solution || "",
+    mediaUrl: data.mediaUrl || "",
+    mediaName: data.mediaName || "",
+    mediaType: data.mediaType || "",
+    whatNextPreviewUrl: data.whatNextPreviewUrl || "",
+    whatNextPreviewName: data.whatNextPreviewName || "",
+    whatNextPreviewType: data.whatNextPreviewType || "",
+    logoMysteryImageUrl: data.logoMysteryImageUrl || "",
+    logoMysteryImageName: data.logoMysteryImageName || "",
+    logoSolutionImageUrl: data.logoSolutionImageUrl || "",
+    logoSolutionImageName: data.logoSolutionImageName || "",
+    participationMode: readTestParticipationMode(data.participationMode) || undefined,
+    presentation: data.presentation ? readPresentationSettings(data.presentation) : undefined,
+    libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
+    ...(isOrderingTest(name, mechanicId) ? { orderingItems: readOrderingItems(data.orderingItems) } : {}),
+    ...(isCinemaTest(name) ? { cinemaItems: readCinemaItems(data.cinemaItems) } : {}),
+    order: data.order ?? fallbackOrder,
+  };
+}
+
 export default function HomePage() {
   const router = useRouter();
   const [activeSection, setActiveSection] = useState("Inicio");
@@ -82,6 +121,8 @@ export default function HomePage() {
   const [testSaving, setTestSaving] = useState(false);
   const [testAdding, setTestAdding] = useState(false);
   const [deletingTestId, setDeletingTestId] = useState<number | null>(null);
+  const [cloningTestId, setCloningTestId] = useState<number | null>(null);
+  const [clonedTest, setClonedTest] = useState<{ contestId: number; testId: number } | null>(null);
   const [contestsLoading, setContestsLoading] = useState(false);
   const [contests, setContests] = useState(initialContests);
   const [featuredId, setFeaturedId] = useState(1);
@@ -251,7 +292,7 @@ export default function HomePage() {
             firestoreId: document.id,
             name: data.name || "Nuevo concurso",
             description: data.description || "",
-            tests: Array.isArray(data.testIds) ? data.testIds.length : 0,
+            tests: typeof data.testCount === "number" ? data.testCount : Array.isArray(data.testIds) ? data.testIds.length : 0,
             status: data.status === "published" ? "Publicado" : "Borrador",
             category: "Guardado en Firebase",
             color: "bg-[#9BB6A0]",
@@ -607,6 +648,65 @@ export default function HomePage() {
     }
   }
 
+  async function cloneTest(test: Test) {
+    if (!featured || cloningTestId !== null || testAdding || deletingTestId !== null || catalogActionBusy) return;
+
+    const contestId = featured.id;
+    const sourceId = test.firestoreId;
+    const cloneId = tests.reduce((id, item) => Math.max(id, item.id + 1), test.id + 1);
+    setAuthError("");
+    setClonedTest(null);
+    setCloningTestId(test.id);
+
+    try {
+      let copy: Test;
+      let total: number;
+      if (featured.firestoreId) {
+        if (!authUser || !sourceId) throw new Error("La prueba debe estar guardada para poder clonarla.");
+        const contestRef = doc(db, "contests", featured.firestoreId);
+        const testCollection = collection(contestRef, "tests");
+        const cloneRef = doc(testCollection);
+        const result = await runTransaction(db, async (transaction) => {
+          // Updating the contest serializes clones. Retries read the latest list and append after it.
+          const contest = await transaction.get(contestRef);
+          const source = await transaction.get(doc(testCollection, sourceId));
+          if (!contest.exists() || !source.exists()) throw new Error("La prueba ya no está disponible.");
+
+          const snapshot = await getDocsFromServer(testCollection);
+          const order = snapshot.docs.reduce((highest, item) => {
+            const value = item.get("order");
+            return typeof value === "number" && Number.isFinite(value) ? Math.max(highest, value) : highest;
+          }, snapshot.size - 1) + 1;
+          const testCount = snapshot.size + 1;
+          transaction.set(cloneRef, {
+            ...source.data(),
+            order,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          transaction.update(contestRef, { testCount, updatedAt: serverTimestamp() });
+          return { copy: { ...readSavedTest(source, cloneId, order), firestoreId: cloneRef.id, order }, testCount };
+        });
+        copy = result.copy;
+        total = result.testCount;
+      } else {
+        copy = { ...structuredClone(test), id: cloneId, order: tests.length };
+        total = tests.length + 1;
+      }
+
+      setTests((previous) => previous.some((item) => item.id === test.id && item.firestoreId === sourceId)
+        ? [...previous, copy]
+        : previous);
+      setContests((previous) => previous.map((contest) => contest.id === contestId ? { ...contest, tests: total } : contest));
+      setClonedTest({ contestId, testId: copy.id });
+    } catch (error) {
+      console.error(error);
+      setAuthError("No se pudo clonar la prueba. Vuelve a abrir el concurso e inténtalo de nuevo.");
+    } finally {
+      setCloningTestId(null);
+    }
+  }
+
   const featured = contests.find((contest) => contest.id === featuredId);
 
   useEffect(() => {
@@ -635,44 +735,9 @@ export default function HomePage() {
           return;
         }
 
-        const savedTests: Test[] = snapshot.docs
-          .map((document, index) => {
-            const data = document.data();
-
-            return {
-              id: Date.now() + index,
-              firestoreId: document.id,
-              name: data.name || "Nueva prueba",
-              type: data.type || "Nueva mecánica",
-              mechanicId: readTestMechanicId(data.mechanicId, data.name || ""),
-              icon: data.icon || "🎯",
-              description: data.description || "",
-              duration: data.duration == null ? "" : String(data.duration),
-              points: readTestPoints(data.points),
-              content: data.content || "",
-              solution: data.solution || "",
-              mediaUrl: data.mediaUrl || "",
-              mediaName: data.mediaName || "",
-              mediaType: data.mediaType || "",
-              whatNextPreviewUrl: data.whatNextPreviewUrl || "",
-              whatNextPreviewName: data.whatNextPreviewName || "",
-              whatNextPreviewType: data.whatNextPreviewType || "",
-              logoMysteryImageUrl: data.logoMysteryImageUrl || "",
-              logoMysteryImageName: data.logoMysteryImageName || "",
-              logoSolutionImageUrl: data.logoSolutionImageUrl || "",
-              logoSolutionImageName: data.logoSolutionImageName || "",
-              participationMode: readTestParticipationMode(data.participationMode) || undefined,
-              presentation: data.presentation ? readPresentationSettings(data.presentation) : undefined,
-              libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
-              ...(isOrderingTest(data.name || "", readTestMechanicId(data.mechanicId, data.name || ""))
-                ? { orderingItems: readOrderingItems(data.orderingItems) }
-                : {}),
-              ...(isCinemaTest(data.name || "")
-                ? { cinemaItems: readCinemaItems(data.cinemaItems) }
-                : {}),
-              order: data.order ?? index,
-            };
-          })
+        const localIdStart = Date.now();
+        const savedTests = snapshot.docs
+          .map((document, index) => readSavedTest(document, localIdStart + index, index))
           .sort((first, second) => first.order! - second.order!);
 
         setTests(savedTests);
@@ -1566,8 +1631,11 @@ export default function HomePage() {
                 onNewTestNameChange={setNewTestName}
                 testAdding={testAdding}
                 deletingTestId={deletingTestId}
+                cloningTestId={cloningTestId}
+                clonedTestId={clonedTest?.contestId === featured?.id ? clonedTest?.testId : undefined}
                 onAddTest={addTest}
                 onDeleteTest={deleteTest}
+                onCloneTest={cloneTest}
                 onMoveTest={moveTest}
                 onEditTest={editTest}
                 onDesignSettingsChange={setDesignSettings}

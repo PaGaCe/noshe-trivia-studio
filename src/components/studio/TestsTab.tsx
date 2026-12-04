@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Library, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Library, Plus, Trash2 } from "lucide-react";
 import { LibraryView } from "./LibraryView";
 import { participationModeLabel } from "./data";
 import type { Contest, Test } from "./types";
@@ -10,6 +10,8 @@ type TestsTabProps = {
   adding: boolean;
   catalogActionBusy: boolean;
   deletingTestId: number | null;
+  cloningTestId: number | null;
+  clonedTestId?: number;
   librarySearch: string;
   showNewTestForm: boolean;
   newTestName: string;
@@ -19,6 +21,7 @@ type TestsTabProps = {
   onNewTestNameChange: (value: string) => void;
   onAddTest: () => void;
   onDeleteTest: (id: number) => void;
+  onCloneTest: (test: Test) => void;
   onMoveTest: (index: number, direction: number) => void;
   onEditTest: (test: Test) => void;
 };
@@ -29,6 +32,8 @@ export function TestsTab({
   adding,
   catalogActionBusy,
   deletingTestId,
+  cloningTestId,
+  clonedTestId,
   librarySearch,
   showNewTestForm,
   newTestName,
@@ -38,10 +43,13 @@ export function TestsTab({
   onNewTestNameChange,
   onAddTest,
   onDeleteTest,
+  onCloneTest,
   onMoveTest,
   onEditTest,
 }: TestsTabProps) {
   const [showLibrary, setShowLibrary] = useState(false);
+  const cloning = cloningTestId !== null;
+  const cloned = tests.find((test) => test.id === clonedTestId);
 
   return (
     <div className="space-y-5">
@@ -65,7 +73,8 @@ export function TestsTab({
           <button
             type="button"
             onClick={onToggleNewTestForm}
-            className="flex items-center gap-2 rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] hover:bg-[#F1D27B]"
+            disabled={cloning}
+            className="flex items-center gap-2 rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] hover:bg-[#F1D27B] disabled:opacity-40"
           >
             <Plus size={18} />
             Crear prueba
@@ -73,12 +82,21 @@ export function TestsTab({
         </div>
       </div>
 
+      {cloned && !cloning && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#DCE9DF] px-4 py-3 text-sm">
+          <p role="status">Prueba clonada.</p>
+          <button type="button" onClick={() => onEditTest(cloned)} className="font-bold underline underline-offset-2">
+            Editar copia
+          </button>
+        </div>
+      )}
+
       {showLibrary && (
         <LibraryView
           featured={featured}
           contestTests={tests}
           librarySearch={librarySearch}
-          catalogActionBusy={catalogActionBusy}
+          catalogActionBusy={catalogActionBusy || cloning}
           onSearchChange={onLibrarySearchChange}
           onAddTest={onAddLibraryTest}
         />
@@ -95,11 +113,11 @@ export function TestsTab({
 
           <input
             autoFocus
-            disabled={adding}
+            disabled={adding || cloning}
             value={newTestName}
             onChange={(event) => onNewTestNameChange(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !adding) onAddTest();
+              if (event.key === "Enter" && !adding && !cloning) onAddTest();
             }}
             placeholder="Ej. Adivina la canción..."
             className="w-full rounded-xl border border-[#173F32]/15 bg-[#F6EEDC] px-4 py-3 text-sm outline-none focus:border-[#173F32] disabled:opacity-60"
@@ -116,7 +134,7 @@ export function TestsTab({
 
             <button
               onClick={onAddTest}
-              disabled={!newTestName.trim() || adding}
+              disabled={!newTestName.trim() || adding || cloning}
               className="rounded-xl bg-[#173F32] px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
             >
               {adding ? "Creando..." : "Crear prueba"}
@@ -152,10 +170,10 @@ export function TestsTab({
               </p>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 onClick={() => onMoveTest(index, -1)}
-                disabled={index === 0}
+                disabled={index === 0 || cloning}
                 title="Mover arriba"
                 className="rounded-lg p-2 text-[#718176] hover:bg-[#F6EEDC] disabled:opacity-20"
               >
@@ -164,7 +182,7 @@ export function TestsTab({
 
               <button
                 onClick={() => onMoveTest(index, 1)}
-                disabled={index === tests.length - 1}
+                disabled={index === tests.length - 1 || cloning}
                 title="Mover abajo"
                 className="rounded-lg p-2 text-[#718176] hover:bg-[#F6EEDC] disabled:opacity-20"
               >
@@ -173,7 +191,7 @@ export function TestsTab({
 
               <button
                 onClick={() => onDeleteTest(test.id)}
-                disabled={deletingTestId !== null}
+                disabled={deletingTestId !== null || cloning}
                 title={
                   deletingTestId === test.id
                     ? "Eliminando prueba..."
@@ -185,8 +203,19 @@ export function TestsTab({
               </button>
 
               <button
+                type="button"
+                onClick={() => onCloneTest(test)}
+                disabled={cloning || adding || catalogActionBusy || deletingTestId !== null}
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold hover:bg-[#F6EEDC] disabled:opacity-40"
+              >
+                <Copy size={15} aria-hidden="true" />
+                {cloningTestId === test.id ? "Clonando…" : "Clonar"}
+              </button>
+
+              <button
                 onClick={() => onEditTest(test)}
-                className="ml-1 rounded-lg bg-[#173F32] px-4 py-2 text-xs font-bold text-white hover:bg-[#245642]"
+                disabled={cloning}
+                className="ml-1 rounded-lg bg-[#173F32] px-4 py-2 text-xs font-bold text-white hover:bg-[#245642] disabled:opacity-40"
               >
                 Editar
               </button>
