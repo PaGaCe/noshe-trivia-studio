@@ -35,6 +35,7 @@ import {
   initialContests,
   initialTests,
   isCatalogTestInContest,
+  readMechanicTitle,
   readTestParticipationMode,
 } from "@/components/studio/data";
 import { HomeView } from "@/components/studio/HomeView";
@@ -68,6 +69,7 @@ import {
   readCinemaItems,
   readTestMechanicId,
   readPresentationSettings,
+  readTestPresentation,
   readPilotSettings,
   readTestPoints,
   readTimestampMillis,
@@ -95,12 +97,14 @@ function isOpenContestSession(data: { contestId?: unknown; status?: unknown }, c
 function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrder: number): Test {
   const data = document.data();
   const name = data.name || "Nueva prueba";
-  const mechanicId = readTestMechanicId(data.mechanicId, name);
+  const mechanicTitle = readMechanicTitle(data.mechanicTitle, name, data.libraryId);
+  const mechanicId = readTestMechanicId(data.mechanicId, mechanicTitle);
 
   return {
     id,
     firestoreId: document.id,
     name,
+    mechanicTitle,
     type: data.type || "Nueva mecánica",
     mechanicId,
     icon: data.icon || "🎯",
@@ -120,10 +124,10 @@ function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrde
     logoSolutionImageUrl: data.logoSolutionImageUrl || "",
     logoSolutionImageName: data.logoSolutionImageName || "",
     participationMode: readTestParticipationMode(data.participationMode) || undefined,
-    presentation: data.presentation ? readPresentationSettings(data.presentation) : undefined,
+    presentation: readTestPresentation(data.presentation, mechanicTitle, mechanicId),
     libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
-    ...(isOrderingTest(name, mechanicId) ? { orderingItems: readOrderingItems(data.orderingItems) } : {}),
-    ...(isCinemaTest(name) ? { cinemaItems: readCinemaItems(data.cinemaItems) } : {}),
+    ...(isOrderingTest(mechanicTitle, mechanicId) ? { orderingItems: readOrderingItems(data.orderingItems) } : {}),
+    ...(isCinemaTest(mechanicTitle) ? { cinemaItems: readCinemaItems(data.cinemaItems) } : {}),
     order: data.order ?? fallbackOrder,
   };
 }
@@ -373,8 +377,10 @@ export default function HomePage() {
       return false;
     }
 
+    const mechanicTitle = readMechanicTitle(selectedTest.mechanicTitle, selectedTest.name, selectedTest.libraryId);
     const updatedTest: Test = {
       ...selectedTest,
+      mechanicTitle,
       name: editingTestName.trim(),
       type: editingTestType.trim(),
       mechanicId: editingTestMechanicId,
@@ -384,30 +390,30 @@ export default function HomePage() {
       content: editingTestContent,
       solution: editingTestSolution,
       mediaUrl:
-        isOrderingTest(editingTestName, editingTestMechanicId) ||
-        isAltoElLapizTest(editingTestName) ||
-        isCinemaTest(editingTestName)
+        isOrderingTest(mechanicTitle, editingTestMechanicId) ||
+        isAltoElLapizTest(mechanicTitle) ||
+        isCinemaTest(mechanicTitle)
           ? ""
           : editingTestMediaUrl,
       mediaName:
-        isOrderingTest(editingTestName, editingTestMechanicId) ||
-        isAltoElLapizTest(editingTestName) ||
-        isCinemaTest(editingTestName)
+        isOrderingTest(mechanicTitle, editingTestMechanicId) ||
+        isAltoElLapizTest(mechanicTitle) ||
+        isCinemaTest(mechanicTitle)
           ? ""
           : editingTestMediaName,
       mediaType:
-        isOrderingTest(editingTestName, editingTestMechanicId) ||
-        isAltoElLapizTest(editingTestName) ||
-        isCinemaTest(editingTestName)
+        isOrderingTest(mechanicTitle, editingTestMechanicId) ||
+        isAltoElLapizTest(mechanicTitle) ||
+        isCinemaTest(mechanicTitle)
           ? ""
           : editingTestMediaType,
-      whatNextPreviewUrl: isWhatNextTest(editingTestName)
+      whatNextPreviewUrl: isWhatNextTest(mechanicTitle)
         ? editingWhatNextPreviewUrl
         : "",
-      whatNextPreviewName: isWhatNextTest(editingTestName)
+      whatNextPreviewName: isWhatNextTest(mechanicTitle)
         ? editingWhatNextPreviewName
         : "",
-      whatNextPreviewType: isWhatNextTest(editingTestName)
+      whatNextPreviewType: isWhatNextTest(mechanicTitle)
         ? editingWhatNextPreviewType
         : "",
       logoMysteryImageUrl: editingLogoMysteryImageUrl,
@@ -416,10 +422,10 @@ export default function HomePage() {
       logoSolutionImageName: editingLogoSolutionImageName,
       participationMode: fixedRoundParticipation(editingTestMechanicId) || editingTestParticipationMode || undefined,
       presentation: editingPresentation,
-      ...(isOrderingTest(editingTestName, editingTestMechanicId)
+      ...(isOrderingTest(mechanicTitle, editingTestMechanicId)
         ? { orderingItems: editingOrderingItems }
         : {}),
-      ...(isCinemaTest(editingTestName)
+      ...(isCinemaTest(mechanicTitle)
         ? { cinemaItems: editingCinemaItems }
         : {}),
     };
@@ -437,6 +443,7 @@ export default function HomePage() {
         ),
         {
           name: updatedTest.name,
+          mechanicTitle,
           type: updatedTest.type,
           mechanicId: updatedTest.mechanicId,
           description: updatedTest.description,
@@ -822,7 +829,8 @@ export default function HomePage() {
   }
 
   function editTest(test: Test) {
-    const mechanicId = readTestMechanicId(test.mechanicId, test.name);
+    const mechanicTitle = readMechanicTitle(test.mechanicTitle, test.name, test.libraryId);
+    const mechanicId = readTestMechanicId(test.mechanicId, mechanicTitle);
     setSelectedTestId(test.id);
     setEditingTestName(test.name);
     setEditingTestMechanicId(mechanicId);
@@ -836,13 +844,13 @@ export default function HomePage() {
     setEditingTestDuration(test.duration);
     setEditingTestPoints(String(test.points));
     setEditingTestContent(
-      isImageGuessTest(test.name, mechanicId) && !test.content.trim()
-        ? defaultImageGuessPrompt(test.name, mechanicId)
+      isImageGuessTest(mechanicTitle, mechanicId) && !test.content.trim()
+        ? defaultImageGuessPrompt(mechanicTitle, mechanicId)
         : test.content,
     );
     setEditingTestSolution(test.solution);
     setEditingTestParticipationMode(test.participationMode || "");
-    setEditingPresentation(readPresentationSettings(test.presentation));
+    setEditingPresentation(readTestPresentation(test.presentation, mechanicTitle, mechanicId));
     setEditingTestMediaUrl(test.mediaUrl || "");
     setEditingTestMediaName(test.mediaName || "");
     setEditingTestMediaType(test.mediaType || "");
@@ -1440,6 +1448,8 @@ export default function HomePage() {
 
     const order = tests.length;
     const localId = test.id * 10000 + order;
+    const mechanicId = readTestMechanicId(test.mechanicId, test.name);
+    const presentation = readTestPresentation(test.presentation, test.name, mechanicId);
     let firestoreId: string | undefined;
     if (authUser && featured.firestoreId) {
       try {
@@ -1454,6 +1464,8 @@ export default function HomePage() {
           content: test.content,
           solution: test.solution,
           participationMode: test.participationMode || "",
+          mechanicTitle: test.name,
+          presentation,
           libraryId: test.libraryId ?? test.id,
           order,
           createdAt: serverTimestamp(),
@@ -1474,7 +1486,9 @@ export default function HomePage() {
       {
         ...test,
         id: localId,
-        mechanicId: readTestMechanicId(test.mechanicId, test.name),
+        mechanicId,
+        mechanicTitle: test.name,
+        presentation,
         libraryId: test.libraryId ?? test.id,
         firestoreId,
         order,
@@ -1495,6 +1509,8 @@ export default function HomePage() {
     const orderStart = tests.length;
     const newTests = template.tests.map((test, index) => ({
       ...test,
+      mechanicTitle: test.mechanicTitle ?? test.name,
+      presentation: readTestPresentation(test.presentation, test.mechanicTitle ?? test.name, test.mechanicId),
       id: template.id * 100000 + orderStart + index,
       order: orderStart + index,
       firestoreId: undefined as string | undefined,
@@ -1509,6 +1525,8 @@ export default function HomePage() {
           batch.set(testRef, {
             name: test.name,
             type: test.type,
+            mechanicTitle: test.mechanicTitle,
+            presentation: test.presentation,
             icon: test.icon,
             description: test.description,
             duration: test.duration,

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { getPresentationScene } from "@/lib/presentation-scenes";
+import { getPresentationScene, type PresentationScene } from "@/lib/presentation-scenes";
 import { TheatreCurtain } from "./TheatreCurtain";
 import { PresentationElevator, PresentationSetPieces } from "./PresentationSetPieces";
 import { AdvancedPresentationSet } from "./AdvancedPresentationSet";
@@ -8,13 +8,14 @@ import { PresentationMascot } from "./PresentationMascot";
 type Props = {
   title: string;
   mechanicId?: string;
+  selectedScene?: PresentationScene | null;
   animate: boolean;
   accentColor?: string;
   backgroundGradientColor?: string;
 };
 
-export function PresentationScenery({ title, mechanicId, animate, accentColor = "#E8BE50", backgroundGradientColor }: Props) {
-  const scene = getPresentationScene(title, mechanicId);
+export function PresentationScenery({ title, mechanicId, selectedScene, animate, accentColor = "#E8BE50", backgroundGradientColor }: Props) {
+  const scene = getPresentationScene(title, mechanicId, selectedScene);
   if (!scene && !backgroundGradientColor) return null;
 
   return (

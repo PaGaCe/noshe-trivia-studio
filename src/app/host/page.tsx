@@ -27,6 +27,7 @@ import {
   rankTopTen, readExactNumber, readPerformanceRound, readPrompts, readTopTen,
   roundContentError, type PerformanceRound,
 } from "@/lib/rounds";
+import { readMechanicTitle } from "@/components/studio/data";
 import { AdvancedRoundHost } from "@/components/AdvancedRoundHost";
 import { CODE_MS, isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformanceControls } from "@/components/PerformanceControls";
@@ -79,7 +80,7 @@ import {
   readWhatNextOptions,
   readTestPoints,
   readTestMechanicId,
-  readPresentationSettings,
+  readTestPresentation,
   readTimestampMillis,
   isNumericAnswerWithinOne,
 } from "@/lib/domain";
@@ -93,6 +94,7 @@ import type {
 type HostTest = {
   id: string;
   name: string;
+  mechanicTitle: string;
   type: string;
   mechanicId: import("@/lib/domain").TestMechanicId;
   presentation: import("@/lib/domain").PresentationSettings | null;
@@ -175,42 +177,42 @@ function canActivateTest(test: HostTest) {
   const priceProducts = readPriceProducts(test.content);
   const laUnionPairs = readLaUnionPairs(test.solution);
   return !(
-    (isImageGuessTest(test.name, test.mechanicId) &&
+    (isImageGuessTest(test.mechanicTitle, test.mechanicId) &&
       (!test.logoMysteryImageUrl ||
         !test.logoSolutionImageUrl ||
         !test.solution.trim())) ||
-    (isOrderingTest(test.name, test.mechanicId) &&
+    (isOrderingTest(test.mechanicTitle, test.mechanicId) &&
       (test.orderingItems.some((item) => !item.mediaUrl) ||
         !isCompleteLetterSequence(test.solution))) ||
-    (isSongGuessTest(test.name, test.mechanicId) &&
+    (isSongGuessTest(test.mechanicTitle, test.mechanicId) &&
       (!test.mediaUrl ||
         !test.mediaType.startsWith("audio/") ||
         !test.solution.trim())) ||
-    (isAlPieDeLaLetraTest(test.name) &&
+    (isAlPieDeLaLetraTest(test.mechanicTitle) &&
       (!test.mediaUrl ||
         !test.mediaType.startsWith("audio/") ||
         !karaokeAudio.url ||
         !karaokeAudio.type.startsWith("audio/") ||
         !test.solution.trim())) ||
-    (isAltoElLapizTest(test.name) && !altoPrompt.theme.trim()) ||
-    (isLaListaTest(test.name) && !test.content.trim()) ||
-    (isGeoGuessrTest(test.name) &&
+    (isAltoElLapizTest(test.mechanicTitle) && !altoPrompt.theme.trim()) ||
+    (isLaListaTest(test.mechanicTitle) && !test.content.trim()) ||
+    (isGeoGuessrTest(test.mechanicTitle) &&
       (!test.mediaUrl ||
         !test.mediaType.startsWith("image/") ||
         !geoGuessrAnswers.street.trim() ||
         !geoGuessrAnswers.neighborhood.trim())) ||
-    (isUnoArribaUnoAbajoTest(test.name) &&
+    (isUnoArribaUnoAbajoTest(test.mechanicTitle) &&
       (!test.content.trim() ||
         !Number.isInteger(Number(test.solution)) ||
         !test.solution.trim())) ||
-    (isPasitoAPasitoTest(test.name) &&
+    (isPasitoAPasitoTest(test.mechanicTitle) &&
       (pasitoClues.length === 0 ||
         pasitoClues.length > 4 ||
         !test.solution.trim())) ||
-    (isElPrecioJustoTest(test.name) &&
+    (isElPrecioJustoTest(test.mechanicTitle) &&
       priceProductsTotal(priceProducts) === null) ||
-    (isLaUnionTest(test.name, test.mechanicId) && !hasCompleteLaUnionPairs(laUnionPairs)) ||
-    (isWhatNextTest(test.name) &&
+    (isLaUnionTest(test.mechanicTitle, test.mechanicId) && !hasCompleteLaUnionPairs(laUnionPairs)) ||
+    (isWhatNextTest(test.mechanicTitle) &&
       (!test.mediaUrl ||
         !test.mediaType.startsWith("video/") ||
         !test.whatNextPreviewUrl ||
@@ -218,11 +220,11 @@ function canActivateTest(test: HostTest) {
         test.whatNextPreviewUrl === test.mediaUrl ||
         !areDistinctWhatNextOptions(whatNextOptions) ||
         !isWhatNextOption(test.solution))) ||
-    (isAnagramTest(test.name) &&
+    (isAnagramTest(test.mechanicTitle) &&
       (!test.content.trim() || !test.solution.trim())) ||
-    (isCinemaTest(test.name) &&
+    (isCinemaTest(test.mechanicTitle) &&
       test.cinemaItems.some((item) => !item.mediaUrl || !item.movieTitle.trim())) ||
-    (isMilOjosTest(test.name) &&
+    (isMilOjosTest(test.mechanicTitle) &&
       (!test.mediaUrl ||
         !test.mediaType.startsWith("video/") ||
         !milOjosQuestions.first.trim() ||
@@ -242,32 +244,33 @@ function publicTestForPhase(
 ) {
   const round = projectRound(test, phase, pasitoClueIndex);
   if (round) return {
-    name: test.name, type: test.type, description: test.description, points: test.points,
+    name: test.name, mechanicTitle: test.mechanicTitle, type: test.type, description: test.description, points: test.points,
     mechanicId: test.mechanicId,
     participationMode: fixedRoundParticipation(test.mechanicId) || test.participationMode,
     ...(test.presentation ? { presentation: test.presentation } : {}),
     ...(phase === "test" && answerDeadline ? { answerDeadline } : {}),
     ...round,
   };
-  const movieEmojiTest = isMovieEmojiTest(test.name);
-  const orderingTest = isOrderingTest(test.name, test.mechanicId);
-  const songGuessTest = isSongGuessTest(test.name, test.mechanicId);
-  const altoElLapizTest = isAltoElLapizTest(test.name);
-  const laListaTest = isLaListaTest(test.name);
-  const whatNextTest = isWhatNextTest(test.name);
-  const cinemaTest = isCinemaTest(test.name);
-  const milOjosTest = isMilOjosTest(test.name);
-  const alPieTest = isAlPieDeLaLetraTest(test.name);
-  const pasitoTest = isPasitoAPasitoTest(test.name);
+  const movieEmojiTest = isMovieEmojiTest(test.mechanicTitle);
+  const orderingTest = isOrderingTest(test.mechanicTitle, test.mechanicId);
+  const songGuessTest = isSongGuessTest(test.mechanicTitle, test.mechanicId);
+  const altoElLapizTest = isAltoElLapizTest(test.mechanicTitle);
+  const laListaTest = isLaListaTest(test.mechanicTitle);
+  const whatNextTest = isWhatNextTest(test.mechanicTitle);
+  const cinemaTest = isCinemaTest(test.mechanicTitle);
+  const milOjosTest = isMilOjosTest(test.mechanicTitle);
+  const alPieTest = isAlPieDeLaLetraTest(test.mechanicTitle);
+  const pasitoTest = isPasitoAPasitoTest(test.mechanicTitle);
   const pasitoClues = readPasitoClues(test.content);
-  const priceTest = isElPrecioJustoTest(test.name);
-  const laUnionTest = isLaUnionTest(test.name, test.mechanicId);
+  const priceTest = isElPrecioJustoTest(test.mechanicTitle);
+  const laUnionTest = isLaUnionTest(test.mechanicTitle, test.mechanicId);
   const priceProducts = readPriceProducts(test.content);
   const priceTotal = priceProductsTotal(priceProducts);
   const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
   const altoPrompt = readAltoElLapizPrompt(test.content);
   const publicTest = {
     name: test.name,
+    mechanicTitle: test.mechanicTitle,
     type: test.type,
     description: test.description,
     points: pasitoTest ? Math.max(1, 4 - pasitoClueIndex) : test.points,
@@ -283,7 +286,7 @@ function publicTestForPhase(
     mechanicId: test.mechanicId,
     ...(test.presentation ? { presentation: test.presentation } : {}),
     laUnionLabels: readLaUnionLabels(test.content),
-    isImageGuess: isImageGuessTest(test.name, test.mechanicId),
+    isImageGuess: isImageGuessTest(test.mechanicTitle, test.mechanicId),
     isMilOjos: milOjosTest,
     ...(laUnionTest ? { isLaUnion: true } : {}),
     ...(pasitoTest
@@ -306,7 +309,7 @@ function publicTestForPhase(
         }
       : {}),
     ...(
-      isImageGuessTest(test.name, test.mechanicId) ||
+      isImageGuessTest(test.mechanicTitle, test.mechanicId) ||
       orderingTest ||
       cinemaTest ||
       (whatNextTest && phase !== "test") ||
@@ -448,7 +451,7 @@ export default function HostPage() {
   const intermissionTest = intermissionNextTestId
     ? tests.find((test) => test.id === intermissionNextTestId) ?? tests.slice(Math.ceil(tests.length / 2)).find(canActivateTest)
     : undefined;
-  const pasitoActive = Boolean(activeTest && isPasitoAPasitoTest(activeTest.name));
+  const pasitoActive = Boolean(activeTest && isPasitoAPasitoTest(activeTest.mechanicTitle));
   const pasitoClues = activeTest ? readPasitoClues(activeTest.content) : [];
   const pasitoPoints = Math.max(1, 4 - pasitoClueIndex);
   const topTenActive = activeTest?.mechanicId === "top_ten";
@@ -511,15 +514,15 @@ export default function HostPage() {
   const reviewPointOptions =
     pasitoActive
       ? [0, pasitoPoints]
-      : activeTest && isGeoGuessrTest(activeTest.name)
+      : activeTest && isGeoGuessrTest(activeTest.mechanicTitle)
         ? [0, 2, 3]
-        : activeTest && isUnoArribaUnoAbajoTest(activeTest.name)
+        : activeTest && isUnoArribaUnoAbajoTest(activeTest.mechanicTitle)
           ? [0, activeTest.points]
-          : activeTest && isElPrecioJustoTest(activeTest.name)
+          : activeTest && isElPrecioJustoTest(activeTest.mechanicTitle)
             ? [0, activeTest.points]
       :
     activeTest &&
-    (isMilOjosTest(activeTest.name) || isAltoElLapizTest(activeTest.name))
+    (isMilOjosTest(activeTest.mechanicTitle) || isAltoElLapizTest(activeTest.mechanicTitle))
       ? [0, 1, 2]
       : [...new Set([0, 1, 2, 5, activeTest?.points ?? 1])];
   const quickScoreOptions = [
@@ -681,35 +684,42 @@ export default function HostPage() {
       orderingPlaybackUpdateRef.current = null;
       autoAnswersStartedRef.current = "";
       const orderedTests = testSnapshot.docs
-          .map((testDocument) => ({
-            id: testDocument.id,
-            name: testDocument.data().name || "Prueba sin nombre",
-            type: testDocument.data().type || "",
-            mechanicId: readTestMechanicId(testDocument.data().mechanicId, testDocument.data().name || ""),
-            presentation: testDocument.data().presentation ? readPresentationSettings(testDocument.data().presentation) : null,
-            order: testDocument.data().order ?? 0,
-            mediaUrl: testDocument.data().mediaUrl || "",
-            mediaName: testDocument.data().mediaName || "",
-            mediaType: testDocument.data().mediaType || "",
-            description: testDocument.data().description || "",
-            duration:
-              testDocument.data().duration == null
-                ? ""
-                : String(testDocument.data().duration),
-            points: readTestPoints(testDocument.data().points),
-            content: testDocument.data().content || "",
-            solution: testDocument.data().solution || "",
-            logoMysteryImageUrl: testDocument.data().logoMysteryImageUrl || "",
-            logoMysteryImageName: testDocument.data().logoMysteryImageName || "",
-            logoSolutionImageUrl: testDocument.data().logoSolutionImageUrl || "",
-            logoSolutionImageName: testDocument.data().logoSolutionImageName || "",
-            participationMode: testDocument.data().participationMode || "",
-            orderingItems: readOrderingItems(testDocument.data().orderingItems),
-            cinemaItems: readCinemaItems(testDocument.data().cinemaItems),
-            whatNextPreviewUrl: testDocument.data().whatNextPreviewUrl || "",
-            whatNextPreviewName: testDocument.data().whatNextPreviewName || "",
-            whatNextPreviewType: testDocument.data().whatNextPreviewType || "",
-          }))
+          .map((testDocument) => {
+            const data = testDocument.data();
+            const name = data.name || "Prueba sin nombre";
+            const mechanicTitle = readMechanicTitle(data.mechanicTitle, name, data.libraryId);
+            const mechanicId = readTestMechanicId(data.mechanicId, mechanicTitle);
+            return {
+              id: testDocument.id,
+              name,
+              mechanicTitle,
+              type: data.type || "",
+              mechanicId,
+              presentation: readTestPresentation(data.presentation, mechanicTitle, mechanicId),
+              order: data.order ?? 0,
+              mediaUrl: data.mediaUrl || "",
+              mediaName: data.mediaName || "",
+              mediaType: data.mediaType || "",
+              description: data.description || "",
+              duration:
+                data.duration == null
+                  ? ""
+                  : String(data.duration),
+              points: readTestPoints(data.points),
+              content: data.content || "",
+              solution: data.solution || "",
+              logoMysteryImageUrl: data.logoMysteryImageUrl || "",
+              logoMysteryImageName: data.logoMysteryImageName || "",
+              logoSolutionImageUrl: data.logoSolutionImageUrl || "",
+              logoSolutionImageName: data.logoSolutionImageName || "",
+              participationMode: data.participationMode || "",
+              orderingItems: readOrderingItems(data.orderingItems),
+              cinemaItems: readCinemaItems(data.cinemaItems),
+              whatNextPreviewUrl: data.whatNextPreviewUrl || "",
+              whatNextPreviewName: data.whatNextPreviewName || "",
+              whatNextPreviewType: data.whatNextPreviewType || "",
+            };
+          })
           .sort((first, second) => first.order - second.order || first.id.localeCompare(second.id));
       setTests(orderedTests);
       const progress = getContestTestProgress(orderedTests, session.activeTestId);
@@ -830,10 +840,10 @@ export default function HostPage() {
       return;
     }
     if (activePhase === phase && (performanceTest || test.mechanicId === "top_ten" || test.mechanicId === "silhouette" || test.mechanicId === "number")) return;
-    if (phase === "test" && isOrderingTest(test.name, test.mechanicId)) {
+    if (phase === "test" && isOrderingTest(test.mechanicTitle, test.mechanicId)) {
       orderingPlaybackUpdateRef.current = null;
     }
-    if (phase === "test" && isCinemaTest(test.name)) {
+    if (phase === "test" && isCinemaTest(test.mechanicTitle)) {
       cinemaPlaybackUpdateRef.current = null;
     }
     const durationMinutes = Number(test.duration);
@@ -890,13 +900,13 @@ export default function HostPage() {
           solution: readPrompts(test.content).slice(0, performance.completed).map((prompt) => test.mechanicId === "taboo" ? prompt.split("|")[0].trim() : prompt).join("\n"),
         } : {}),
       },
-      ...(phase === "test" && isOrderingTest(test.name, test.mechanicId)
+      ...(phase === "test" && isOrderingTest(test.mechanicTitle, test.mechanicId)
         ? {
           orderingPlaybackIndex: 0,
           orderingPlaybackStartedAt: Date.now(),
         }
         : {}),
-      ...(phase === "test" && isCinemaTest(test.name)
+      ...(phase === "test" && isCinemaTest(test.mechanicTitle)
         ? {
             cinemaPlaybackIndex: 0,
             cinemaPlaybackStartedAt: Date.now(),
@@ -1037,7 +1047,7 @@ export default function HostPage() {
 
   async function changeWhatNextStage(stage: WhatNextStage) {
     const test = tests.find((item) => item.id === activeTestId);
-    if (!test || !isWhatNextTest(test.name) || activePhase !== "test") return;
+    if (!test || !isWhatNextTest(test.mechanicTitle) || activePhase !== "test") return;
     await updateSession({
       status: "live",
       activePhase: "test",
@@ -1058,7 +1068,7 @@ export default function HostPage() {
     const test = tests.find((item) => item.id === activeTestId);
     if (
       !test ||
-      !isAlPieDeLaLetraTest(test.name) ||
+      !isAlPieDeLaLetraTest(test.mechanicTitle) ||
       activePhase !== "solution"
     ) {
       return;
@@ -1188,7 +1198,7 @@ export default function HostPage() {
     if (
       !sessionId ||
       activePhase !== "test" ||
-      (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.name, activeTest.mechanicId))) ||
+      (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.mechanicTitle, activeTest.mechanicId))) ||
       teams.length === 0
     ) return;
 
@@ -1203,7 +1213,7 @@ export default function HostPage() {
 
   useEffect(() => {
     if (
-      !isOrderingTest(activeTest?.name || "") ||
+      !isOrderingTest(activeTest?.mechanicTitle || "") ||
       activePhase !== "test" ||
       orderingPlaybackStartedAt === 0 ||
       orderingPlaybackIndex >= orderingLetters.length
@@ -1229,7 +1239,7 @@ export default function HostPage() {
 
   useEffect(() => {
     if (
-      !isCinemaTest(activeTest?.name || "") ||
+      !isCinemaTest(activeTest?.mechanicTitle || "") ||
       activePhase !== "test" ||
       cinemaPlaybackStartedAt === 0 ||
       cinemaPlaybackIndex >= CINEMA_LETTERS.length
@@ -1256,7 +1266,7 @@ export default function HostPage() {
     if (
       !sessionId ||
       activePhase !== "answers" ||
-      (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.name, activeTest.mechanicId))) ||
+      (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.mechanicTitle, activeTest.mechanicId))) ||
       orderedTeamAnswers.length === 0
     ) return;
 
@@ -1639,7 +1649,7 @@ export default function HostPage() {
                         {test.mediaName && <p className="mt-2 truncate px-1 text-xs text-[#829487]">{test.mediaName}</p>}
                       </div>
                     )}
-                    {isImageGuessTest(test.name, test.mechanicId) && (
+                    {isImageGuessTest(test.mechanicTitle, test.mechanicId) && (
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         {[
                           { label: "Imagen por descubrir", url: test.logoMysteryImageUrl },
@@ -1662,17 +1672,17 @@ export default function HostPage() {
                         )}
                       </div>
                     )}
-                    {isMilOjosTest(test.name) && !canActivateTest(test) && (
+                    {isMilOjosTest(test.mechanicTitle) && !canActivateTest(test) && (
                       <p className="mt-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
                         Para activar «Mil ojos quiero», selecciona un vídeo y configura las dos preguntas y sus respuestas correctas.
                       </p>
                     )}
-                    {isPasitoAPasitoTest(test.name) && !canActivateTest(test) && (
+                    {isPasitoAPasitoTest(test.mechanicTitle) && !canActivateTest(test) && (
                       <p className="mt-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
                         Configura entre una y cuatro pistas y una respuesta correcta antes de activar la prueba.
                       </p>
                     )}
-                    {isElPrecioJustoTest(test.name) && !canActivateTest(test) && (
+                    {isElPrecioJustoTest(test.mechanicTitle) && !canActivateTest(test) && (
                       <p className="mt-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
                         Añade al menos un producto con imagen y precio válido para activar la prueba.
                       </p>
@@ -1680,7 +1690,7 @@ export default function HostPage() {
                     {activeTestId === test.id && (
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
                         <div className="flex flex-wrap gap-2">
-                        {(["introduction", "test", ...(!isAdvancedRound(test.mechanicId) && (isImageGuessTest(test.name, test.mechanicId) || isOrderingTest(test.name, test.mechanicId) || isAltoElLapizTest(test.name) || isLaListaTest(test.name) || isAlPieDeLaLetraTest(test.name) || isWhatNextTest(test.name) || isAnagramTest(test.name) || isCinemaTest(test.name) || isMilOjosTest(test.name) || isElPrecioJustoTest(test.name) || isLaUnionTest(test.name, test.mechanicId)) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
+                        {(["introduction", "test", ...(!isAdvancedRound(test.mechanicId) && (isImageGuessTest(test.mechanicTitle, test.mechanicId) || isOrderingTest(test.mechanicTitle, test.mechanicId) || isAltoElLapizTest(test.mechanicTitle) || isLaListaTest(test.mechanicTitle) || isAlPieDeLaLetraTest(test.mechanicTitle) || isWhatNextTest(test.mechanicTitle) || isAnagramTest(test.mechanicTitle) || isCinemaTest(test.mechanicTitle) || isMilOjosTest(test.mechanicTitle) || isElPrecioJustoTest(test.mechanicTitle) || isLaUnionTest(test.mechanicTitle, test.mechanicId)) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
@@ -1721,7 +1731,7 @@ export default function HostPage() {
                             </button>
                           </div>
                         )}
-                        {isWhatNextTest(test.name) && activePhase === "test" && (
+                        {isWhatNextTest(test.mechanicTitle) && activePhase === "test" && (
                           <div className="mt-3 flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold text-[#718176]">
                               Paso: {whatNextStage === "preview" ? "fragmento" : whatNextStage === "question" ? "opciones" : "vídeo completo"}
@@ -1744,7 +1754,7 @@ export default function HostPage() {
                             </button>
                           </div>
                         )}
-                        {isAlPieDeLaLetraTest(test.name) && activePhase === "solution" && (
+                        {isAlPieDeLaLetraTest(test.mechanicTitle) && activePhase === "solution" && (
                           <div className="mt-3 flex flex-wrap items-center gap-3">
                             <button
                               type="button"
@@ -1759,17 +1769,17 @@ export default function HostPage() {
                             </span>
                           </div>
                         )}
-                        {isAltoElLapizTest(test.name) && activePhase === "test" && (
+                        {isAltoElLapizTest(test.mechanicTitle) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Cada concursante envía una única respuesta y no hay límite de tiempo. El presentador valida las respuestas y asigna los puntos.
                           </p>
                         )}
-                        {isLaListaTest(test.name) && activePhase === "test" && (
+                        {isLaListaTest(test.mechanicTitle) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Solo responde el anfitrión de cada equipo y puede añadir varias palabras durante un minuto.
                           </p>
                         )}
-                        {isPasitoAPasitoTest(test.name) && activePhase === "test" && (
+                        {isPasitoAPasitoTest(test.mechanicTitle) && activePhase === "test" && (
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#DCE9DF] p-3">
                             <p className="text-xs font-bold text-[#37664B]">
                               Pista {pasitoClueIndex + 1} de {pasitoClues.length} · un acierto vale {pasitoPoints} {pasitoPoints === 1 ? "punto" : "puntos"} y termina la prueba.
@@ -1786,27 +1796,27 @@ export default function HostPage() {
                             </button>
                           </div>
                         )}
-                        {isCinemaTest(test.name) && activePhase === "test" && (
+                        {isCinemaTest(test.mechanicTitle) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Fragmento {Math.min(cinemaPlaybackIndex + 1, CINEMA_LETTERS.length)} de {CINEMA_LETTERS.length}; tras los siete se habilitan las respuestas A–G.
                           </p>
                         )}
-                        {isImageGuessTest(test.name, test.mechanicId) && activePhase === "test" && (
+                        {isImageGuessTest(test.mechanicTitle, test.mechanicId) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Equipos que han respondido: {new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/{teams.length}. La pantalla avanzará sola cuando todos contesten.
                           </p>
                         )}
-                        {isImageGuessTest(test.name, test.mechanicId) && activePhase === "answers" && (
+                        {isImageGuessTest(test.mechanicTitle, test.mechanicId) && activePhase === "answers" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}; después se revelará la solución.
                           </p>
                         )}
-                        {isOrderingTest(test.name, test.mechanicId) && activePhase === "answers" && (
+                        {isOrderingTest(test.mechanicTitle, test.mechanicId) && activePhase === "answers" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             Mostrando las combinaciones enviadas. Pulsa «Solución» para revelar el orden correcto.
                           </p>
                         )}
-                        {isOrderingTest(test.name, test.mechanicId) && activePhase === "test" && (
+                        {isOrderingTest(test.mechanicTitle, test.mechanicId) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#718176]">
                             {orderingPlaybackIndex < orderingLetters.length
                               ? `Reproduciendo fragmento ${orderingLetters[orderingPlaybackIndex]} (${orderingPlaybackIndex + 1} de ${orderingLetters.length}); cada vídeo dura unos 20 segundos.`
@@ -1874,17 +1884,17 @@ export default function HostPage() {
                   <p className="mt-1 text-xs text-[#829487]">
                   {isPilotActive
                     ? "Respuestas de práctica; no se asignan puntos."
-                    : activeTest && isMilOjosTest(activeTest.name)
+                    : activeTest && isMilOjosTest(activeTest.mechanicTitle)
                       ? "Revisa las dos respuestas y asigna 0, 1 o 2 puntos según los aciertos."
-                      : activeTest && isGeoGuessrTest(activeTest.name)
+                      : activeTest && isGeoGuessrTest(activeTest.mechanicTitle)
                         ? "Revisa la respuesta: calle correcta = 3 puntos, barrio correcto = 2."
-                      : activeTest && isUnoArribaUnoAbajoTest(activeTest.name)
+                      : activeTest && isUnoArribaUnoAbajoTest(activeTest.mechanicTitle)
                         ? "Acepta el resultado exacto, uno por encima o uno por debajo."
-                        : activeTest && isElPrecioJustoTest(activeTest.name)
+                        : activeTest && isElPrecioJustoTest(activeTest.mechanicTitle)
                           ? "Ganan la cifra más alta que no supere el total; los empates comparten la victoria."
-                      : activeTest && isAltoElLapizTest(activeTest.name)
+                      : activeTest && isAltoElLapizTest(activeTest.mechanicTitle)
                         ? "Comprueba la validez y si la respuesta se repite; los puntos de cada concursante se suman a su equipo."
-                        : activeTest && isLaListaTest(activeTest.name)
+                        : activeTest && isLaListaTest(activeTest.mechanicTitle)
                           ? "Revisa las palabras añadidas y asigna puntos manualmente al equipo."
                       : <>Revisa las respuestas y asigna puntos al equipo. Valor de esta prueba: {activeTest?.points ?? 1}{" "}{(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.</>}
                   </p>
@@ -1895,19 +1905,19 @@ export default function HostPage() {
                 {activeAnswers.map((answer) => {
                   const isAltoResponse =
                     activeTest !== undefined &&
-                    isAltoElLapizTest(activeTest.name);
+                    isAltoElLapizTest(activeTest.mechanicTitle);
                   const isPasitoResponse =
                     activeTest !== undefined &&
-                    isPasitoAPasitoTest(activeTest.name);
+                    isPasitoAPasitoTest(activeTest.mechanicTitle);
                   const isGeoGuessrResponse =
                     activeTest !== undefined &&
-                    isGeoGuessrTest(activeTest.name);
+                    isGeoGuessrTest(activeTest.mechanicTitle);
                   const isCloseNumberResponse =
                     activeTest !== undefined &&
-                    isUnoArribaUnoAbajoTest(activeTest.name);
+                    isUnoArribaUnoAbajoTest(activeTest.mechanicTitle);
                   const isPriceResponse =
                     activeTest !== undefined &&
-                    isElPrecioJustoTest(activeTest.name);
+                    isElPrecioJustoTest(activeTest.mechanicTitle);
                   const exactChoice = activeTest?.mechanicId === "number" || activeTest?.mechanicId === "multiple_choice";
                   const exactMatch = activeTest?.mechanicId === "number"
                     ? readExactNumber(answer.value) !== null && readExactNumber(answer.value) === readExactNumber(activeTest.solution)
@@ -1952,12 +1962,12 @@ export default function HostPage() {
                   return (
                   <div key={answer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
                     <div className="min-w-0 flex-1">
-                      {activeTest && isMilOjosTest(activeTest.name) ? (
+                      {activeTest && isMilOjosTest(activeTest.mechanicTitle) ? (
                         <div className="space-y-1 text-sm font-bold">
                           <p>Pregunta 1: {readMilOjosResponse(answer.value).first || "—"}</p>
                           <p>Pregunta 2: {readMilOjosResponse(answer.value).second || "—"}</p>
                         </div>
-                      ) : activeTest && isLaUnionTest(activeTest.name, activeTest.mechanicId) ? (
+                      ) : activeTest && isLaUnionTest(activeTest.mechanicTitle, activeTest.mechanicId) ? (
                         <div className="grid grid-cols-5 gap-1 text-center text-xs font-black">
                           {Object.entries(readLaUnionPairs(answer.value)).map(
                             ([letter, number]) => (

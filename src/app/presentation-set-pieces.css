@@ -221,8 +221,8 @@
 @keyframes lyric-beat { 0%, 100% { color: inherit; } 4%, 11% { color: var(--scene-accent); scale: 1.07; } 12%, 99% { color: var(--scene-accent); scale: 1; } }
 
 .noshe-scene__lasso { display: flex; justify-content: center; align-items: center; padding: .42em .12em; }
-.noshe-scene__lasso > .noshe-scene__word { flex: none; z-index: 1; }
-.noshe-scene__rope { position: relative; inline-size: .45em; min-inline-size: 0; height: .22em; }
+.noshe-scene__lasso > .noshe-scene__word { min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; z-index: 1; }
+.noshe-scene__rope { position: relative; flex: none; inline-size: .45em; min-inline-size: 0; height: .22em; }
 .noshe-scene__rope::before {
   content: ""; position: absolute; inset: .13em -.31em -.13em;
   border: .046em dashed var(--scene-accent); border-left-style: solid;

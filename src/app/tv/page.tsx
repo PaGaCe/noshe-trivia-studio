@@ -62,8 +62,7 @@ import {
   readAltoElLapizPrompt,
   readTestPoints,
   readTestMechanicId,
-  readPresentationSettings,
-  isMotherEyesTitle,
+  readTestPresentation,
   readTimestampMillis,
   readWhatNextOptions,
   isWordChainTest,
@@ -110,6 +109,7 @@ export default function TvPage() {
   const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; participantName: string; submittedAt: number }[]>([]);
   const [test, setTest] = useState<{
     name: string;
+    mechanicTitle: string;
     type: string;
     mechanicId: import("@/lib/domain").TestMechanicId;
     presentation: import("@/lib/domain").PresentationSettings | null;
@@ -208,11 +208,14 @@ export default function TvPage() {
         const altoPrompt = readAltoElLapizPrompt(
           `${typeof activeTest.altoLetter === "string" ? activeTest.altoLetter : "A"}\n${typeof activeTest.altoTheme === "string" ? activeTest.altoTheme : ""}`,
         );
+        const mechanicTitle = typeof activeTest.mechanicTitle === "string" ? activeTest.mechanicTitle : activeTest.name || "";
+        const mechanicId = readTestMechanicId(activeTest.mechanicId, mechanicTitle);
         setTest({
+          mechanicTitle,
           name: activeTest.name || "Prueba activa",
           type: activeTest.type || "",
-          mechanicId: readTestMechanicId(activeTest.mechanicId, activeTest.name || ""),
-          presentation: activeTest.presentation ? readPresentationSettings(activeTest.presentation) : null,
+          mechanicId,
+          presentation: readTestPresentation(activeTest.presentation, mechanicTitle, mechanicId),
           description: activeTest.description || "",
           points: readTestPoints(activeTest.points),
           content: activeTest.content || "",
@@ -227,9 +230,9 @@ export default function TvPage() {
           orderingItems: readOrderingItems(activeTest.orderingItems),
           isAltoElLapiz:
             activeTest.isAltoElLapiz === true ||
-            isAltoElLapizTest(activeTest.name || ""),
+            isAltoElLapizTest(mechanicTitle || ""),
           isLaLista:
-            activeTest.isLaLista === true || isLaListaTest(activeTest.name || ""),
+            activeTest.isLaLista === true || isLaListaTest(mechanicTitle || ""),
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
           answerDeadline: readTimestampMillis(activeTest.answerDeadline),
@@ -238,7 +241,7 @@ export default function TvPage() {
           topTenResults: readTopTenResults(activeTest.topTenResults),
           clueIndex: activeTest.pasitoClueIndex === 1 ? 1 : 0,
           isWhatNext:
-            activeTest.isWhatNext === true || isWhatNextTest(activeTest.name || ""),
+            activeTest.isWhatNext === true || isWhatNextTest(mechanicTitle || ""),
           whatNextStage:
             activeTest.whatNextStage === "question" ||
             activeTest.whatNextStage === "fullVideo"
@@ -254,14 +257,14 @@ export default function TvPage() {
             : null,
           pilotResponses: readMobilePilotResponses(activeTest.pilotResponses),
           pilotOptions: readPilotSettings({ answers: activeTest.pilotOptions }).answers,
-          isMilOjos: activeTest.isMilOjos === true || isMilOjosTest(activeTest.name || ""),
+          isMilOjos: activeTest.isMilOjos === true || isMilOjosTest(mechanicTitle || ""),
           isAlPieDeLaLetra:
             activeTest.isAlPieDeLaLetra === true ||
-            isAlPieDeLaLetraTest(activeTest.name || ""),
+            isAlPieDeLaLetraTest(mechanicTitle || ""),
           karaokeStage: activeTest.karaokeStage === true,
           isElPrecioJusto:
             activeTest.isElPrecioJusto === true ||
-            isElPrecioJustoTest(activeTest.name || ""),
+            isElPrecioJustoTest(mechanicTitle || ""),
           priceItems: readPriceImages(activeTest.priceItems),
           priceTotal:
             typeof activeTest.priceTotal === "number" &&
@@ -270,7 +273,7 @@ export default function TvPage() {
               : null,
           isLaUnion:
             activeTest.isLaUnion === true ||
-            isLaUnionTest(activeTest.name || "", activeTest.mechanicId),
+            isLaUnionTest(mechanicTitle || "", activeTest.mechanicId),
           laUnionPairs: readLaUnionPairs(activeTest.solution || ""),
           laUnionLabels: readLaUnionLabels(activeTest.content || ""),
         });
@@ -462,22 +465,23 @@ export default function TvPage() {
   }
 
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
-  const imageGuess = isImageGuessTest(test?.name || "", test?.mechanicId);
-  const motherEyesIntroduction = phase === "introduction" && isMotherEyesTitle(test?.name || "");
-  const titleOnlyIntroduction = phase === "introduction" && Boolean(getPresentationScene(test?.name || "", test?.mechanicId));
-  const movieEmojiTest = isMovieEmojiTest(test?.name || "");
-  const wordChainTest = isWordChainTest(test?.name || "");
-  const orderingTest = isOrderingTest(test?.name || "", test?.mechanicId);
+  const imageGuess = isImageGuessTest(test?.mechanicTitle || "", test?.mechanicId);
+  const scene = getPresentationScene(test?.name || "", test?.mechanicId, test?.presentation?.scene);
+  const motherEyesIntroduction = phase === "introduction" && scene === "eyes";
+  const titleOnlyIntroduction = phase === "introduction" && Boolean(scene);
+  const movieEmojiTest = isMovieEmojiTest(test?.mechanicTitle || "");
+  const wordChainTest = isWordChainTest(test?.mechanicTitle || "");
+  const orderingTest = isOrderingTest(test?.mechanicTitle || "", test?.mechanicId);
   const altoElLapizTest =
-    test?.isAltoElLapiz === true || isAltoElLapizTest(test?.name || "");
-  const laListaTest = test?.isLaLista === true || isLaListaTest(test?.name || "");
+    test?.isAltoElLapiz === true || isAltoElLapizTest(test?.mechanicTitle || "");
+  const laListaTest = test?.isLaLista === true || isLaListaTest(test?.mechanicTitle || "");
   const whatNextTest =
-    test?.isWhatNext === true || isWhatNextTest(test?.name || "");
-  const songGuessTest = isSongGuessTest(test?.name || "", test?.mechanicId);
+    test?.isWhatNext === true || isWhatNextTest(test?.mechanicTitle || "");
+  const songGuessTest = isSongGuessTest(test?.mechanicTitle || "", test?.mechanicId);
   const alPieDeLaLetraTest = test?.isAlPieDeLaLetra === true;
   const milOjosTest = test?.isMilOjos === true;
   const advancedRound = isAdvancedRound(test?.mechanicId);
-  const geoGuessrTest = !advancedRound && isGeoGuessrTest(test?.name || "");
+  const geoGuessrTest = !advancedRound && isGeoGuessrTest(test?.mechanicTitle || "");
   const geoGuessrAnswers = readGeoGuessrAnswers(test?.solution || "");
   const elPrecioJustoTest = test?.isElPrecioJusto === true;
   const laUnionTest = test?.isLaUnion === true;
@@ -523,7 +527,7 @@ export default function TvPage() {
       : phase === "test" && (altoElLapizTest || laListaTest || whatNextTest)
         ? ""
       : phase === "test"
-        ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.name || "") : "")
+        ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.mechanicTitle || "") : "")
         : test?.description;
   const phaseMediaUrl = orderingTest || whatNextTest || (test?.mechanicId === "geo_pin" && phase === "solution")
     ? ""
@@ -612,6 +616,7 @@ export default function TvPage() {
           key={introductionKey}
           title={test.name}
           mechanicId={test.mechanicId}
+          selectedScene={scene}
           animate={animateIntroduction}
           accentColor={design.accentColor}
           backgroundGradientColor={test.presentation?.backgroundGradientColor}
@@ -825,6 +830,8 @@ export default function TvPage() {
             key={phase === "introduction" ? introductionKey : `${activeTestId}-${phase || "pending"}`}
             title={test.name}
             mechanicId={test.mechanicId}
+            mechanicTitle={test.mechanicTitle}
+            selectedScene={scene}
             type={test.type}
             level="h1"
             animate={phase === "introduction" && animateIntroduction}

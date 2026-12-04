@@ -24,6 +24,7 @@ export type Test = {
   id: number;
   firestoreId?: string;
   libraryId?: number;
+  mechanicTitle?: string;
   name: string;
   type: string;
   mechanicId?: TestMechanicId;

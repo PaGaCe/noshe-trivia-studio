@@ -472,6 +472,11 @@ export const initialTests: Test[] = [
   { id: 37, name: "Publicidad encubierta", type: "Vídeo", icon: "📺", mechanicId: "hidden_ad", participationMode: "team", description: "Observa el anuncio e identifica qué producto, marca o empresa se anunciaba.", duration: "", points: 2, content: "", solution: "" },
 ];
 
+export function readMechanicTitle(value: unknown, name: string, libraryId?: unknown) {
+  if (typeof value === "string" && value.trim()) return value;
+  return initialTests.find((test) => test.id === libraryId)?.name ?? name;
+}
+
 export function isCatalogTestInContest(
   catalogTest: Test,
   contestTests: Test[],

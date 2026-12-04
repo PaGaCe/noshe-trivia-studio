@@ -25,9 +25,10 @@ export function PresentationPlayback({ title, mechanicId, settings, animate, vol
   const attempt = useRef(0);
   const soundMode = settings?.soundMode ?? "theme";
   const soundUrl = settings?.soundUrl ?? "";
-  const swapSound = soundMode === "theme" && getPresentationScene(title, mechanicId) === "ordering";
+  const scene = getPresentationScene(title, mechanicId, settings?.scene);
+  const swapSound = soundMode === "theme" && scene === "ordering" && /\S\s+\S/.test(title.trim());
   const canSwap = animate && settings?.animation !== "rebote";
-  const source = swapSound && !canSwap ? "" : presentationAudioSource(title, soundMode, soundUrl, mechanicId);
+  const source = swapSound && !canSwap ? "" : presentationAudioSource(scene, soundMode, soundUrl);
   const hasSound = Boolean(source);
 
   const playSound = useCallback(async () => {

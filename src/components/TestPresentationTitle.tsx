@@ -26,8 +26,8 @@ import {
 import { OrbitingTitleWords } from "@/components/OrbitingTitleWords";
 import { ChainReactionTitle } from "@/components/ChainReactionTitle";
 import { ThemedTitleScene } from "@/components/ThemedTitleScene";
-import { getPresentationScene } from "@/lib/presentation-scenes";
-import { PRESENTATION_FONTS, isMotherEyesTitle, isMovieEmojiTest, isWordChainTest } from "@/lib/domain";
+import { getPresentationScene, type PresentationScene } from "@/lib/presentation-scenes";
+import { PRESENTATION_FONTS } from "@/lib/domain";
 import type { PresentationSettings } from "@/lib/domain";
 
 type TestPresentationTitleProps = {
@@ -39,6 +39,8 @@ type TestPresentationTitleProps = {
   hero?: boolean;
   accentColor?: string;
   mechanicId?: string;
+  selectedScene?: PresentationScene | null;
+  mechanicTitle?: string;
   animation?: "tematica" | "rebote" | "intercambio" | "ninguna";
   font?: PresentationSettings["font"];
   fontSize?: number;
@@ -157,17 +159,19 @@ export function TestPresentationTitle({
   hero = false,
   accentColor = "#E8BE50",
   mechanicId,
+  selectedScene,
+  mechanicTitle,
   animation = "tematica",
   font = "sistema",
   fontSize = 100,
   titleColor,
 }: TestPresentationTitleProps) {
   const Heading = level;
-  const theme = getTheme(title, type);
+  const theme = getTheme(mechanicTitle || title, type);
   const ThemeIcon = theme.icon;
-  const motherEyes = hero && isMotherEyesTitle(title);
-  const chainTitle = hero && isWordChainTest(title) && (animation === "tematica" || animation === "ninguna");
-  const scene = hero ? getPresentationScene(title, mechanicId) : null;
+  const scene = hero ? getPresentationScene(title, mechanicId, selectedScene) : null;
+  const motherEyes = scene === "eyes";
+  const chainTitle = scene === "chain" && (animation === "tematica" || animation === "ninguna");
   const themedScene = scene && !["eyes", "curtain", "chain"].includes(scene) && (animation === "tematica" || animation === "ninguna");
   const eyesWord = motherEyes ? /\bojos\b/i.exec(title) : null;
 
@@ -189,7 +193,7 @@ export function TestPresentationTitle({
       className={`noshe-test-title${hero ? " noshe-test-title--hero" : ""}${animate ? " noshe-test-title--animate" : ""}`}
       data-theme={theme.name}
     >
-      {hero && !scene && !motherEyes && !chainTitle && !isMovieEmojiTest(title) && (
+      {hero && !scene && (
         <div className="noshe-test-title__art" aria-hidden="true">
           <span className="noshe-test-title__motif noshe-test-title__motif--first">
             {theme.first}
@@ -212,7 +216,7 @@ export function TestPresentationTitle({
       )}
       <Heading aria-label={motherEyes ? title : undefined} style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family, color: titleColor || undefined }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}>
         <span aria-hidden={motherEyes || undefined} className="block" style={{ fontSize: `${fontSize * (motherEyes ? 1.15 : 1)}%` }}>
-          {chainTitle ? <ChainReactionTitle title={title} animate={animate} accentColor={accentColor} /> : themedScene ? <ThemedTitleScene title={title} scene={scene} animate={animate} accentColor={accentColor} /> : eyesWord ? <>{title.slice(0, eyesWord.index)}<span className="whitespace-nowrap">{blinkingEye("first")}{eyesWord[0][1]}{blinkingEye("second")}{eyesWord[0][3]}</span>{title.slice(eyesWord.index + eyesWord[0].length)}</> : animation === "intercambio" && animate ? <OrbitingTitleWords key={`${title}-${font}-${fontSize}`} title={title} cueOnSwap={scene === "ordering"} /> : title}
+          {chainTitle ? <ChainReactionTitle title={title} animate={animate} accentColor={accentColor} /> : themedScene ? <ThemedTitleScene title={title} scene={scene} animate={animate} accentColor={accentColor} /> : eyesWord ? <>{title.slice(0, eyesWord.index)}<span className="whitespace-nowrap">{blinkingEye("first")}{eyesWord[0][1]}{blinkingEye("second")}{eyesWord[0][3]}</span>{title.slice(eyesWord.index + eyesWord[0].length)}</> : motherEyes ? <>{title}<span className="ml-[.2em] whitespace-nowrap">{blinkingEye("first")}{blinkingEye("second")}</span></> : animation === "intercambio" && animate ? <OrbitingTitleWords key={`${title}-${font}-${fontSize}`} title={title} cueOnSwap={scene === "ordering"} /> : title}
         </span>
       </Heading>
       {!hero && (

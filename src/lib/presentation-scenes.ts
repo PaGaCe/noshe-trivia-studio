@@ -43,13 +43,18 @@ const scenes = {
 
 export type PresentationScene = (typeof scenes)[keyof typeof scenes];
 
+export function isPresentationScene(value: unknown): value is PresentationScene {
+  return typeof value === "string" && Object.values(scenes).some((scene) => scene === value);
+}
+
 const mechanicScenes: Record<string, PresentationScene> = {
   taboo: "taboo", auction: "auction", hot_potato: "potato", connections: "connections",
   secret_code: "safe", hidden_ad: "advert", geo_pin: "map",
 };
 
-export function getPresentationScene(title: string, mechanicId?: string): PresentationScene | null {
-  const mechanicScene = mechanicId && mechanicScenes[mechanicId];
+export function getPresentationScene(title: string, mechanicId?: string, selectedScene?: PresentationScene | null): PresentationScene | null {
+  if (selectedScene !== undefined) return selectedScene;
+  const mechanicScene = mechanicId && Object.hasOwn(mechanicScenes, mechanicId) ? mechanicScenes[mechanicId] : undefined;
   if (mechanicScene) return mechanicScene;
   const key = title.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
   return Object.prototype.hasOwnProperty.call(scenes, key) ? scenes[key as keyof typeof scenes] : null;

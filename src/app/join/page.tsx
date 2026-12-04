@@ -128,6 +128,7 @@ export default function JoinPage() {
   const lastPhaseRef = useRef("");
   const [activeTest, setActiveTest] = useState<{
     name: string;
+    mechanicTitle: string;
     type: string;
     mechanicId: import("@/lib/domain").TestMechanicId;
     description: string;
@@ -188,11 +189,11 @@ export default function JoinPage() {
     teamMembers.find((member) => member.id === teamCaptainUid)?.displayName ||
     "";
   const wordChainActive = Boolean(
-    activeTest && isWordChainTest(activeTest.name),
+    activeTest && isWordChainTest(activeTest.mechanicTitle),
   );
   const mobilePilotActive = activeTestId === MOBILE_PILOT_TEST_ID;
   const orderingActive = Boolean(
-    activeTest && isOrderingTest(activeTest.name, activeTest.mechanicId),
+    activeTest && isOrderingTest(activeTest.mechanicTitle, activeTest.mechanicId),
   );
   const altoElLapizActive = activeTest?.isAltoElLapiz === true;
   const laListaActive = activeTest?.isLaLista === true;
@@ -206,16 +207,16 @@ export default function JoinPage() {
   const whatNextActive = activeTest?.isWhatNext === true;
   const milOjosActive = activeTest?.isMilOjos === true;
   const advancedRound = isAdvancedRound(activeTest?.mechanicId);
-  const geoGuessrActive = !advancedRound && isGeoGuessrTest(activeTest?.name || "");
+  const geoGuessrActive = !advancedRound && isGeoGuessrTest(activeTest?.mechanicTitle || "");
   const geoGuessrAnswers = readGeoGuessrAnswers(activeTest?.solution || "");
-  const unoArribaUnoAbajoActive = isUnoArribaUnoAbajoTest(activeTest?.name || "");
-  const priceGuessActive = isElPrecioJustoTest(activeTest?.name || "");
+  const unoArribaUnoAbajoActive = isUnoArribaUnoAbajoTest(activeTest?.mechanicTitle || "");
+  const priceGuessActive = isElPrecioJustoTest(activeTest?.mechanicTitle || "");
   const clueRound = activeTest?.isPasitoAPasito === true || silhouetteActive;
   const laUnionActive = activeTest?.isLaUnion === true;
   const laUnionPairs = readLaUnionPairs(activeTest?.solution || "");
   const laUnionLabels = activeTest?.laUnionLabels;
   const anagramActive = Boolean(
-    activeTest && isAnagramTest(activeTest.name),
+    activeTest && isAnagramTest(activeTest.mechanicTitle),
   );
   const answerSecondsRemaining = activeTest?.answerDeadline
     ? Math.max(
@@ -233,7 +234,7 @@ export default function JoinPage() {
     D: "",
   };
   const songGuessActive = Boolean(
-    activeTest && isSongGuessTest(activeTest.name, activeTest.mechanicId),
+    activeTest && isSongGuessTest(activeTest.mechanicTitle, activeTest.mechanicId),
   );
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
   const [requireName, setRequireName] = useState(true);
@@ -372,14 +373,16 @@ export default function JoinPage() {
         }
 
         const test = data.activeTestData;
+        const mechanicTitle = typeof test.mechanicTitle === "string" ? test.mechanicTitle : test.name || "";
         setTestParticipationMode(readParticipationMode(test.participationMode));
         const altoPrompt = readAltoElLapizPrompt(
           `${typeof test.altoLetter === "string" ? test.altoLetter : "A"}\n${typeof test.altoTheme === "string" ? test.altoTheme : ""}`,
         );
         setActiveTest({
+          mechanicTitle,
           name: test.name || "Prueba activa",
           type: test.type || "",
-          mechanicId: readTestMechanicId(test.mechanicId, test.name || ""),
+          mechanicId: readTestMechanicId(test.mechanicId, mechanicTitle),
           description: test.description || "",
           points: readTestPoints(test.points),
           content: test.content || "",
@@ -398,29 +401,29 @@ export default function JoinPage() {
           pilotResponses: readMobilePilotResponses(test.pilotResponses),
           pilotOptions: readPilotSettings({ answers: test.pilotOptions }).answers,
           isAltoElLapiz:
-            test.isAltoElLapiz === true || isAltoElLapizTest(test.name || ""),
-          isLaLista: test.isLaLista === true || isLaListaTest(test.name || ""),
+            test.isAltoElLapiz === true || isAltoElLapizTest(mechanicTitle || ""),
+          isLaLista: test.isLaLista === true || isLaListaTest(mechanicTitle || ""),
           isPasitoAPasito:
             test.isPasitoAPasito === true ||
-            isPasitoAPasitoTest(test.name || ""),
+            isPasitoAPasitoTest(mechanicTitle || ""),
           pasitoClueIndex:
             typeof test.pasitoClueIndex === "number"
               ? test.pasitoClueIndex
               : 0,
           isLaUnion:
-            test.isLaUnion === true || isLaUnionTest(test.name || "", test.mechanicId),
+            test.isLaUnion === true || isLaUnionTest(mechanicTitle || "", test.mechanicId),
           laUnionLabels: readLaUnionLabels(test.content || ""),
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
           answerDeadline: readTimestampMillis(test.answerDeadline),
-          isWhatNext: test.isWhatNext === true || isWhatNextTest(test.name || ""),
+          isWhatNext: test.isWhatNext === true || isWhatNextTest(mechanicTitle || ""),
           whatNextStage:
             test.whatNextStage === "question" ||
             test.whatNextStage === "fullVideo"
               ? test.whatNextStage
               : "preview",
           whatNextOptions: readWhatNextOptions(test.content || ""),
-          isMilOjos: isMilOjosTest(test.name || ""),
+          isMilOjos: isMilOjosTest(mechanicTitle || ""),
           milOjosQuestions: readMilOjosQuestions(test.content || ""),
           performance: readPerformanceRound(test.performance),
           advanced: test.advanced ?? {},
@@ -440,7 +443,7 @@ export default function JoinPage() {
           setMessage("");
         } else if (
           (test.mechanicId === "silhouette" || test.isPasitoAPasito === true ||
-            isPasitoAPasitoTest(test.name || "")) &&
+            isPasitoAPasitoTest(mechanicTitle || "")) &&
           lastPasitoClueRef.current !==
             (typeof test.pasitoClueIndex === "number"
               ? test.pasitoClueIndex
@@ -839,8 +842,8 @@ export default function JoinPage() {
   }
 
   const phaseTransitionClass = transitionClass(ambience);
-  const imageGuess = isImageGuessTest(activeTest?.name || "", activeTest?.mechanicId);
-  const movieEmojiActive = isMovieEmojiTest(activeTest?.name || "");
+  const imageGuess = isImageGuessTest(activeTest?.mechanicTitle || "", activeTest?.mechanicId);
+  const movieEmojiActive = isMovieEmojiTest(activeTest?.mechanicTitle || "");
   const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive || silhouetteActive || activeTest?.mechanicId === "hidden_ad"
     ? ""
     : movieEmojiActive
@@ -1063,6 +1066,7 @@ export default function JoinPage() {
                 <TestPresentationTitle
                   key={`${activeTestId}-${activePhase}`}
                   title={activeTest.name}
+                  mechanicTitle={activeTest.mechanicTitle}
                   type={activeTest.type}
                   level="h2"
                   animate={false}
@@ -1244,7 +1248,7 @@ export default function JoinPage() {
                 )
               ) : (
                 <p className="mt-4 text-sm leading-relaxed text-[#4C472B]">
-                  {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content || (imageGuess ? defaultImageGuessPrompt(activeTest.name) : "") : activeTest.description}
+                  {activePhase === "solution" ? activeTest.solution : activePhase === "test" ? activeTest.content || (imageGuess ? defaultImageGuessPrompt(activeTest.mechanicTitle) : "") : activeTest.description}
                 </p>
               )
             ))}

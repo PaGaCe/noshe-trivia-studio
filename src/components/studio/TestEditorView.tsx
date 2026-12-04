@@ -3,6 +3,8 @@ import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { contrastInk, presentationBackdrop, presentationBackgroundImage } from "@/lib/contest-look";
 import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
+import { getPresentationScene, isPresentationScene } from "@/lib/presentation-scenes";
+import { initialTests, readMechanicTitle } from "./data";
 import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
 import { isAdvancedRound } from "@/lib/advanced-rounds";
 import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
@@ -281,28 +283,29 @@ export function TestEditorView({
   onDiscard,
 }: TestEditorViewProps) {
   const [presentationReplay, setPresentationReplay] = useState(0);
+  const mechanicTitle = selectedTest ? readMechanicTitle(selectedTest.mechanicTitle, selectedTest.name, selectedTest.libraryId) : editingTestName;
   const previewBackground = presentationBackdrop(presentationContestColor, editingPresentation);
   const previewInk = editingPresentation.backgroundImageUrl ? "#FFFFFF" : contrastInk(previewBackground);
   const previewAnimation = presentationMotionEnabled && editingPresentation.animation !== "ninguna";
-  const imageGuess = imageGuessKind(editingTestName, editingTestMechanicId);
-  const movieEmoji = isMovieEmojiTest(editingTestName);
-  const laPeruanada = isLaPeruanadaTest(editingTestName);
-  const laLista = isLaListaTest(editingTestName);
-  const laUnion = isLaUnionTest(editingTestName, editingTestMechanicId);
-  const pasitoAPasito = isPasitoAPasitoTest(editingTestName);
+  const imageGuess = imageGuessKind(mechanicTitle, editingTestMechanicId);
+  const movieEmoji = isMovieEmojiTest(mechanicTitle);
+  const laPeruanada = isLaPeruanadaTest(mechanicTitle);
+  const laLista = isLaListaTest(mechanicTitle);
+  const laUnion = isLaUnionTest(mechanicTitle, editingTestMechanicId);
+  const pasitoAPasito = isPasitoAPasitoTest(mechanicTitle);
   const mapRound = editingTestMechanicId === "geo_pin";
   const advertRound = editingTestMechanicId === "hidden_ad";
   const advanced = isAdvancedRound(editingTestMechanicId) || editingTestMechanicId === "taboo";
-  const geoGuessr = !advanced && isGeoGuessrTest(editingTestName);
-  const unoArribaUnoAbajo = isUnoArribaUnoAbajoTest(editingTestName);
-  const elPrecioJusto = isElPrecioJustoTest(editingTestName);
-  const milOjos = isMilOjosTest(editingTestName);
-  const wordChain = isWordChainTest(editingTestName);
-  const orderingTest = isOrderingTest(editingTestName, editingTestMechanicId);
-  const altoElLapiz = isAltoElLapizTest(editingTestName);
-  const anagram = isAnagramTest(editingTestName);
-  const cinemaTest = isCinemaTest(editingTestName);
-  const songGuess = isSongGuessTest(editingTestName, editingTestMechanicId);
+  const geoGuessr = !advanced && isGeoGuessrTest(mechanicTitle);
+  const unoArribaUnoAbajo = isUnoArribaUnoAbajoTest(mechanicTitle);
+  const elPrecioJusto = isElPrecioJustoTest(mechanicTitle);
+  const milOjos = isMilOjosTest(mechanicTitle);
+  const wordChain = isWordChainTest(mechanicTitle);
+  const orderingTest = isOrderingTest(mechanicTitle, editingTestMechanicId);
+  const altoElLapiz = isAltoElLapizTest(mechanicTitle);
+  const anagram = isAnagramTest(mechanicTitle);
+  const cinemaTest = isCinemaTest(mechanicTitle);
+  const songGuess = isSongGuessTest(mechanicTitle, editingTestMechanicId);
   const multipleChoice =
     editingTestMechanicId === "multiple_choice";
   const performance = isPerformanceRound(editingTestMechanicId);
@@ -312,8 +315,8 @@ export function TestEditorView({
   const topTen = editingTestMechanicId === "top_ten";
   const fixedParticipation = fixedRoundParticipation(editingTestMechanicId);
   const imageAssets = mediaAssets.filter((asset) => asset.contentType.startsWith("image/"));
-  const alPieDeLaLetra = isAlPieDeLaLetraTest(editingTestName);
-  const whatNext = isWhatNextTest(editingTestName);
+  const alPieDeLaLetra = isAlPieDeLaLetraTest(mechanicTitle);
+  const whatNext = isWhatNextTest(mechanicTitle);
   const chainWords = readWordChainWords(editingTestContent);
   const altoPrompt = readAltoElLapizPrompt(editingTestContent);
   const whatNextOptions = readWhatNextOptions(editingTestContent);
@@ -393,6 +396,19 @@ export function TestEditorView({
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="space-y-4 rounded-2xl bg-white/70 p-6">
             <h3 className="text-xl font-black">Presentación de la prueba</h3>
+            <label className="block text-sm font-bold">Estilo de presentación
+              <select value={editingPresentation.scene ?? ""} onChange={(event) => {
+                const scene = event.target.value;
+                if (scene === "" || isPresentationScene(scene)) onEditingPresentationChange({ ...editingPresentation, scene: scene || null });
+              }} className="mt-2 block w-full rounded-xl border bg-white p-3 text-sm">
+                <option value="">Sin tema del catálogo</option>
+                {initialTests.map((test) => {
+                  const scene = getPresentationScene(test.name, test.mechanicId);
+                  return scene && <option key={scene} value={scene}>{test.name}</option>;
+                })}
+              </select>
+            </label>
+            <p className="text-xs text-[#50665A]">El decorado, la mascota y el sonido temático se conservan al cambiar el título.</p>
             {!presentationMotionEnabled && <p className="text-xs text-[#50665A]">Las animaciones están desactivadas en Ambientación del concurso.</p>}
             <div className="flex flex-wrap items-center gap-3">
               <label className="text-sm font-bold">Color del título<input type="color" value={editingPresentation.titleColor || previewInk} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, titleColor: event.target.value })} className="ml-4 h-10 w-16 align-middle" /></label>
@@ -453,7 +469,7 @@ export function TestEditorView({
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold">Vista previa de introducción</p>
               <PresentationPlayback
-                key={`${editingTestName}-${editingPresentation.soundMode}-${editingPresentation.soundUrl}-${editingPresentation.animation}`}
+                key={`${editingTestName}-${editingPresentation.scene}-${editingPresentation.soundMode}-${editingPresentation.soundUrl}-${editingPresentation.animation}`}
                 title={editingTestName}
                 mechanicId={editingTestMechanicId}
                 settings={editingPresentation}
@@ -466,12 +482,13 @@ export function TestEditorView({
                 key={`scenery-${presentationReplay}`}
                 title={editingTestName}
                 mechanicId={editingTestMechanicId}
+                selectedScene={editingPresentation.scene}
                 animate={previewAnimation}
                 accentColor={presentationAccentColor}
                 backgroundGradientColor={editingPresentation.backgroundGradientColor}
               />
               <div className="relative min-w-0">
-                <TestPresentationTitle key={presentationReplay} title={editingTestName || "Nombre de la prueba"} mechanicId={editingTestMechanicId} type="" level="h2" animate={previewAnimation} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor || previewInk} accentColor={presentationAccentColor} className="text-3xl" hero />
+                <TestPresentationTitle key={presentationReplay} title={editingTestName || "Nombre de la prueba"} mechanicId={editingTestMechanicId} selectedScene={editingPresentation.scene} mechanicTitle={mechanicTitle} type="" level="h2" animate={previewAnimation} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor || previewInk} accentColor={presentationAccentColor} className="text-3xl" hero />
               </div>
             </div>
           </div>
@@ -594,7 +611,7 @@ export function TestEditorView({
                   ? "Por turnos. Una persona actúa y su equipo responde en voz alta."
                   : "Por equipos. El anfitrión del equipo envía las respuestas desde el móvil."}
               </p>
-            ) : isImageGuessTest(editingTestName, editingTestMechanicId) || orderingTest || altoElLapiz || laLista || whatNext || anagram || cinemaTest || milOjos || pasitoAPasito || elPrecioJusto || laUnion ? (
+            ) : isImageGuessTest(mechanicTitle, editingTestMechanicId) || orderingTest || altoElLapiz || laLista || whatNext || anagram || cinemaTest || milOjos || pasitoAPasito || elPrecioJusto || laUnion ? (
               <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
                 {orderingTest
                   ? "👥 Por equipos — cada equipo ordena las cinco letras antes de revelar la combinación correcta."
@@ -1039,7 +1056,7 @@ export function TestEditorView({
                     : laPeruanada
                       ? "Escribe el título utilizado en Latinoamérica..."
                     : imageGuess
-                    ? defaultImageGuessPrompt(editingTestName, editingTestMechanicId)
+                    ? defaultImageGuessPrompt(mechanicTitle, editingTestMechanicId)
                       : "Escribe aquí el contenido de la prueba..."
                 }
                 className="min-h-40 w-full rounded-xl border p-3 text-sm"
@@ -1603,7 +1620,7 @@ export function TestEditorView({
               )}
             </div>
           )}
-          {isImageGuessTest(editingTestName, editingTestMechanicId) && (
+          {isImageGuessTest(mechanicTitle, editingTestMechanicId) && (
             <div className="grid gap-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4 md:grid-cols-2">
               {[
                 {

@@ -51,7 +51,7 @@ export function ContestLookPreview({ design, ambience = DEFAULT_AMBIENCE, tests 
     </div>
     <div className={"relative isolate mx-auto flex min-h-60 flex-col justify-center overflow-hidden rounded-xl p-4 text-center " + (tv ? "min-h-72" : "max-w-72")}
       style={style} data-contest-motion={ambience.animations ? "on" : "off"} data-layout={layout}>
-      {tv && introduction && <PresentationScenery key={title + replay} title={title} mechanicId={test?.mechanicId} animate={animate}
+      {tv && introduction && <PresentationScenery key={title + replay} title={title} mechanicId={test?.mechanicId} selectedScene={presentation?.scene} animate={animate}
         accentColor={design.accentColor} backgroundGradientColor={presentation?.backgroundGradientColor} />}
       {tv && !introduction && design.scoreboard !== "Oculto" && <div className="absolute right-2 top-2 z-10 rounded-lg bg-black/10 p-2 text-left text-[9px] font-bold">
         <p>{design.scoreboard === "Marcador compacto" ? "Marcador" : "Clasificación completa"}</p>
@@ -59,7 +59,7 @@ export function ContestLookPreview({ design, ambience = DEFAULT_AMBIENCE, tests 
       </div>}
       <div key={phase + device + title + replay} className={"relative " + transitionClass(ambience) + (tv && !introduction && design.scoreboard !== "Oculto" ? " mt-20" : "")}>
         {tv && introduction ? <div className={titleCard ? "p-4" : undefined} style={titleCard ? inlinePanel : undefined}>
-          <TestPresentationTitle title={title} mechanicId={test?.mechanicId} type="" level="h2" hero animate={animate}
+          <TestPresentationTitle title={title} mechanicId={test?.mechanicId} selectedScene={presentation?.scene} mechanicTitle={test?.mechanicTitle} type="" level="h2" hero animate={animate}
             animation={presentation?.animation} font={presentation?.font} fontSize={presentation?.fontSize} titleColor={titleInk} accentColor={design.accentColor} className="text-3xl" />
         </div> : <div className="border p-4" style={inlinePanel}>
           <div className="text-[11px] font-black uppercase tracking-wide">{LOOK_PHASES.find(([value]) => value === phase)?.[1]}</div>

@@ -1,3 +1,5 @@
+import { getPresentationScene, isPresentationScene, type PresentationScene } from "./presentation-scenes";
+
 /**
  * Modelo de dominio compartido por Studio y las interfaces en directo.
  *
@@ -14,10 +16,6 @@ export type SessionStatus = "waiting" | "live" | "finished";
 
 export type LivePhase = "introduction" | "test" | "answers" | "solution";
 
-export function isMotherEyesTitle(title: string) {
-  return title.trim().replace(/\s+/g, " ").toLocaleLowerCase("es") === "tiene los ojos de la madre";
-}
-
 export const PRESENTATION_FONTS = [
   { id: "sistema", label: "Original", family: "inherit" },
   { id: "serif", label: "Clásica · Georgia", family: "Georgia, 'Times New Roman', serif" },
@@ -31,6 +29,7 @@ export const PRESENTATION_FONTS = [
   { id: "clasica-sans", label: "Clara · Arial", family: "Arial, Helvetica, sans-serif" },
 ] as const;
 export type PresentationSettings = {
+  scene?: PresentationScene | null;
   backgroundColor: string;
   useContestBackground: boolean;
   backgroundGradientColor: string;
@@ -47,6 +46,7 @@ export function readPresentationSettings(value: unknown): PresentationSettings {
   const soundUrl = typeof data.soundUrl === "string" ? data.soundUrl : "";
   const backgroundColor = typeof data.backgroundColor === "string" && /^#[0-9a-f]{6}$/i.test(data.backgroundColor) ? data.backgroundColor : "#173F32";
   return {
+    ...(data.scene === null || isPresentationScene(data.scene) ? { scene: data.scene } : {}),
     backgroundColor,
     useContestBackground: typeof data.useContestBackground === "boolean" ? data.useContestBackground : backgroundColor.toUpperCase() === "#173F32",
     backgroundGradientColor: typeof data.backgroundGradientColor === "string" && /^#[0-9a-f]{6}$/i.test(data.backgroundGradientColor) ? data.backgroundGradientColor : "",
@@ -58,6 +58,11 @@ export function readPresentationSettings(value: unknown): PresentationSettings {
     fontSize: typeof data.fontSize === "number" && Number.isFinite(data.fontSize) ? Math.min(140, Math.max(50, data.fontSize)) : 100,
     titleColor: typeof data.titleColor === "string" && /^#[0-9a-f]{6}$/i.test(data.titleColor) ? data.titleColor : "",
   };
+}
+
+export function readTestPresentation(value: unknown, originalTitle: string, mechanicId?: string) {
+  const settings = readPresentationSettings(value);
+  return { ...settings, scene: getPresentationScene(originalTitle, mechanicId, settings.scene) };
 }
 
 export const TEST_MECHANICS = [

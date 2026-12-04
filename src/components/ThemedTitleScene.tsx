@@ -55,9 +55,9 @@ export function ThemedTitleScene({ title, scene, animate, accentColor }: Props) 
     case "matching":
       content = (
         <span className="noshe-scene__lasso">
-          {word(words[0], 0)}
+          {word(words.slice(0, Math.ceil(words.length / 2)).join(" "), 0)}
           <i className="noshe-scene__rope" />
-          {word(words[1], 1)}
+          {words.length > 1 && word(words.slice(Math.ceil(words.length / 2)).join(" "), 1)}
         </span>
       );
       break;
