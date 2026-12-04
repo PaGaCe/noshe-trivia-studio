@@ -6,8 +6,6 @@
   aspect-ratio: var(--mascot-ratio, 1);
 }
 
-.noshe-intro-mascot--sticker img { clip-path: var(--mascot-silhouette, none); }
-
 :is(
   [data-scene="chain"], [data-scene="suspense"], [data-scene="dictionary"], [data-scene="translation"],
   [data-scene="spotlight"], [data-scene="karaoke"], [data-scene="matching"], [data-scene="map"],
@@ -17,7 +15,10 @@
   inset-inline: auto 5cqw;
 }
 
-:is([data-scene="anagram"], [data-scene="ordering"], [data-scene="updown"]) .noshe-intro-mascot--sticker {
+:is(
+  [data-scene="anagram"], [data-scene="dictionary"], [data-scene="ordering"],
+  [data-scene="puzzle"], [data-scene="updown"]
+) .noshe-intro-mascot--sticker {
   --mascot-height: min(28cqw, 37cqh);
 }
 
@@ -28,7 +29,6 @@
 [data-scene="ordering"] .noshe-intro-mascot--sticker { --mascot-delay: 2.9s; }
 [data-scene="map"] .noshe-intro-mascot--sticker { --mascot-delay: 2.45s; }
 [data-scene="curtain"] .noshe-intro-mascot--sticker { inset-inline-start: 9cqw; }
-[data-scene="matching"] .noshe-intro-mascot--sticker { --mascot-ratio: 1.095; }
 
 .noshe-intro-scenery--animate .noshe-intro-mascot--sticker {
   animation: var(--mascot-keyframes, mascot-arrive) var(--mascot-duration, 1s)

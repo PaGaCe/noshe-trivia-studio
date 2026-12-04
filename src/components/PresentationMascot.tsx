@@ -1,43 +1,67 @@
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
+import type { CSSProperties } from "react";
 import type { PresentationScene } from "@/lib/presentation-scenes";
+import logo from "../../public/images/presentaciones/mascotas/tu-logo-me-suena.webp";
+import curtain from "../../public/images/presentaciones/mascotas/adivina-la-pelicula.webp";
+import chain from "../../public/images/presentaciones/mascotas/reaccion-en-cadena.webp";
+import ordering from "../../public/images/presentaciones/mascotas/el-orden-de-los-factores.webp";
+import audio from "../../public/images/presentaciones/mascotas/como-decia.webp";
+import suspense from "../../public/images/presentaciones/mascotas/que-pasara.webp";
+import anagram from "../../public/images/presentaciones/mascotas/la-palabreja.webp";
+import dictionary from "../../public/images/presentaciones/mascotas/esta-se-las-trae.webp";
+import puzzle from "../../public/images/presentaciones/mascotas/de-sentido-comun.webp";
+import translation from "../../public/images/presentaciones/mascotas/la-peruanada.webp";
+import spotlight from "../../public/images/presentaciones/mascotas/mil-ojos-quiero.webp";
+import list from "../../public/images/presentaciones/mascotas/la-lista.webp";
+import remix from "../../public/images/presentaciones/mascotas/batidora-musical.webp";
+import karaoke from "../../public/images/presentaciones/mascotas/al-pie-de-la-letra.webp";
+import map from "../../public/images/presentaciones/mascotas/geoguessr.webp";
+import updown from "../../public/images/presentaciones/mascotas/uno-arriba-uno-abajo.webp";
+import price from "../../public/images/presentaciones/mascotas/el-precio-justo.webp";
+import matching from "../../public/images/presentaciones/personajes/movimiento/acrobata-lazo.webp";
 
 type MascotMotion = "arrive" | "beat" | "bow" | "land" | "lift" | "peek" | "pull" | "search" | "signal" | "study" | "twirl";
 
-type Mascot = { src: string; motion?: MascotMotion };
+type Mascot = { src: string; motion?: never } | { src: StaticImageData; motion: MascotMotion };
 
 const mascots: Partial<Record<PresentationScene, Mascot>> = {
   pencil: { src: "/images/presentaciones/mascota-escribiendo.webp" },
   book: { src: "/images/bienvenida-tv/mascota-azul.png" },
   film: { src: "/images/presentaciones/mascota-cine.webp" },
   steps: { src: "/images/presentaciones/mascota-bajando.webp" },
-  logo: { src: "/images/presentaciones/personajes/busqueda/exploradora-lupa.png", motion: "search" },
-  curtain: { src: "/images/presentaciones/personajes/escena/acrobata-coral.png", motion: "bow" },
-  chain: { src: "/images/presentaciones/personajes/movimiento/saludo-dos-dedos.png", motion: "signal" },
-  ordering: { src: "/images/presentaciones/personajes/movimiento/lapiz-gigante.png", motion: "signal" },
-  audio: { src: "/images/presentaciones/personajes/escena/oyente-azul.png", motion: "beat" },
-  suspense: { src: "/images/presentaciones/personajes/ideas/interrogante.png", motion: "peek" },
-  anagram: { src: "/images/presentaciones/personajes/ideas/pulgar-arriba.png", motion: "signal" },
-  dictionary: { src: "/images/presentaciones/personajes/ideas/lector-libro-amarillo.png", motion: "study" },
-  puzzle: { src: "/images/presentaciones/personajes/ideas/pensador-hoja.png", motion: "study" },
-  translation: { src: "/images/presentaciones/personajes/busqueda/explorador-sombrero.png", motion: "search" },
-  spotlight: { src: "/images/presentaciones/personajes/busqueda/detective-gafas.png", motion: "search" },
-  list: { src: "/images/presentaciones/personajes/ideas/pila-de-libros.png", motion: "arrive" },
-  remix: { src: "/images/presentaciones/personajes/movimiento/corredor.png", motion: "twirl" },
-  karaoke: { src: "/images/presentaciones/personajes/escena/megafono.png", motion: "beat" },
-  map: { src: "/images/presentaciones/personajes/busqueda/estrella-lupa.png", motion: "land" },
-  updown: { src: "/images/presentaciones/personajes/movimiento/carteles.png", motion: "lift" },
-  price: { src: "/images/presentaciones/personajes/escena/salto-monedero.png", motion: "land" },
-  matching: { src: "/images/presentaciones/personajes/movimiento/acrobata-lazo.webp", motion: "pull" },
+  logo: { src: logo, motion: "search" },
+  curtain: { src: curtain, motion: "bow" },
+  chain: { src: chain, motion: "signal" },
+  ordering: { src: ordering, motion: "signal" },
+  audio: { src: audio, motion: "beat" },
+  suspense: { src: suspense, motion: "peek" },
+  anagram: { src: anagram, motion: "signal" },
+  dictionary: { src: dictionary, motion: "study" },
+  puzzle: { src: puzzle, motion: "study" },
+  translation: { src: translation, motion: "search" },
+  spotlight: { src: spotlight, motion: "search" },
+  list: { src: list, motion: "arrive" },
+  remix: { src: remix, motion: "twirl" },
+  karaoke: { src: karaoke, motion: "beat" },
+  map: { src: map, motion: "land" },
+  updown: { src: updown, motion: "lift" },
+  price: { src: price, motion: "land" },
+  matching: { src: matching, motion: "pull" },
 };
 
 export function PresentationMascot({ scene }: { scene: PresentationScene }) {
   const mascot = mascots[scene];
   if (!mascot) return null;
 
+  const style = mascot.motion
+    ? ({ "--mascot-ratio": mascot.src.width / mascot.src.height } as CSSProperties)
+    : undefined;
+
   return (
     <div
       className={`noshe-intro-mascot${mascot.motion ? " noshe-intro-mascot--sticker" : ""}`}
       data-mascot-motion={mascot.motion}
+      style={style}
     >
       <Image
         src={mascot.src}
