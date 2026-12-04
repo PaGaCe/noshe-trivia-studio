@@ -17,6 +17,7 @@ import {
   getDoc,
   getDocs,
   getDocsFromServer,
+  onSnapshot,
   query,
   runTransaction,
   setDoc,
@@ -45,11 +46,13 @@ import { TemplatesView } from "@/components/studio/TemplatesView";
 import { TestEditorView } from "@/components/studio/TestEditorView";
 import type {
   Contest,
+  LiveSession,
   MediaAsset,
   Template,
   Test,
   TestParticipationMode,
 } from "@/components/studio/types";
+import { DEFAULT_AMBIENCE, DEFAULT_DESIGN, readAmbienceSettings, readDesignSettings } from "@/lib/contest-look";
 import { auth, db, storage } from "@/lib/firebase";
 import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
 import {
@@ -67,6 +70,7 @@ import {
   readPresentationSettings,
   readPilotSettings,
   readTestPoints,
+  readTimestampMillis,
   TEST_MECHANICS,
 } from "@/lib/domain";
 import type {
@@ -74,6 +78,19 @@ import type {
   OrderingVideo,
   TestMechanicId,
 } from "@/lib/domain";
+
+const defaultParticipantSettings = {
+  mode: "Por equipos", allowTeamCreation: true, teamSize: "Sin límite",
+  requireName: true, showLeaderboard: true, allowLateJoin: true,
+};
+
+function hostSessions(hostId: string) {
+  return query(collection(db, "sessions"), where("hostId", "==", hostId));
+}
+
+function isOpenContestSession(data: { contestId?: unknown; status?: unknown }, contestId: string) {
+  return data.contestId === contestId && (data.status === "live" || data.status === "waiting");
+}
 
 function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrder: number): Test {
   const data = document.data();
@@ -140,40 +157,12 @@ export default function HomePage() {
   const [showTestModal, setShowTestModal] = useState(false);
   const [newTestName, setNewTestName] = useState("");
   const [editorTab, setEditorTab] = useState("Pruebas");
-  const [designSettings, setDesignSettings] = useState({
-    primaryColor: "#173F32",
-    accentColor: "#E8BE50",
-    backgroundColor: "#F6EEDC",
-    cardStyle: "Redondeado",
-    scoreboard: "Marcador compacto",
-    phaseLayouts: {
-      introduction: "Bienvenida",
-      test: "Contenido destacado",
-      solution: "Revelación",
-    },
-  });
-  const [ambienceSettings, setAmbienceSettings] = useState({
-    animations: true,
-    transition: "Fundido suave",
-    music: "Sin música seleccionada",
-    musicUrl: "",
-    musicEnabled: false,
-    soundEffects: true,
-    volume: 70,
-    muted: false,
-  });
-  const [participantSettings, setParticipantSettings] = useState({
-    mode: "Por equipos",
-    allowTeamCreation: true,
-    teamSize: "Sin límite",
-    requireName: true,
-    showLeaderboard: true,
-    allowLateJoin: true,
-  });
-  const [liveSession, setLiveSession] = useState<{
-    id: string;
-    accessCode: string;
-  } | null>(null);
+  const [designSettings, setDesignSettings] = useState(DEFAULT_DESIGN);
+  const [ambienceSettings, setAmbienceSettings] = useState(DEFAULT_AMBIENCE);
+  const [participantSettings, setParticipantSettings] = useState(defaultParticipantSettings);
+  const [openSession, setOpenSession] = useState<LiveSession | null>(null);
+  const [settingsLoadedFor, setSettingsLoadedFor] = useState("");
+  const [savedLook, setSavedLook] = useState<{ contestId: string; design: typeof DEFAULT_DESIGN; ambience: typeof DEFAULT_AMBIENCE; sessions: number } | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [selectedTestId, setSelectedTestId] = useState<number | null>(null);
@@ -708,6 +697,11 @@ export default function HomePage() {
   }
 
   const featured = contests.find((contest) => contest.id === featuredId);
+  const activeContestId = featured?.firestoreId;
+  const liveSession = openSession && openSession.contestId === activeContestId ? openSession : null;
+  const settingsReady = !activeContestId || settingsLoadedFor === activeContestId;
+  const lookJustSaved = savedLook && savedLook.contestId === activeContestId &&
+    savedLook.design === designSettings && savedLook.ambience === ambienceSettings ? savedLook : null;
 
   useEffect(() => {
     if (!authUser || !featured?.firestoreId) return;
@@ -774,32 +768,10 @@ export default function HomePage() {
 
         if (!active) return;
         setPilotSettings(readPilotSettings(settings?.pilot));
-        if (!settings) return;
-
-        if (settings.design) {
-          setDesignSettings((previous) => ({
-            ...previous,
-            ...settings.design,
-            phaseLayouts: {
-              ...previous.phaseLayouts,
-              ...settings.design.phaseLayouts,
-            },
-          }));
-        }
-
-        if (settings.ambience) {
-          setAmbienceSettings((previous) => ({
-            ...previous,
-            ...settings.ambience,
-          }));
-        }
-
-        if (settings.participants) {
-          setParticipantSettings((previous) => ({
-            ...previous,
-            ...settings.participants,
-          }));
-        }
+        setDesignSettings(readDesignSettings(settings?.design));
+        setAmbienceSettings(readAmbienceSettings(settings?.ambience));
+        setParticipantSettings({ ...defaultParticipantSettings, ...settings?.participants });
+        setSettingsLoadedFor(firestoreContestId);
       } catch (error) {
         console.error(error);
         setAuthError("No se pudo cargar la configuración del concurso.");
@@ -813,6 +785,19 @@ export default function HomePage() {
     };
   }, [authUser, featured?.firestoreId]);
 
+  useEffect(() => {
+    if (!authUser || !activeContestId) return;
+    return onSnapshot(hostSessions(authUser.uid), (snapshot) => {
+      const current = snapshot.docs.filter((session) => isOpenContestSession(session.data(), activeContestId)).sort((first, second) =>
+        Number(second.data().status === "live") - Number(first.data().status === "live") ||
+        readTimestampMillis(second.data().createdAt) - readTimestampMillis(first.data().createdAt))[0];
+      setOpenSession(current ? { id: current.id, contestId: activeContestId, accessCode: current.data().accessCode, status: current.data().status } : null);
+    }, (failure) => {
+      console.error(failure);
+      setAuthError("No se pudo consultar la sesión abierta de este concurso.");
+    });
+  }, [authUser, activeContestId]);
+
   const otherContests = contests.filter(
     (contest) =>
       contest.id !== featuredId &&
@@ -820,6 +805,12 @@ export default function HomePage() {
   );
 
   function selectContest(contest: Contest) {
+    if (contest.id !== featuredId) {
+      setSettingsLoadedFor("");
+      setDesignSettings(DEFAULT_DESIGN);
+      setAmbienceSettings(DEFAULT_AMBIENCE);
+      setParticipantSettings(defaultParticipantSettings);
+    }
     setFeaturedId(contest.id);
     setEditingContestName(contest.name);
     setEditingContestDescription(contest.description);
@@ -903,11 +894,11 @@ export default function HomePage() {
     if (saved) setActiveSection("Editor de concurso");
   }
 
-  async function saveContest(): Promise<boolean> {
-    if (contestSaving) return false;
+  async function saveContest(appearanceOnly = false): Promise<boolean> {
+    if (contestSaving || sessionBusy || !settingsReady) return false;
 
     setAuthError("");
-    if (!pilotSettings.question.trim() || Object.values(pilotSettings.answers).some((answer) => !answer.trim())) {
+    if (!appearanceOnly && (!pilotSettings.question.trim() || Object.values(pilotSettings.answers).some((answer) => !answer.trim()))) {
       setAuthError("Completa la pregunta y las cuatro opciones de la prueba piloto antes de guardar.");
       return false;
     }
@@ -920,7 +911,7 @@ export default function HomePage() {
     const name = editingContestName.trim();
     const description = editingContestDescription.trim();
 
-    if (!name) {
+    if (!appearanceOnly && !name) {
       setAuthError("El concurso necesita un nombre.");
       return false;
     }
@@ -933,26 +924,35 @@ export default function HomePage() {
     setContestSaving(true);
 
     try {
-      await setDoc(
-        doc(db, "contests", featured.firestoreId),
-        {
-          name,
-          description,
-          settings: {
-            design: designSettings,
-            ambience: ambienceSettings,
-            participants: participantSettings,
-            pilot: pilotSettings,
-          },
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
+      const contestId = featured.firestoreId;
+      const contestRef = doc(db, "contests", contestId);
+      const sessions = await getDocsFromServer(hostSessions(authUser.uid));
+      const openSessions = sessions.docs.filter((session) => isOpenContestSession(session.data(), contestId));
+      const sessionCount = await runTransaction(db, async (transaction) => {
+        const [contestSnapshot, ...openSnapshots] = await Promise.all([
+          transaction.get(contestRef), ...openSessions.map((session) => transaction.get(session.ref)),
+        ]);
+        if (!contestSnapshot.exists()) throw new Error("El concurso ya no está disponible.");
+        const active = openSnapshots.filter((session) => {
+          const data = session.data();
+          return data?.contestId === contestId && data.hostId === authUser.uid && ["live", "waiting"].includes(data.status);
+        });
+        transaction.update(contestRef, {
+          "settings.design": designSettings, "settings.ambience": ambienceSettings, updatedAt: serverTimestamp(),
+          ...(!appearanceOnly ? { name, description, "settings.participants": participantSettings, "settings.pilot": pilotSettings } : {}),
+        });
+        for (const session of active) {
+          transaction.update(session.ref, {
+            "settings.design": designSettings, "settings.ambience": ambienceSettings,
+            "settings.showScoresOnTv": designSettings.scoreboard !== "Oculto",
+          });
+        }
+        return active.length;
+      });
 
-      setContests((previous) =>
-        previous.map((contest) =>
-          contest.id === featured.id ? { ...contest, name, description } : contest,
-        ),
+      setSavedLook({ contestId, design: designSettings, ambience: ambienceSettings, sessions: sessionCount });
+      if (!appearanceOnly) setContests((previous) =>
+        previous.map((contest) => contest.id === featured.id ? { ...contest, name, description } : contest),
       );
       return true;
     } catch (error) {
@@ -965,7 +965,7 @@ export default function HomePage() {
   }
 
   async function createSession() {
-    if (liveSession) return;
+    if (liveSession || contestSaving || sessionBusy || !settingsReady) return;
 
     if (!authUser || !featured?.firestoreId) {
       setAuthError("Inicia sesión y guarda el concurso antes de abrir una sesión.");
@@ -1004,21 +1004,13 @@ export default function HomePage() {
           showScoresOnTv: designSettings.scoreboard !== "Oculto",
           maxTeamSize: teamSize ? Number(teamSize[0]) : null,
           design: designSettings,
-          ambience: {
-            volume: ambienceSettings.volume,
-            muted: ambienceSettings.muted,
-            animations: ambienceSettings.animations,
-            transition: ambienceSettings.transition,
-            musicUrl: ambienceSettings.musicUrl,
-            musicEnabled: ambienceSettings.musicEnabled,
-            soundEffects: ambienceSettings.soundEffects,
-          },
+          ambience: ambienceSettings,
         },
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
-      setLiveSession({ id: session.id, accessCode });
+      setOpenSession({ id: session.id, contestId: featured.firestoreId, accessCode, status: "waiting" });
     } catch (error) {
       console.error(error);
       setAuthError("No se pudo crear la sesión del concurso.");
@@ -1643,7 +1635,10 @@ export default function HomePage() {
                 onParticipantSettingsChange={setParticipantSettings}
                 onCreateSession={createSession}
                 onCopySessionLink={copySessionLink}
-                onSaveContest={saveContest}
+                settingsReady={settingsReady}
+                liveLookSaved={lookJustSaved?.sessions}
+                onSaveLook={() => void saveContest(true)}
+                onSaveContest={() => void saveContest()}
                 onSaveAndExit={async () => {
                   const saved = await saveContest();
                   if (saved) setActiveSection("Inicio");
@@ -1666,6 +1661,8 @@ export default function HomePage() {
                 editingTestParticipationMode={editingTestParticipationMode}
                 editingPresentation={editingPresentation}
                 presentationAccentColor={designSettings.accentColor}
+                presentationContestColor={designSettings.primaryColor}
+                presentationMotionEnabled={ambienceSettings.animations}
                 onEditingPresentationChange={setEditingPresentation}
                 editingTestMediaUrl={editingTestMediaUrl}
                 editingWhatNextPreviewUrl={editingWhatNextPreviewUrl}

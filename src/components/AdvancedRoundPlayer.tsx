@@ -6,7 +6,7 @@ import type { TestMechanicId } from "@/lib/domain";
 import { db } from "@/lib/firebase";
 import { TriviaMap } from "./TriviaMap";
 
-const button = "rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40";
+const button = "rounded-xl bg-[var(--look-primary,#173F32)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary,white)] disabled:opacity-40";
 
 export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, userId, displayName, captain, expired, state }: {
   sessionId: string; testId: string; kind: TestMechanicId; content: string; teamId: string; userId: string;

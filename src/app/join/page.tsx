@@ -19,6 +19,7 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPerformanceRound, readTopTen, type PerformanceRound } from "@/lib/rounds";
+import { contrastInk, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, mobilePanelStyle, motionTiming, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundPlayer } from "@/components/AdvancedRoundPlayer";
 import { isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformancePlayer } from "@/components/PerformanceStage";
@@ -162,10 +163,10 @@ export default function JoinPage() {
     advanced: AdvancedState;
   } | null>(null);
   const [activePhase, setActivePhase] = useState<"introduction" | "test" | "answers" | "solution">("introduction");
-  const [animationsEnabled, setAnimationsEnabled] = useState(true);
-  const [transitionStyle, setTransitionStyle] = useState("Fundido suave");
-  const [mediaVolume, setMediaVolume] = useState(0.7);
-  const [mediaMuted, setMediaMuted] = useState(false);
+  const [ambience, setAmbience] = useState(DEFAULT_AMBIENCE);
+  const [design, setDesign] = useState(DEFAULT_DESIGN);
+  const mediaVolume = ambience.volume / 100;
+  const mediaMuted = ambience.muted;
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [sessionParticipationMode, setSessionParticipationMode] =
@@ -358,10 +359,8 @@ export default function JoinPage() {
         }
         setAllowTeamCreation(data?.settings?.allowTeamCreation !== false);
         setRequireName(data?.settings?.requireName !== false);
-        setAnimationsEnabled(data?.settings?.ambience?.animations !== false);
-        setTransitionStyle(data?.settings?.ambience?.transition || "Fundido suave");
-        setMediaVolume(Math.min(1, Math.max(0, Number(data?.settings?.ambience?.volume ?? 70) / 100)));
-        setMediaMuted(data?.settings?.ambience?.muted === true);
+        setAmbience(readAmbienceSettings(data?.settings?.ambience));
+        setDesign(readDesignSettings(data?.settings?.design));
         setShowLeaderboard(data?.settings?.showLeaderboard !== false);
 
         const nextTestId = data?.activeTestId || "";
@@ -839,13 +838,7 @@ export default function JoinPage() {
     }
   }
 
-  const phaseTransitionClass = !animationsEnabled || transitionStyle === "Sin transición"
-    ? ""
-    : transitionStyle === "Deslizamiento lateral"
-      ? "noshe-phase-transition-slide"
-      : transitionStyle === "Rebote divertido"
-        ? "noshe-phase-transition-bounce"
-        : "noshe-phase-transition";
+  const phaseTransitionClass = transitionClass(ambience);
   const imageGuess = isImageGuessTest(activeTest?.name || "", activeTest?.mechanicId);
   const movieEmojiActive = isMovieEmojiTest(activeTest?.name || "");
   const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive || silhouetteActive || activeTest?.mechanicId === "hidden_ad"
@@ -879,12 +872,12 @@ export default function JoinPage() {
   const intermissionScreen = joined && sessionStatus === "live" && intermission;
 
   return (
-    <main className={`min-h-screen text-[#173F32] ${
-      liveTestScreen
-        ? "bg-[#173F32] px-4 py-6 text-[#F6EEDC] sm:px-6 sm:py-8"
-        : "flex items-center justify-center bg-[#F6EEDC] px-5 py-10"
-    }`}>
-      <section className={liveTestScreen ? "mx-auto w-full max-w-2xl" : "w-full max-w-md rounded-3xl bg-white/80 p-7 text-center shadow-xl shadow-[#173F32]/10"}>
+    <main data-contest-motion={ambience.animations ? "on" : "off"} style={{
+      ...lookColors(design), ...motionTiming(ambience),
+      backgroundColor: liveTestScreen ? design.primaryColor : design.backgroundColor,
+      color: contrastInk(liveTestScreen ? design.primaryColor : design.backgroundColor),
+    }} className={`min-h-screen ${liveTestScreen ? "px-4 py-6 sm:px-6 sm:py-8" : "flex items-center justify-center px-5 py-10"}`}>
+      <section className={liveTestScreen ? "mx-auto w-full max-w-2xl" : "w-full max-w-md rounded-[var(--look-radius)] bg-white/90 p-7 text-center text-[#173F32] shadow-xl shadow-[#173F32]/10"}>
         {!liveTestScreen && (
           <>
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8BE50] text-3xl">
@@ -1028,7 +1021,7 @@ export default function JoinPage() {
                   type="button"
                   onClick={() => void assignTeamCaptain()}
                   disabled={busy || !selectedCaptainUid}
-                  className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
+                  className="mt-3 w-full rounded-xl bg-[var(--look-primary)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary)] disabled:opacity-40"
                 >
                   Confirmar anfitrión
                 </button>
@@ -1061,13 +1054,7 @@ export default function JoinPage() {
         )}
 
         {liveTestScreen && activeTest && (
-          <section key={`${activeTest.name}-${activePhase}`} className={`${phaseTransitionClass} rounded-3xl border p-5 text-left shadow-xl sm:p-7 ${
-            activePhase === "introduction"
-              ? "border-[#37664B]/20 bg-[#DCE9DF] text-[#173F32]"
-              : activePhase === "solution"
-                ? "border-[#173F32]/15 bg-white text-[#173F32]"
-                : "border-[#173F32]/10 bg-[#E8BE50] text-[#173F32]"
-          }`}>
+          <section key={activeTestId + "/" + activePhase} className={`${phaseTransitionClass} border p-5 text-left shadow-xl sm:p-7`} style={mobilePanelStyle(design, activePhase)}>
             {!orderingActive && !songGuessActive && !milOjosActive && (
               <>
                 <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
@@ -1078,12 +1065,12 @@ export default function JoinPage() {
                   title={activeTest.name}
                   type={activeTest.type}
                   level="h2"
-                  animate={Boolean(phaseTransitionClass)}
+                  animate={false}
                   className="mt-2 text-2xl sm:text-3xl"
                 />
                 {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
                 {!activeTest.isMobilePilot && (
-                  <p className="mt-3 w-fit rounded-full bg-[#173F32] px-4 py-2 text-sm font-black text-[#F6EEDC]">
+                  <p className="mt-3 w-fit rounded-full bg-[var(--look-primary)] px-4 py-2 text-sm font-black text-[color:var(--look-on-primary)]">
                     {geoGuessrActive
                       ? "Hasta 3 puntos · calle 3 / barrio 2"
                       : `${activeTest.points} ${activeTest.points === 1 ? "punto" : "puntos"}`}
@@ -1204,7 +1191,7 @@ export default function JoinPage() {
                 <h3 className="text-center text-lg font-black">Respuestas de los equipos</h3>
                 <ol className="space-y-2">
                   {visibleTeamAnswers.map((entry, index) => (
-                    <li key={entry.id} className={`${phaseTransitionClass} flex items-center justify-between gap-3 rounded-xl bg-white/70 p-3`}>
+                    <li key={entry.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/70 p-3">
                       <span className="text-xs font-black text-[#829487]">{index + 1}</span>
                       <span className="min-w-0 flex-1 truncate text-sm font-bold">{teams.find((team) => team.id === entry.teamId)?.name || "Equipo"}</span>
                       <span className="text-right text-sm font-black">{entry.value}</span>
@@ -1505,7 +1492,7 @@ export default function JoinPage() {
                 <button
                   type="submit"
                   disabled={busy || (answerSent && !multipleEntries) || !isAnswerReady || responseTimeExpired || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
-                  className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
+                  className="mt-3 w-full rounded-xl bg-[var(--look-primary)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary)] disabled:opacity-40"
                 >
                   {multipleEntries
                     ? busy

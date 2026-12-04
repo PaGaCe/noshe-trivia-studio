@@ -63,6 +63,9 @@ type ContestEditorViewProps = {
   >;
   onCreateSession: () => void;
   onCopySessionLink: () => void;
+  settingsReady: boolean;
+  liveLookSaved?: number;
+  onSaveLook: () => void;
   onSaveContest: () => void;
   onSaveAndExit: () => void;
   onDeleteContest: () => void;
@@ -112,6 +115,9 @@ export function ContestEditorView({
   onParticipantSettingsChange,
   onCreateSession,
   onCopySessionLink,
+  settingsReady,
+  liveLookSaved,
+  onSaveLook,
   onSaveContest,
   onSaveAndExit,
   onDeleteContest,
@@ -147,7 +153,7 @@ export function ContestEditorView({
           </span>
           <button
             onClick={onCreateSession}
-            disabled={sessionBusy || !featured?.firestoreId || Boolean(liveSession)}
+            disabled={sessionBusy || saving || !settingsReady || !featured?.firestoreId || Boolean(liveSession)}
             className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {liveSession
@@ -158,7 +164,7 @@ export function ContestEditorView({
           </button>
           <button
             onClick={onSaveAndExit}
-            disabled={saving}
+            disabled={saving || sessionBusy || !settingsReady}
             className="rounded-xl bg-[#173F32] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {saving ? "Guardando..." : "Guardar y salir"}
@@ -179,7 +185,7 @@ export function ContestEditorView({
           </div>
           <div>
             <p className="text-[10px] font-black uppercase tracking-widest text-[#9BB6A0]">
-              Sesión abierta · esperando participantes
+              {liveSession.status === "live" ? "Sesión en directo" : "Sesión abierta · esperando participantes"}
             </p>
             <p className="mt-1 text-sm text-[#D7E1D8]">
               Comparte este código para que puedan unirse.
@@ -240,7 +246,7 @@ export function ContestEditorView({
           <div className="flex gap-2">
             <button
               onClick={onSaveContest}
-              disabled={!editingContestName.trim() || authBusy || saving}
+              disabled={!editingContestName.trim() || authBusy || saving || sessionBusy || !settingsReady}
               className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40"
             >
               {saving ? "Guardando..." : "Guardar"}
@@ -308,16 +314,34 @@ export function ContestEditorView({
         />
       )}
 
-      {editorTab === "Diseño" && (
+      {(editorTab === "Diseño" || editorTab === "Ambientación") && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#DCE9DF] px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-sm font-bold">{editorTab === "Diseño" ? "Diseño del concurso" : "Animación y sonido"}</p>
+            <p role="status" className="text-xs text-[#50665A]">
+              {!settingsReady ? "Cargando los ajustes del concurso…" :
+                liveLookSaved === undefined ? "Al guardar, los cambios se aplican también a las sesiones abiertas." :
+                liveLookSaved === 0 ? "Cambios guardados para la próxima sesión." : "Cambios guardados y aplicados en directo."}
+            </p>
+          </div>
+          <button type="button" onClick={onSaveLook} disabled={saving || sessionBusy || authBusy || !settingsReady || !featured?.firestoreId}
+            className="rounded-xl bg-[#173F32] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{saving ? "Guardando…" : "Guardar apariencia"}</button>
+        </div>
+      )}
+      {settingsReady && editorTab === "Diseño" && (
         <DesignTab
           designSettings={designSettings}
+          ambience={ambienceSettings}
+          tests={tests}
           onDesignSettingsChange={onDesignSettingsChange}
         />
       )}
 
-      {editorTab === "Ambientación" && (
+      {settingsReady && editorTab === "Ambientación" && (
         <AmbienceTab
           ambienceSettings={ambienceSettings}
+          designSettings={designSettings}
+          tests={tests}
           onAmbienceSettingsChange={onAmbienceSettingsChange}
           mediaAssets={mediaAssets}
           onOpenMedia={onOpenMedia}

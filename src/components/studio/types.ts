@@ -58,29 +58,7 @@ export type Template = {
   tests: Test[];
 };
 
-export type DesignSettings = {
-  primaryColor: string;
-  accentColor: string;
-  backgroundColor: string;
-  cardStyle: string;
-  scoreboard: string;
-  phaseLayouts: {
-    introduction: string;
-    test: string;
-    solution: string;
-  };
-};
-
-export type AmbienceSettings = {
-  animations: boolean;
-  transition: string;
-  music: string;
-  musicUrl: string;
-  musicEnabled: boolean;
-  soundEffects: boolean;
-  volume: number;
-  muted: boolean;
-};
+export type { AmbienceSettings, DesignSettings } from "@/lib/contest-look";
 
 export type ParticipantSettings = {
   mode: string;
@@ -99,5 +77,7 @@ export type MediaAsset = {
 
 export type LiveSession = {
   id: string;
+  contestId: string;
   accessCode: string;
+  status: "live" | "waiting";
 };

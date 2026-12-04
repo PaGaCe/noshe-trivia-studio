@@ -13,9 +13,9 @@ export function RoundChoices({ content, correct, selected, disabled, onSelect }:
       <div className="grid grid-cols-2 gap-3">
         {MULTIPLE_CHOICE_OPTIONS.map((letter) => {
           const highlight = correct === letter || selected === letter;
-          const className = `flex min-w-0 flex-col items-center gap-2 rounded-2xl p-3 text-center font-bold ${highlight ? "bg-[#E8BE50] text-[#173F32]" : "bg-[#F6EEDC] text-[#173F32]"}`;
+          const className = `flex min-w-0 flex-col items-center gap-2 rounded-[var(--look-radius,1rem)] p-3 text-center font-bold ${highlight ? "bg-[var(--look-accent,#E8BE50)] text-[color:var(--look-on-accent,#173F32)]" : "bg-[var(--look-background,#F6EEDC)] text-[color:var(--look-on-background,#173F32)]"}`;
           const choice = <>
-            <span className="rounded-lg bg-[#173F32] px-3 py-1 text-lg font-black text-[#F6EEDC]">{letter}</span>
+            <span className="rounded-lg bg-[var(--look-primary,#173F32)] px-3 py-1 text-lg font-black text-[color:var(--look-on-primary,#F6EEDC)]">{letter}</span>
             {content.images?.[letter] && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={content.images[letter]} alt={content.answers[letter] ? "" : `Imagen de la opción ${letter}`} className="max-h-40 w-full rounded-lg object-contain" />

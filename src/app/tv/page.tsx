@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { signInAnonymously } from "firebase/auth";
@@ -22,6 +22,7 @@ import { LetterSequencePresentation } from "@/components/LetterSequencePresentat
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
 import { isPerformanceRound, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
+import { contrastInk, readableAccent, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, motionTiming, phaseLayout, phasePanelStyle, presentationBackdrop, presentationBackgroundImage, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundScreen } from "@/components/AdvancedRoundScreen";
 import { isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
 import { DrawingBoard, TurnCountdown } from "@/components/PerformanceStage";
@@ -79,87 +80,6 @@ import type {
 
 type SessionStatus = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
-type DesignPhase = Exclude<Phase, "answers">;
-type PhaseLayout = "Bienvenida" | "Contenido destacado" | "Revelación" | "Minimalista";
-
-type DesignSettings = {
-  primaryColor: string;
-  accentColor: string;
-  backgroundColor: string;
-  cardStyle: "Redondeado" | "Cápsula" | "Cartel";
-  scoreboard: "Marcador compacto" | "Clasificación completa" | "Oculto";
-  phaseLayouts: Record<DesignPhase, PhaseLayout>;
-};
-
-const defaultDesignSettings: DesignSettings = {
-  primaryColor: "#173F32",
-  accentColor: "#E8BE50",
-  backgroundColor: "#F6EEDC",
-  cardStyle: "Redondeado",
-  scoreboard: "Marcador compacto",
-  phaseLayouts: {
-    introduction: "Bienvenida",
-    test: "Contenido destacado",
-    solution: "Revelación",
-  },
-};
-
-function isLightColor(color: string) {
-  const normalized = color.replace("#", "");
-  if (!/^[0-9a-f]{6}$/i.test(normalized)) return false;
-  const red = Number.parseInt(normalized.slice(0, 2), 16);
-  const green = Number.parseInt(normalized.slice(2, 4), 16);
-  const blue = Number.parseInt(normalized.slice(4, 6), 16);
-  return (red * 299 + green * 587 + blue * 114) / 1000 > 155;
-}
-
-function readColor(value: unknown, fallback: string) {
-  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
-}
-
-function readDesignSettings(value: unknown): DesignSettings {
-  if (!value || typeof value !== "object") return defaultDesignSettings;
-
-  const source = value as {
-    primaryColor?: unknown;
-    accentColor?: unknown;
-    backgroundColor?: unknown;
-    cardStyle?: unknown;
-    scoreboard?: unknown;
-    phaseLayouts?: Partial<Record<DesignPhase, unknown>>;
-  };
-  const cardStyle =
-    source.cardStyle === "Cápsula" || source.cardStyle === "Cartel"
-      ? source.cardStyle
-      : "Redondeado";
-  const scoreboard =
-    source.scoreboard === "Clasificación completa" || source.scoreboard === "Oculto"
-      ? source.scoreboard
-      : "Marcador compacto";
-  const phaseLayouts = { ...defaultDesignSettings.phaseLayouts };
-
-  (["introduction", "test", "solution"] as DesignPhase[]).forEach((phase) => {
-    const layout = source.phaseLayouts?.[phase];
-    if (
-      layout === "Bienvenida" ||
-      layout === "Contenido destacado" ||
-      layout === "Revelación" ||
-      layout === "Minimalista"
-    ) {
-      phaseLayouts[phase] = layout;
-    }
-  });
-
-  return {
-    primaryColor: readColor(source.primaryColor, defaultDesignSettings.primaryColor),
-    accentColor: readColor(source.accentColor, defaultDesignSettings.accentColor),
-    backgroundColor: readColor(source.backgroundColor, defaultDesignSettings.backgroundColor),
-    cardStyle,
-    scoreboard,
-    phaseLayouts,
-  };
-}
-
 export default function TvPage() {
   const [sessionCode, setSessionCode] = useState("");
   const [autoConnectCode, setAutoConnectCode] = useState("");
@@ -176,14 +96,10 @@ export default function TvPage() {
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
   const [showScores, setShowScores] = useState(true);
-  const [design, setDesign] = useState<DesignSettings>(defaultDesignSettings);
-  const [mediaVolume, setMediaVolume] = useState(0.7);
-  const [mediaMuted, setMediaMuted] = useState(false);
-  const [animationsEnabled, setAnimationsEnabled] = useState(true);
-  const [transitionStyle, setTransitionStyle] = useState("Fundido suave");
-  const [backgroundMusicUrl, setBackgroundMusicUrl] = useState("");
-  const [backgroundMusicEnabled, setBackgroundMusicEnabled] = useState(false);
-  const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(true);
+  const [design, setDesign] = useState(DEFAULT_DESIGN);
+  const [ambience, setAmbience] = useState(DEFAULT_AMBIENCE);
+  const { animations: animationsEnabled, musicUrl: backgroundMusicUrl, musicEnabled: backgroundMusicEnabled, soundEffects: soundEffectsEnabled, muted: mediaMuted } = ambience;
+  const mediaVolume = ambience.volume / 100;
   const [introductionReplay, setIntroductionReplay] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const mediaRef = useRef<HTMLMediaElement>(null);
@@ -282,13 +198,7 @@ export default function TvPage() {
         ));
         setShowScores(data.settings?.showScoresOnTv !== false);
         setDesign(readDesignSettings(data.settings?.design));
-        setMediaVolume(Math.min(1, Math.max(0, Number(data.settings?.ambience?.volume ?? 70) / 100)));
-        setMediaMuted(data.settings?.ambience?.muted === true);
-        setAnimationsEnabled(data.settings?.ambience?.animations !== false);
-        setTransitionStyle(data.settings?.ambience?.transition || "Fundido suave");
-        setBackgroundMusicUrl(data.settings?.ambience?.musicUrl || "");
-        setBackgroundMusicEnabled(data.settings?.ambience?.musicEnabled === true);
-        setSoundEffectsEnabled(data.settings?.ambience?.soundEffects !== false);
+        setAmbience(readAmbienceSettings(data.settings?.ambience));
 
         const activeTest = data.activeTestData;
         if (!data.activeTestId || !activeTest) {
@@ -663,44 +573,20 @@ export default function TvPage() {
       .filter((answer) => answer.testId === activeTestId && answer.teamId === team.id)
       .map((answer) => answer.value),
   }));
-  const mainTextColor = isLightColor(design.primaryColor) ? "#173F32" : "#F6EEDC";
-  const mutedTextColor = mainTextColor === "#173F32" ? "rgba(23,63,50,0.7)" : "rgba(246,238,220,0.72)";
-  const softPanelColor = mainTextColor === "#173F32" ? "rgba(23,63,50,0.08)" : "rgba(255,255,255,0.1)";
-  const phaseLayout = phase === "answers"
-    ? "Revelación"
-    : phase
-      ? design.phaseLayouts[phase]
-      : "Contenido destacado";
-  const phasePanelRadius = design.cardStyle === "Cápsula" ? "72px" : design.cardStyle === "Cartel" ? "10px" : "32px";
-  const phasePanelBackground = phaseLayout === "Minimalista"
-    ? "transparent"
-    : phaseLayout === "Contenido destacado"
-      ? design.accentColor
-      : design.backgroundColor;
-  const phasePanelStyle: CSSProperties = {
-    borderRadius: phasePanelRadius,
-    backgroundColor: phasePanelBackground,
-    color:
-      phasePanelBackground === "transparent"
-        ? mainTextColor
-        : isLightColor(phasePanelBackground)
-          ? "#173F32"
-          : "#F6EEDC",
-    border:
-      phaseLayout === "Minimalista"
-        ? `2px solid ${design.accentColor}`
-        : "1px solid rgba(255,255,255,0.14)",
-    boxShadow: phaseLayout === "Minimalista" ? "none" : "0 24px 80px rgba(0,0,0,0.28)",
-  };
+  const livePhase = phase ?? "test";
+  const activePresentation = phase === "introduction" ? test?.presentation : null;
+  const stageBackground = presentationBackdrop(design.primaryColor, activePresentation);
+  const mainTextColor = activePresentation?.backgroundImageUrl ? "#FFFFFF" : contrastInk(stageBackground);
+  const mutedTextColor = `color-mix(in srgb, ${mainTextColor} 76%, transparent)`;
+  const softPanelColor = `color-mix(in srgb, ${mainTextColor} 12%, transparent)`;
+  const activeLayout = phaseLayout(design, livePhase);
+  const panelStyle = phasePanelStyle(design, livePhase, stageBackground);
+  const useTitleCard = phase === "introduction" && activeLayout !== "Bienvenida";
+  const panelHighlight = readableAccent(design.accentColor, panelStyle.backgroundColor === "transparent" ? stageBackground : String(panelStyle.backgroundColor));
+  const introInk = useTitleCard ? String(panelStyle.color) : mainTextColor;
   const leaderboardVisible = showScores && design.scoreboard !== "Oculto" && teams.length > 0;
   const leaderboardCount = design.scoreboard === "Clasificación completa" ? teams.length : 3;
-  const phaseTransitionClass = !animationsEnabled || transitionStyle === "Sin transición"
-    ? ""
-    : transitionStyle === "Deslizamiento lateral"
-      ? "noshe-phase-transition-slide"
-      : transitionStyle === "Rebote divertido"
-        ? "noshe-phase-transition-bounce"
-        : "noshe-phase-transition";
+  const phaseTransitionClass = transitionClass(ambience);
   const animateIntroduction = animationsEnabled && test?.presentation?.animation !== "ninguna";
   const introductionKey = `${sessionId}-${activeTestId}-${introductionReplay}`;
   const playIntroduction = status === "live" && phase === "introduction" && test && !mediaMuted
@@ -709,12 +595,15 @@ export default function TvPage() {
   return (
     <main
       data-presentation-root
+      data-contest-motion={animationsEnabled ? "on" : "off"}
+      data-layout={activeLayout}
       className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
-      style={{ backgroundColor: phase === "introduction" && test?.presentation ? test.presentation.backgroundColor : design.primaryColor, color: mainTextColor, backgroundImage: phase === "introduction" && test?.presentation?.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(test.presentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}
+      style={{ ...lookColors(design), ...motionTiming(ambience), backgroundColor: stageBackground, color: mainTextColor,
+        backgroundImage: presentationBackgroundImage(activePresentation), backgroundSize: "cover", backgroundPosition: "center" }}
     >
       {status === "live" && intermission && <IntermissionPresentation animate={animationsEnabled} />}
       {status === "live" && test && !isMobilePilot && testProgress && (
-        <p className="absolute left-4 top-4 z-20 rounded-full border border-[#F6EEDC]/60 bg-[#173F32]/95 px-3 py-1.5 text-sm font-black text-[#F6EEDC] md:left-7 md:top-7 md:px-4 md:py-2 md:text-base">
+        <p className="absolute left-4 top-4 z-20 rounded-full border border-[#F6EEDC]/60 px-3 py-1.5 text-sm font-black md:left-7 md:top-7 md:px-4 md:py-2 md:text-base" style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
           Prueba {testProgress.number} de {testProgress.total}
         </p>
       )}
@@ -742,14 +631,14 @@ export default function TvPage() {
       )}
       {showJoinQr && accessCode && typeof window !== "undefined" && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102C24]/95 p-6 text-center text-[#173F32] backdrop-blur-sm md:p-12">
-          <section className="w-full max-w-3xl rounded-[2rem] bg-[#F6EEDC] p-8 shadow-2xl md:p-12">
-            <p className="text-sm font-black uppercase tracking-[0.3em] text-[#718176]">
+          <section className="w-full max-w-3xl rounded-[2rem] p-8 shadow-2xl md:p-12" style={{ backgroundColor: design.backgroundColor, color: contrastInk(design.backgroundColor) }}>
+            <p className="text-sm font-black uppercase tracking-[0.3em] opacity-75">
               ¡Noshe de Trivia!
             </p>
             <h1 className="mt-4 text-4xl font-black md:text-6xl">
               ¡Únete al concurso!
             </h1>
-            <p className="mt-3 text-lg text-[#718176]">
+            <p className="mt-3 text-lg opacity-80">
               Escanea el QR con tu móvil o introduce el código.
             </p>
             <div className="mx-auto mt-8 w-fit rounded-3xl bg-white p-5 shadow-lg">
@@ -761,10 +650,10 @@ export default function TvPage() {
                 level="M"
               />
             </div>
-            <p className="mt-8 text-sm font-black uppercase tracking-[0.25em] text-[#718176]">
+            <p className="mt-8 text-sm font-black uppercase tracking-[0.25em] opacity-75">
               Código de acceso
             </p>
-            <p className="mt-2 text-5xl font-black tracking-[0.3em] text-[#173F32] md:text-7xl">
+            <p className="mt-2 text-5xl font-black tracking-[0.3em] md:text-7xl">
               {accessCode}
             </p>
           </section>
@@ -772,8 +661,8 @@ export default function TvPage() {
       )}
       {leaderboardVisible && !titleOnlyIntroduction && (
         <div
-          className="absolute right-6 top-6 max-h-[82vh] overflow-y-auto rounded-2xl p-4 text-left backdrop-blur"
-          style={{ backgroundColor: softPanelColor }}
+          className="absolute right-6 top-6 z-10 max-h-[82vh] overflow-y-auto p-4 text-left backdrop-blur"
+          style={{ backgroundColor: softPanelColor, borderRadius: "var(--look-radius)" }}
         >
           <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
             {design.scoreboard === "Clasificación completa" ? "Clasificación completa" : "Marcador"}
@@ -782,7 +671,7 @@ export default function TvPage() {
             {teams.slice(0, leaderboardCount).map((team, index) => (
               <p key={team.id} className="flex min-w-48 justify-between gap-5 text-sm font-bold">
                 <span>{index + 1}. {team.name}</span>
-                <span style={{ color: design.accentColor }}>{team.score}</span>
+                <span style={{ color: readableAccent(design.accentColor, stageBackground) }}>{team.score}</span>
               </p>
             ))}
           </div>
@@ -791,7 +680,8 @@ export default function TvPage() {
       {status === "waiting" && showWelcomeScreen && (
         <section
           aria-label="Bienvenida al concurso"
-          className="absolute inset-0 z-0 isolate flex min-h-screen flex-col items-center overflow-hidden bg-[#FCFCE7] px-5 text-center text-[#3D704F]"
+          className="absolute inset-0 z-0 isolate flex min-h-screen flex-col items-center overflow-hidden px-5 text-center"
+          style={{ backgroundColor: design.backgroundColor, color: contrastInk(design.backgroundColor) }}
         >
           <div
             aria-hidden="true"
@@ -802,8 +692,8 @@ export default function TvPage() {
               backgroundSize: "60px 60px",
             }}
           />
-          <div aria-hidden="true" className="absolute -left-32 bottom-[-8rem] h-80 w-80 rounded-full bg-[#FFE49A]" />
-          <div aria-hidden="true" className="absolute -right-36 -top-20 h-[30rem] w-[30rem] rounded-full bg-[#FFE49A]" />
+          <div aria-hidden="true" className="absolute -left-32 bottom-[-8rem] h-80 w-80 rounded-full bg-[var(--look-accent)] opacity-30" />
+          <div aria-hidden="true" className="absolute -right-36 -top-20 h-[30rem] w-[30rem] rounded-full bg-[var(--look-accent)] opacity-30" />
           <Image
             aria-hidden="true"
             src="/images/bienvenida-tv/mascota-rosa.png"
@@ -852,7 +742,8 @@ export default function TvPage() {
       {status === "waiting" && !showWelcomeScreen && (
         <section
           aria-label="Sala de espera del concurso"
-          className="absolute inset-0 z-0 flex min-h-screen flex-col items-center overflow-hidden bg-[#FCFCE7] px-5 text-center text-[#173F32]"
+          className="absolute inset-0 z-0 flex min-h-screen flex-col items-center overflow-hidden px-5 text-center"
+          style={{ backgroundColor: design.backgroundColor, color: contrastInk(design.backgroundColor) }}
         >
           <div
             aria-hidden="true"
@@ -863,8 +754,8 @@ export default function TvPage() {
               backgroundSize: "60px 60px",
             }}
           />
-          <div aria-hidden="true" className="absolute -left-28 top-24 h-80 w-80 rounded-full bg-[#FFE49A]" />
-          <div aria-hidden="true" className="absolute -right-36 top-8 h-[26rem] w-[26rem] rounded-full bg-[#FFE49A]" />
+          <div aria-hidden="true" className="absolute -left-28 top-24 h-80 w-80 rounded-full bg-[var(--look-accent)] opacity-30" />
+          <div aria-hidden="true" className="absolute -right-36 top-8 h-[26rem] w-[26rem] rounded-full bg-[var(--look-accent)] opacity-30" />
 
           <div className="relative z-10 mx-auto w-full max-w-6xl pt-10 md:pt-12">
             <p className="text-xs font-black uppercase tracking-[0.35em] text-[#718176] md:text-sm">
@@ -927,24 +818,27 @@ export default function TvPage() {
               />
             </div>
           )}
-          {!titleOnlyIntroduction && <p className="text-sm font-black uppercase tracking-[0.3em]" style={{ color: design.accentColor }}>{phaseLabel}</p>}
+          <div key={activeTestId + "/" + phase} className={phaseTransitionClass}>
+          {!titleOnlyIntroduction && <p className="text-sm font-black uppercase tracking-[0.3em]">{phaseLabel}</p>}
+          <div className={useTitleCard ? "mx-auto mt-5 w-fit max-w-full px-6 py-5 md:px-12" : undefined} style={useTitleCard ? panelStyle : undefined}>
           <TestPresentationTitle
             key={phase === "introduction" ? introductionKey : `${activeTestId}-${phase || "pending"}`}
             title={test.name}
             mechanicId={test.mechanicId}
             type={test.type}
             level="h1"
-            animate={phase === "introduction" ? animateIntroduction : Boolean(phaseTransitionClass)}
+            animate={phase === "introduction" && animateIntroduction}
             animation={phase === "introduction" ? test.presentation?.animation : "tematica"}
             font={phase === "introduction" ? test.presentation?.font : undefined}
             fontSize={phase === "introduction" ? test.presentation?.fontSize : undefined}
-            titleColor={phase === "introduction" ? test.presentation?.titleColor : undefined}
+            titleColor={phase === "introduction" ? test.presentation?.titleColor || introInk : undefined}
             hero={phase === "introduction"}
             accentColor={design.accentColor}
-            className={`text-5xl md:text-8xl ${
+            className={`${activeLayout === "Minimalista" ? "text-4xl md:text-6xl" : "text-5xl md:text-8xl"} ${
               phase === "introduction" ? "mt-1" : "mt-5"
             }`}
           />
+          </div>
           {test.type && !titleOnlyIntroduction && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
           {phase === "test" && test.answerDeadline > 0 && currentTime > 0 && (
             <div
@@ -956,7 +850,7 @@ export default function TvPage() {
               style={
                 answerSecondsRemaining <= 10
                   ? undefined
-                  : { backgroundColor: design.accentColor }
+                  : { backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }
               }
             >
               {Math.floor(answerSecondsRemaining / 60)}:
@@ -966,20 +860,20 @@ export default function TvPage() {
           {!isMobilePilot && !titleOnlyIntroduction && (
             <p
               className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
-              style={{ backgroundColor: design.accentColor, color: "#173F32" }}
+              style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
             >
               {topTenRound ? "Hasta 3 puntos" : `${test.points} ${test.points === 1 ? "punto" : "puntos"}`}
             </p>
           )}
           {advancedRound && (phase === "test" || phase === "solution") && (
             <AdvancedRoundScreen key={phase} kind={test.mechanicId} content={test.content} solution={test.solution}
-              state={test.advanced} reveal={phase === "solution"} teams={teams} />
+              state={test.advanced} reveal={phase === "solution"} teams={teams} style={panelStyle} />
           )}
           {choiceRound && (phase === "test" || phase === "solution") && (
-            <div className="mx-auto mt-8 max-w-5xl"><RoundChoices content={readMultipleChoiceContent(test.content)} correct={phase === "solution" ? test.solution : undefined} /></div>
+            <div className="mx-auto mt-8 max-w-5xl p-4 md:p-6" style={panelStyle}><RoundChoices content={readMultipleChoiceContent(test.content)} correct={phase === "solution" ? test.solution : undefined} /></div>
           )}
           {(mathRound || riddleRound) && (phase === "solution" || (phase === "test" && Boolean(test.content))) && (
-            <div className="mx-auto mt-8 max-w-4xl rounded-[2rem] p-6 md:p-10" style={{ backgroundColor: softPanelColor }}>
+            <div className="mx-auto mt-8 max-w-4xl p-6 md:p-10" style={panelStyle}>
               {mathRound && phase === "test" && <p className="mb-4 text-sm font-black uppercase tracking-wider">Sin calculadora</p>}
               {(phase === "solution" ? test.solution : test.content) && (
                 <p className="whitespace-pre-wrap text-2xl font-black md:text-5xl">{phase === "solution" ? test.solution : test.content}</p>
@@ -990,25 +884,25 @@ export default function TvPage() {
             <p className="mt-5 text-lg font-black">{test.clueIndex === 0 ? "Pista 1 · Silueta" : "Pista 2 · Imagen borrosa"}</p>
           )}
           {performanceRound && phase === "test" && (
-            <section className="mx-auto mt-6 max-w-4xl space-y-3 rounded-[2rem] p-5" style={{ backgroundColor: softPanelColor }}>
+            <section className="mx-auto mt-6 max-w-4xl space-y-3 rounded-[2rem] p-5" style={panelStyle}>
               {performanceTurn ? (
                 <>
                   <p className="text-xl font-black md:text-3xl">{performanceTurn.teamName} · {performanceTurn.performerName}</p>
                   <TurnCountdown endsAt={performanceTurn.endsAt} />
                   {test.mechanicId === "drawing"
                     ? <div className="mx-auto max-w-[min(100%,72vh)]"><DrawingBoard key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} /></div>
-                    : <p className="font-bold">El equipo adivina la película en voz alta.</p>}
+                    : <p className="font-bold">{test.mechanicId === "taboo" ? "El equipo adivina la palabra en voz alta." : "El equipo adivina la película en voz alta."}</p>}
                 </>
               ) : <p className="text-xl font-black">{test.performance && test.performance.completed === test.performance.teamIds.length ? "Todos los equipos han actuado" : "Preparando el siguiente turno"}</p>}
             </section>
           )}
           {performanceRound && phase === "solution" && (
-            <ol className="mx-auto mt-7 max-w-3xl list-inside list-decimal space-y-2 rounded-[2rem] p-6 text-2xl font-black" style={{ backgroundColor: softPanelColor }}>
+            <ol className="mx-auto mt-7 max-w-3xl list-inside list-decimal space-y-2 p-6 text-2xl font-black" style={panelStyle}>
               {readPrompts(test.solution).map((prompt) => <li key={prompt}>{prompt}</li>)}
             </ol>
           )}
           {topTenRound && (phase === "test" || phase === "solution") && (
-            <section className="mx-auto mt-8 max-w-5xl space-y-5 rounded-[2rem] p-6" style={{ backgroundColor: softPanelColor }}>
+            <section className="mx-auto mt-8 max-w-5xl space-y-5 p-6" style={panelStyle}>
               <p className="text-3xl font-black md:text-5xl">{test.content}</p>
               {phase === "solution" ? (
                 <>
@@ -1016,7 +910,7 @@ export default function TvPage() {
                     {readTopTen(test.solution).map(([name]) => <li key={name} className="rounded-xl bg-black/10 p-2">{name}</li>)}
                   </ol>
                   {test.topTenResults.length > 0 && <ul className="grid gap-2 text-lg font-black sm:grid-cols-2">{test.topTenResults.map((team) => (
-                    <li key={team.teamId} className="rounded-xl bg-[#E8BE50] p-2 text-[#173F32]">{team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}</li>
+                    <li key={team.teamId} className="rounded-xl p-2" style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>{team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}</li>
                   ))}</ul>}
                 </>
               ) : <p className="font-bold">Añadid los nombres uno a uno desde el móvil del equipo.</p>}
@@ -1025,10 +919,10 @@ export default function TvPage() {
           {phase === "test" && altoElLapizTest && (
             <div
               className="mx-auto mt-8 grid w-full max-w-4xl grid-cols-[1fr_auto] items-center gap-5 rounded-[2rem] p-6 md:p-10"
-              style={{ backgroundColor: softPanelColor }}
+              style={panelStyle}
             >
               <div className="text-left">
-                <p className="text-sm font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
+                <p className="text-sm font-black uppercase tracking-widest" style={{ opacity: .8 }}>
                   Temática
                 </p>
                 <p className="mt-2 text-3xl font-black md:text-5xl">
@@ -1037,7 +931,7 @@ export default function TvPage() {
               </div>
               <span
                 className="flex h-24 w-24 items-center justify-center rounded-3xl text-6xl font-black text-[#173F32] md:h-36 md:w-36 md:text-8xl"
-                style={{ backgroundColor: design.accentColor }}
+                style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
               >
                 {test.altoLetter}
               </span>
@@ -1046,10 +940,10 @@ export default function TvPage() {
           {phase === "test" && laListaTest && (
             <div
               className="mx-auto mt-8 flex w-full max-w-4xl items-center justify-center rounded-[2rem] p-6 text-center md:p-10"
-              style={{ backgroundColor: softPanelColor }}
+              style={panelStyle}
             >
               <div>
-                <p className="text-sm font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
+                <p className="text-sm font-black uppercase tracking-widest" style={{ opacity: .8 }}>
                   Temática
                 </p>
                 <p className="mt-2 text-3xl font-black md:text-5xl">{test.content}</p>
@@ -1064,9 +958,9 @@ export default function TvPage() {
                     <article
                       key={option}
                       className="rounded-2xl p-5 text-left text-xl font-black md:p-7 md:text-3xl"
-                      style={{ backgroundColor: softPanelColor }}
+                      style={panelStyle}
                     >
-                      <span className="mr-3 inline-flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-[#173F32]" style={{ backgroundColor: design.accentColor }}>
+                      <span className="mr-3 inline-flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-[#173F32]" style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
                         {option}
                       </span>
                       {whatNextOptions[option]}
@@ -1074,7 +968,7 @@ export default function TvPage() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-[2rem] p-5 md:p-8" style={{ backgroundColor: softPanelColor }}>
+                <div className="rounded-[2rem] p-5 md:p-8" style={panelStyle}>
                   <p className="mb-4 text-lg font-black md:text-2xl">
                     {test.whatNextStage === "preview" ? "Fragmento" : "Vídeo completo"}
                   </p>
@@ -1099,13 +993,13 @@ export default function TvPage() {
                 return item ? (
                   <div
                     key={`${activeTestId}-${item.letter}`}
-                    className={`${phaseTransitionClass} mx-auto mt-8 w-full max-w-6xl rounded-[2rem] p-5 md:p-8`}
-                    style={{ backgroundColor: softPanelColor }}
+                    className={`mx-auto mt-8 w-full max-w-6xl rounded-[2rem] p-5 md:p-8`}
+                    style={panelStyle}
                   >
                     <p className="mb-4 flex items-center justify-center gap-3 text-xl font-black md:text-3xl">
                       <span
                         className="flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-[#173F32] md:h-16 md:w-16 md:text-4xl"
-                        style={{ backgroundColor: design.accentColor }}
+                        style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
                       >
                         {item.letter}
                       </span>
@@ -1127,7 +1021,7 @@ export default function TvPage() {
                         Falta configurar el vídeo {item.letter}
                       </div>
                     )}
-                    <p className="mt-4 text-sm font-bold md:text-lg" style={{ color: mutedTextColor }}>
+                    <p className="mt-4 text-sm font-bold md:text-lg" style={{ opacity: .8 }}>
                       El siguiente fragmento aparecerá en unos 20 segundos.
                     </p>
                   </div>
@@ -1135,7 +1029,7 @@ export default function TvPage() {
               })()
             ) : (
               <div className="mx-auto mt-8 w-full max-w-6xl">
-                <p className="mb-4 text-base font-bold md:text-xl" style={{ color: mutedTextColor }}>
+                <p className="mb-4 text-base font-bold md:text-xl" style={{ opacity: .8 }}>
                   Ya están todos. Recordad los fragmentos y ordenadlos de más antiguo a más nuevo.
                 </p>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
@@ -1143,12 +1037,12 @@ export default function TvPage() {
                     <article
                       key={item.letter}
                       className="overflow-hidden rounded-2xl p-2 text-left"
-                      style={{ backgroundColor: softPanelColor }}
+                      style={panelStyle}
                     >
                       <p className="mb-2 flex items-center gap-2 px-1 text-sm font-black">
                         <span
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-[#173F32]"
-                          style={{ backgroundColor: design.accentColor }}
+                          style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
                         >
                           {item.letter}
                         </span>
@@ -1176,7 +1070,7 @@ export default function TvPage() {
             )
           )}
           {phaseMediaUrl && (
-            <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] p-3 shadow-2xl" style={{ backgroundColor: silhouetteRound && phase === "test" && test.clueIndex === 0 ? design.accentColor : "#0003" }}>
+            <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] p-3 shadow-2xl" style={{ ...panelStyle, ...(silhouetteRound && phase === "test" && test.clueIndex === 0 ? { backgroundColor: design.accentColor } : {}) }}>
               {imageGuess || test.mediaType.startsWith("image/") ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
@@ -1199,7 +1093,7 @@ export default function TvPage() {
             </div>
           )}
           {isMobilePilot && phase === "test" ? (
-            <div className={`${phaseTransitionClass} relative isolate mx-auto mt-10 max-w-3xl overflow-hidden rounded-[2rem] px-8 py-8`} style={phasePanelStyle}>
+            <div className={`relative isolate mx-auto mt-10 max-w-3xl overflow-hidden rounded-[2rem] px-8 py-8`} style={panelStyle}>
               <Image
                 aria-hidden="true"
                 src="/images/pregunta-piloto/mascota-celeste.png"
@@ -1222,7 +1116,7 @@ export default function TvPage() {
                   <span
                     key={option}
                     className="flex min-h-32 flex-col items-center justify-center gap-2 break-words rounded-3xl p-4 text-2xl font-black md:text-4xl"
-                    style={{ backgroundColor: design.accentColor, color: "#173F32" }}
+                    style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
                   >
                     <span>{option}</span><span className="text-xl md:text-2xl">{test.pilotOptions[option] !== option ? test.pilotOptions[option] : ""}</span>
                   </span>
@@ -1231,11 +1125,11 @@ export default function TvPage() {
               <p className="relative z-10 mt-6 text-center text-lg font-bold">Elegid una opción desde el móvil de vuestro equipo.</p>
             </div>
           ) : isMobilePilot && phase === "answers" ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-[2rem] px-8 py-8 text-left`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-4xl rounded-[2rem] px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los equipos</h2>
               <ol className="mt-7 space-y-3">
                 {displayedAnswers.map((answer, index) => (
-                  <li key={answer.id} className={`${phaseTransitionClass} flex items-center gap-4 rounded-2xl bg-black/10 px-5 py-4 text-2xl font-black md:text-3xl`}>
+                  <li key={answer.id} className={`flex items-center gap-4 rounded-2xl bg-black/10 px-5 py-4 text-2xl font-black md:text-3xl`}>
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg">{index + 1}</span>
                     <span className="min-w-0 flex-1 truncate">{teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}</span>
                     <span className="text-right">{answer.value}</span>
@@ -1245,7 +1139,7 @@ export default function TvPage() {
               {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">Preparando las respuestas…</p>}
             </div>
           ) : isMobilePilot && phase === "solution" ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-[2rem] px-8 py-8`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-4xl rounded-[2rem] px-8 py-8`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Así respondió cada equipo</h2>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 {test.pilotResponses.map((response) => (
@@ -1258,14 +1152,14 @@ export default function TvPage() {
               {test.pilotResponses.length === 0 && <p className="mt-5 text-center">No se recibieron respuestas de equipos.</p>}
               <div className="mt-8 border-t border-current/15 pt-6">
                 <p className="text-center text-lg font-bold">La respuesta correcta era</p>
-                <p className="mt-3 text-center text-7xl font-black" style={{ color: design.accentColor }}>
+                <p className="mt-3 text-center text-7xl font-black" style={{ color: panelHighlight }}>
                   {test.pilotCorrectOption || "B"}
                   <span className="mt-3 block text-2xl">{test.pilotOptions[test.pilotCorrectOption || "B"]}</span>
                 </p>
               </div>
             </div>
           ) : phase === "answers" && alPieDeLaLetraTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Frases propuestas</h2>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 {answers
@@ -1284,8 +1178,8 @@ export default function TvPage() {
               )}
             </div>
           ) : phase === "test" && laUnionTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-6`}>
-              <article className="rounded-3xl px-6 py-7" style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-6`}>
+              <article className="rounded-3xl px-6 py-7" style={panelStyle}>
                 <h2 className="text-center text-2xl font-black">Letras</h2>
                 <div className="mt-5 grid grid-cols-5 gap-2">
                   {Object.values(test.laUnionLabels.letters).map((letter, index) => (
@@ -1293,7 +1187,7 @@ export default function TvPage() {
                   ))}
                 </div>
               </article>
-              <article className="rounded-3xl px-6 py-7" style={phasePanelStyle}>
+              <article className="rounded-3xl px-6 py-7" style={panelStyle}>
                 <h2 className="text-center text-2xl font-black">Números</h2>
                 <div className="mt-5 grid grid-cols-5 gap-2">
                   {Object.values(test.laUnionLabels.numbers).map((number, index) => (
@@ -1303,7 +1197,7 @@ export default function TvPage() {
               </article>
             </div>
           ) : phase === "answers" && laUnionTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl rounded-3xl px-8 py-8`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-5xl rounded-3xl px-8 py-8`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Relaciones de cada equipo</h2>
               <div className="mt-6 grid gap-4 md:grid-cols-2">
                 {answers.filter((answer) => answer.testId === activeTestId).map((answer) => (
@@ -1324,19 +1218,19 @@ export default function TvPage() {
               )}
             </div>
           ) : phase === "solution" && laUnionTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black">Uniones correctas</h2>
               <div className="mt-6 grid grid-cols-5 gap-3">
                 {Object.entries(laUnionPairs || {}).map(([letter, number]) => (
                   <article key={letter} className="rounded-2xl bg-black/10 p-4 text-center">
                     <p className="text-sm font-black">{test.laUnionLabels.letters[letter as keyof typeof test.laUnionLabels.letters]}</p>
-                    <p className="mt-2 text-3xl font-black" style={{ color: design.accentColor }}>{number ? test.laUnionLabels.numbers[number as keyof typeof test.laUnionLabels.numbers] : "—"}</p>
+                    <p className="mt-2 text-3xl font-black" style={{ color: panelHighlight }}>{number ? test.laUnionLabels.numbers[number as keyof typeof test.laUnionLabels.numbers] : "—"}</p>
                   </article>
                 ))}
               </div>
             </div>
           ) : phase === "test" && elPrecioJustoTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-8 grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-3`}>
+            <div className={`mx-auto mt-8 grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-3`}>
               {test.priceItems.map((item, index) => (
                 <article key={`${item.mediaUrl}-${index}`} className="overflow-hidden rounded-2xl bg-black/10 p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1349,7 +1243,7 @@ export default function TvPage() {
               ))}
             </div>
           ) : phase === "answers" && elPrecioJustoTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Estimaciones recibidas</h2>
               <div className="mt-7 grid gap-3 sm:grid-cols-2">
                 {answers
@@ -1368,9 +1262,9 @@ export default function TvPage() {
               )}
             </div>
           ) : phase === "solution" && elPrecioJustoTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8`} style={panelStyle}>
               <p className="text-center text-lg font-bold">El precio total era</p>
-              <p className="mt-3 text-center text-6xl font-black md:text-8xl" style={{ color: design.accentColor }}>
+              <p className="mt-3 text-center text-6xl font-black md:text-8xl" style={{ color: panelHighlight }}>
                 {test.priceTotal === null
                   ? "—"
                   : new Intl.NumberFormat("es-ES", {
@@ -1393,7 +1287,7 @@ export default function TvPage() {
               </div>
             </div>
           ) : phase === "answers" && orderingTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">
                 Orden de cada equipo
               </h2>
@@ -1420,10 +1314,10 @@ export default function TvPage() {
               )}
             </div>
           ) : phase === "test" && milOjosTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-8 grid max-w-4xl gap-4 text-left md:grid-cols-2`}>
+            <div className={`mx-auto mt-8 grid max-w-4xl gap-4 text-left md:grid-cols-2`}>
               {([milOjosQuestions.first, milOjosQuestions.second] as const).map((question, index) => (
                 <article key={index} className="rounded-2xl bg-black/10 p-5">
-                  <p className="text-sm font-black uppercase tracking-wider" style={{ color: design.accentColor }}>
+                  <p className="text-sm font-black uppercase tracking-wider" style={{ color: panelHighlight }}>
                     Pregunta {index + 1}
                   </p>
                   <p className="mt-2 text-xl font-black md:text-2xl">{question}</p>
@@ -1431,7 +1325,7 @@ export default function TvPage() {
               ))}
             </div>
           ) : phase === "answers" && milOjosTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas recibidas</h2>
               <div className="mt-7 grid gap-4 md:grid-cols-2">
                 {answers.filter((answer) => answer.testId === activeTestId).map((answer) => {
@@ -1453,10 +1347,10 @@ export default function TvPage() {
               </div>
             </div>
           ) : phase === "solution" && milOjosTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 grid max-w-4xl gap-4 text-left md:grid-cols-2`}>
+            <div className={`mx-auto mt-10 grid max-w-4xl gap-4 text-left md:grid-cols-2`}>
               {[milOjosSolutions.first, milOjosSolutions.second].map((solution, index) => (
-                <article key={index} className="rounded-2xl px-6 py-5" style={phasePanelStyle}>
-                  <p className="text-sm font-black uppercase tracking-wider" style={{ color: design.accentColor }}>
+                <article key={index} className="rounded-2xl px-6 py-5" style={panelStyle}>
+                  <p className="text-sm font-black uppercase tracking-wider" style={{ color: panelHighlight }}>
                     Respuesta {index + 1}
                   </p>
                   <p className="mt-2 text-2xl font-black md:text-3xl">{solution}</p>
@@ -1464,7 +1358,7 @@ export default function TvPage() {
               ))}
             </div>
           ) : phase === "answers" && altoElLapizTest ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los participantes</h2>
               <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {answers.filter((answer) => answer.testId === activeTestId).map((answer) => (
@@ -1484,7 +1378,7 @@ export default function TvPage() {
               </div>
             </div>
           ) : phase === "answers" && (whatNextTest || laListaTest) ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">
                 Respuestas de los equipos
               </h2>
@@ -1510,11 +1404,11 @@ export default function TvPage() {
               </div>
             </div>
           ) : phase === "answers" && imageGuess ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 max-w-4xl px-8 py-8 text-left`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-10 max-w-4xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los equipos</h2>
               <ol className="mt-7 space-y-3">
                 {displayedAnswers.map((answer, index) => (
-                  <li key={answer.id} className={`${phaseTransitionClass} flex items-center gap-4 rounded-2xl bg-black/10 px-5 py-4 text-2xl font-black md:text-3xl`}>
+                  <li key={answer.id} className={`flex items-center gap-4 rounded-2xl bg-black/10 px-5 py-4 text-2xl font-black md:text-3xl`}>
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg">{index + 1}</span>
                     <span className="min-w-0 flex-1 truncate">{teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}</span>
                     <span className="text-right">{answer.value}</span>
@@ -1524,7 +1418,7 @@ export default function TvPage() {
               {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">Preparando las respuestas…</p>}
             </div>
           ) : wordChainTest && (phase === "test" || phase === "solution") ? (
-            <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
+            <div key={phase} className={`mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={panelStyle}>
               <WordChainPresentation
                 content={test.content}
                 solution={test.solution}
@@ -1532,7 +1426,7 @@ export default function TvPage() {
               />
             </div>
           ) : orderingTest && phase === "solution" ? (
-            <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
+            <div key={phase} className={`mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={panelStyle}>
               <LetterSequencePresentation
                 value={test.solution}
                 orderingItems={test.orderingItems}
@@ -1540,9 +1434,9 @@ export default function TvPage() {
               />
             </div>
           ) : whatNextTest && phase === "solution" ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12`} style={phasePanelStyle}>
+            <div className={`mx-auto mt-12 max-w-4xl px-8 py-12`} style={panelStyle}>
               <p className="text-2xl font-bold md:text-4xl">La respuesta correcta era</p>
-              <p className="mt-4 text-6xl font-black md:text-8xl" style={{ color: design.accentColor }}>
+              <p className="mt-4 text-6xl font-black md:text-8xl" style={{ color: panelHighlight }}>
                 {correctWhatNextOption || "—"}
               </p>
               {isWhatNextOption(correctWhatNextOption) && (
@@ -1552,21 +1446,22 @@ export default function TvPage() {
               )}
             </div>
           ) : geoGuessrTest && phase === "solution" ? (
-            <div className={`${phaseTransitionClass} mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2`}>
-              <article className="rounded-3xl px-6 py-7 text-center" style={phasePanelStyle}>
-                <p className="text-sm font-black uppercase tracking-wider" style={{ color: design.accentColor }}>Calle · 3 puntos</p>
+            <div className={`mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2`}>
+              <article className="rounded-3xl px-6 py-7 text-center" style={panelStyle}>
+                <p className="text-sm font-black uppercase tracking-wider" style={{ color: panelHighlight }}>Calle · 3 puntos</p>
                 <p className="mt-3 text-3xl font-black md:text-5xl">{geoGuessrAnswers.street || "—"}</p>
               </article>
-              <article className="rounded-3xl px-6 py-7 text-center" style={phasePanelStyle}>
-                <p className="text-sm font-black uppercase tracking-wider" style={{ color: design.accentColor }}>Barrio · 2 puntos</p>
+              <article className="rounded-3xl px-6 py-7 text-center" style={panelStyle}>
+                <p className="text-sm font-black uppercase tracking-wider" style={{ color: panelHighlight }}>Barrio · 2 puntos</p>
                 <p className="mt-3 text-3xl font-black md:text-5xl">{geoGuessrAnswers.neighborhood || "—"}</p>
               </article>
             </div>
           ) : phaseContent && !titleOnlyIntroduction ? (
-            <div key={phase} className={`${phaseTransitionClass} mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={phasePanelStyle}>
+            <div key={phase} className={`mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={panelStyle}>
               {phaseContent}
             </div>
           ) : null}
+          </div>
         </div>
       )}
 

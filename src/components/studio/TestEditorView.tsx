@@ -1,5 +1,6 @@
 import { testParticipationOptions } from "./data";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
+import { contrastInk, presentationBackdrop, presentationBackgroundImage } from "@/lib/contest-look";
 import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
 import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
@@ -84,6 +85,8 @@ type TestEditorViewProps = {
   editingTestParticipationMode: TestParticipationMode;
   editingPresentation: PresentationSettings;
   presentationAccentColor: string;
+  presentationContestColor: string;
+  presentationMotionEnabled: boolean;
   onEditingPresentationChange: (value: PresentationSettings) => void;
   editingTestMediaUrl: string;
   editingWhatNextPreviewUrl: string;
@@ -245,6 +248,8 @@ export function TestEditorView({
   editingTestParticipationMode,
   editingPresentation,
   presentationAccentColor,
+  presentationContestColor,
+  presentationMotionEnabled,
   onEditingPresentationChange,
   editingTestMediaUrl,
   editingWhatNextPreviewUrl,
@@ -276,6 +281,9 @@ export function TestEditorView({
   onDiscard,
 }: TestEditorViewProps) {
   const [presentationReplay, setPresentationReplay] = useState(0);
+  const previewBackground = presentationBackdrop(presentationContestColor, editingPresentation);
+  const previewInk = editingPresentation.backgroundImageUrl ? "#FFFFFF" : contrastInk(previewBackground);
+  const previewAnimation = presentationMotionEnabled && editingPresentation.animation !== "ninguna";
   const imageGuess = imageGuessKind(editingTestName, editingTestMechanicId);
   const movieEmoji = isMovieEmojiTest(editingTestName);
   const laPeruanada = isLaPeruanadaTest(editingTestName);
@@ -385,11 +393,19 @@ export function TestEditorView({
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="space-y-4 rounded-2xl bg-white/70 p-6">
             <h3 className="text-xl font-black">Presentación de la prueba</h3>
+            {!presentationMotionEnabled && <p className="text-xs text-[#50665A]">Las animaciones están desactivadas en Ambientación del concurso.</p>}
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm font-bold">Color del título<input type="color" value={editingPresentation.titleColor || "#F6EEDC"} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, titleColor: event.target.value })} className="ml-4 h-10 w-16 align-middle" /></label>
-              <button type="button" onClick={() => onEditingPresentationChange({ ...editingPresentation, titleColor: "" })} className="text-xs font-bold underline">Usar color del concurso</button>
+              <label className="text-sm font-bold">Color del título<input type="color" value={editingPresentation.titleColor || previewInk} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, titleColor: event.target.value })} className="ml-4 h-10 w-16 align-middle" /></label>
+              <button type="button" onClick={() => onEditingPresentationChange({ ...editingPresentation, titleColor: "" })} className="text-xs font-bold underline">Color automático</button>
             </div>
-            <label className="block text-sm font-bold">Color de fondo<input type="color" value={editingPresentation.backgroundColor} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundColor: event.target.value })} className="ml-4 h-10 w-16 align-middle" /></label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-sm font-bold">Color de fondo
+                <input type="color" value={previewBackground} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundColor: event.target.value, useContestBackground: false })} className="ml-4 h-10 w-16 align-middle" />
+              </label>
+              <button type="button" onClick={() => onEditingPresentationChange({ ...editingPresentation, useContestBackground: !editingPresentation.useContestBackground, backgroundColor: previewBackground })} className="text-xs font-bold underline">
+                {editingPresentation.useContestBackground ? "Fijar un fondo propio" : "Usar fondo del concurso"}
+              </button>
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <label className="text-sm font-bold">
                 Color del degradado
@@ -441,21 +457,21 @@ export function TestEditorView({
                 title={editingTestName}
                 mechanicId={editingTestMechanicId}
                 settings={editingPresentation}
-                animate={editingPresentation.animation !== "ninguna"}
+                animate={previewAnimation}
                 onReplay={() => setPresentationReplay((value) => value + 1)}
               />
             </div>
-            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
+            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: previewBackground, color: previewInk, backgroundImage: presentationBackgroundImage(editingPresentation), backgroundSize: "cover", backgroundPosition: "center" }}>
               <PresentationScenery
                 key={`scenery-${presentationReplay}`}
                 title={editingTestName}
                 mechanicId={editingTestMechanicId}
-                animate={editingPresentation.animation !== "ninguna"}
+                animate={previewAnimation}
                 accentColor={presentationAccentColor}
                 backgroundGradientColor={editingPresentation.backgroundGradientColor}
               />
               <div className="relative min-w-0">
-                <TestPresentationTitle key={presentationReplay} title={editingTestName || "Nombre de la prueba"} mechanicId={editingTestMechanicId} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} accentColor={presentationAccentColor} className="text-3xl" hero />
+                <TestPresentationTitle key={presentationReplay} title={editingTestName || "Nombre de la prueba"} mechanicId={editingTestMechanicId} type="" level="h2" animate={previewAnimation} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor || previewInk} accentColor={presentationAccentColor} className="text-3xl" hero />
               </div>
             </div>
           </div>
