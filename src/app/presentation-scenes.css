@@ -5,7 +5,8 @@
   pointer-events: none;
   color: var(--scenery-accent);
   --scenery-ink: color-mix(in srgb, currentColor 24%, transparent);
-  background: radial-gradient(ellipse at center, var(--scenery-ink), transparent 68%);
+  --scenery-gradient: color-mix(in srgb, var(--scenery-gradient-color, var(--scenery-gradient-default, currentColor)) 24%, transparent);
+  background: radial-gradient(ellipse at center, var(--scenery-gradient), transparent 68%);
 }
 
 .noshe-intro-scenery::before,
@@ -24,8 +25,10 @@
 }
 
 .noshe-intro-scenery[data-scene="curtain"] {
-  background: conic-gradient(from -22deg at 50% 12%, var(--scenery-ink) 44deg, transparent 44deg);
+  background: conic-gradient(from -22deg at 50% 12%, var(--scenery-gradient) 44deg, transparent 44deg);
 }
+
+.noshe-intro-scenery[data-scene="eyes"] { --scenery-gradient-default: transparent; }
 
 .noshe-intro-scenery[data-scene="chain"]::before,
 .noshe-intro-scenery[data-scene="matching"]::before {
@@ -88,12 +91,12 @@
 
 .noshe-intro-scenery[data-scene="translation"]::before {
   inset: 0;
-  background: linear-gradient(115deg, var(--scenery-ink), transparent 36%), linear-gradient(-65deg, var(--scenery-ink), transparent 36%);
+  background: linear-gradient(115deg, var(--scenery-gradient), transparent 36%), linear-gradient(-65deg, var(--scenery-gradient), transparent 36%);
 }
 
 .noshe-intro-scenery[data-scene="spotlight"]::before {
   inset: -18% 0;
-  background: radial-gradient(ellipse 32% 80% at center, var(--scenery-ink), transparent 80%);
+  background: radial-gradient(ellipse 32% 80% at center, var(--scenery-gradient), transparent 80%);
 }
 
 .noshe-intro-scenery[data-scene="steps"]::before {

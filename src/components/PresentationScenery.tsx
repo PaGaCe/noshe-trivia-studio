@@ -8,22 +8,30 @@ type Props = {
   title: string;
   animate: boolean;
   accentColor?: string;
+  backgroundGradientColor?: string;
 };
 
-export function PresentationScenery({ title, animate, accentColor = "#E8BE50" }: Props) {
+export function PresentationScenery({ title, animate, accentColor = "#E8BE50", backgroundGradientColor }: Props) {
   const scene = getPresentationScene(title);
-  if (!scene) return null;
+  if (!scene && !backgroundGradientColor) return null;
 
   return (
     <>
       <div
         aria-hidden="true"
         className={`noshe-intro-scenery${animate ? " noshe-intro-scenery--animate" : ""}`}
-        data-scene={scene}
-        style={{ "--scenery-accent": accentColor } as CSSProperties}
+        data-scene={scene ?? undefined}
+        style={{
+          "--scenery-accent": accentColor,
+          "--scenery-gradient-color": backgroundGradientColor || undefined,
+        } as CSSProperties}
       >
-        <PresentationSetPieces scene={scene} />
-        <PresentationMascot scene={scene} />
+        {scene && (
+          <>
+            <PresentationSetPieces scene={scene} />
+            <PresentationMascot scene={scene} />
+          </>
+        )}
       </div>
       {scene === "curtain" && <TheatreCurtain animate={animate} />}
       {scene === "updown" && <PresentationElevator animate={animate} />}

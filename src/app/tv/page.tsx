@@ -685,7 +685,13 @@ export default function TvPage() {
       style={{ backgroundColor: phase === "introduction" && test?.presentation ? test.presentation.backgroundColor : design.primaryColor, color: mainTextColor, backgroundImage: phase === "introduction" && test?.presentation?.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(test.presentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}
     >
       {status === "live" && phase === "introduction" && test && (
-        <PresentationScenery key={introductionKey} title={test.name} animate={animateIntroduction} accentColor={design.accentColor} />
+        <PresentationScenery
+          key={introductionKey}
+          title={test.name}
+          animate={animateIntroduction}
+          accentColor={design.accentColor}
+          backgroundGradientColor={test.presentation?.backgroundGradientColor}
+        />
       )}
       {playIntroduction && (
         <PresentationPlayback

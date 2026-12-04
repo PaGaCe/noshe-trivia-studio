@@ -376,6 +376,20 @@ export function TestEditorView({
               <button type="button" onClick={() => onEditingPresentationChange({ ...editingPresentation, titleColor: "" })} className="text-xs font-bold underline">Usar color del concurso</button>
             </div>
             <label className="block text-sm font-bold">Color de fondo<input type="color" value={editingPresentation.backgroundColor} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundColor: event.target.value })} className="ml-4 h-10 w-16 align-middle" /></label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-sm font-bold">
+                Color del degradado
+                <input
+                  type="color"
+                  value={editingPresentation.backgroundGradientColor || presentationAccentColor}
+                  onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundGradientColor: event.target.value })}
+                  className="ml-4 h-10 w-16 align-middle"
+                />
+              </label>
+              {editingPresentation.backgroundGradientColor && (
+                <button type="button" onClick={() => onEditingPresentationChange({ ...editingPresentation, backgroundGradientColor: "" })} className="text-xs font-bold underline">Usar degradado original</button>
+              )}
+            </div>
             <label className="block text-sm font-bold">Imagen de fondo<select value={editingPresentation.backgroundImageUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundImageUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin imagen</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("image/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
             <label className="block text-sm font-bold">Animación del título<select value={editingPresentation.animation} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, animation: event.target.value as PresentationSettings["animation"] })} className="mt-2 w-full rounded-xl border p-3"><option value="tematica">Temática</option><option value="rebote">Rebote</option><option value="intercambio">Palabras en movimiento</option><option value="ninguna">Sin animación</option></select></label>
             <label className="block text-sm font-bold">Fuente del título<select value={editingPresentation.font} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, font: event.target.value as PresentationSettings["font"] })} className="mt-2 w-full rounded-xl border p-3">{PRESENTATION_FONTS.map((option) => <option key={option.id} value={option.id} style={{ fontFamily: option.family }}>{option.label}</option>)}</select></label>
@@ -417,7 +431,13 @@ export function TestEditorView({
               />
             </div>
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl p-4 text-center text-white" style={{ backgroundColor: editingPresentation.backgroundColor, backgroundImage: editingPresentation.backgroundImageUrl ? `linear-gradient(#0006,#0006), url(${JSON.stringify(editingPresentation.backgroundImageUrl)})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
-              <PresentationScenery key={`scenery-${presentationReplay}`} title={editingTestName} animate={editingPresentation.animation !== "ninguna"} accentColor={presentationAccentColor} />
+              <PresentationScenery
+                key={`scenery-${presentationReplay}`}
+                title={editingTestName}
+                animate={editingPresentation.animation !== "ninguna"}
+                accentColor={presentationAccentColor}
+                backgroundGradientColor={editingPresentation.backgroundGradientColor}
+              />
               <div className="relative min-w-0">
                 <TestPresentationTitle key={presentationReplay} title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} accentColor={presentationAccentColor} className="text-3xl" hero />
               </div>

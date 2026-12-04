@@ -32,6 +32,7 @@ export const PRESENTATION_FONTS = [
 ] as const;
 export type PresentationSettings = {
   backgroundColor: string;
+  backgroundGradientColor: string;
   backgroundImageUrl: string;
   animation: "tematica" | "rebote" | "intercambio" | "ninguna";
   soundUrl: string;
@@ -45,6 +46,7 @@ export function readPresentationSettings(value: unknown): PresentationSettings {
   const soundUrl = typeof data.soundUrl === "string" ? data.soundUrl : "";
   return {
     backgroundColor: typeof data.backgroundColor === "string" && /^#[0-9a-f]{6}$/i.test(data.backgroundColor) ? data.backgroundColor : "#173F32",
+    backgroundGradientColor: typeof data.backgroundGradientColor === "string" && /^#[0-9a-f]{6}$/i.test(data.backgroundGradientColor) ? data.backgroundGradientColor : "",
     backgroundImageUrl: typeof data.backgroundImageUrl === "string" ? data.backgroundImageUrl : "",
     animation: data.animation === "rebote" || data.animation === "intercambio" || data.animation === "ninguna" ? data.animation : "tematica",
     soundUrl,

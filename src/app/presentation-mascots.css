@@ -30,7 +30,6 @@
 [data-scene="map"] .noshe-intro-mascot--sticker { --mascot-delay: 2.45s; }
 [data-scene="curtain"] .noshe-intro-mascot--sticker { inset-inline-start: 9cqw; }
 
-.noshe-intro-scenery[data-scene="eyes"] { background: none; }
 [data-scene="eyes"] .noshe-intro-mascot--sticker {
   --mascot-height: 29cqh;
   --mascot-delay: .6s;
