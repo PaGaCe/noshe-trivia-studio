@@ -1,16 +1,5 @@
 import type { PresentationSettings } from "./domain";
-import { getPresentationScene, type PresentationScene } from "./presentation-scenes";
-
-const sharedEffects: Partial<Record<PresentationScene, PresentationScene>> = {
-  news: "logo",
-  intruder: "spotlight",
-  riddle: "puzzle",
-  school: "dictionary",
-  drawing: "pencil",
-  mime: "film",
-  silhouette: "suspense",
-  "top-ten": "ordering",
-};
+import { getPresentationScene } from "./presentation-scenes";
 
 export function presentationAudioSource(
   title: string,
@@ -21,5 +10,5 @@ export function presentationAudioSource(
   if (mode === "file") return soundUrl;
 
   const scene = getPresentationScene(title);
-  return scene ? `/audio/presentaciones/${sharedEffects[scene] ?? scene}.mp3` : "";
+  return scene ? `/audio/presentaciones/${scene}.mp3` : "";
 }

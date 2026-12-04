@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
-import { Brain, Mic, Music2 } from "lucide-react";
+import { Mic, Music2 } from "lucide-react";
 import type { PresentationScene } from "@/lib/presentation-scenes";
 import { RoundPresentationSet } from "./RoundPresentationSet";
+import { CatalogPresentationSet } from "./CatalogPresentationSet";
 
 const banknotes = [
   [-46, -23, -32, .03], [-36, 12, 22, .58], [-47, 22, -9, 1.1],
@@ -22,8 +23,6 @@ export function PresentationSetPieces({ scene }: { scene: PresentationScene }) {
           <Music2 className="noshe-set-robot__note noshe-set-robot__note--right" />
         </div>
       );
-    case "puzzle":
-      return <Brain className="noshe-set-brain" strokeWidth={1.2} />;
     case "translation":
       return <span className="noshe-set-south-america" />;
     case "remix":
@@ -49,7 +48,7 @@ export function PresentationSetPieces({ scene }: { scene: PresentationScene }) {
         </div>
       );
     default:
-      return <RoundPresentationSet scene={scene} />;
+      return <><CatalogPresentationSet scene={scene} /><RoundPresentationSet scene={scene} /></>;
   }
 }
 

@@ -1,6 +1,6 @@
 # Sonidos de las presentaciones
 
-Las grabaciones de Freesound indicadas abajo se usan bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) y se han editado para las introducciones. Los efectos y motivos marcados como originales se han creado para esta aplicación.
+Las grabaciones de Freesound y BigSoundBank indicadas abajo se usan bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) y se han editado para las introducciones. Los efectos y motivos marcados como originales se han creado para esta aplicación.
 
 | Archivo | Sonido | Autor y fuente |
 | --- | --- | --- |
@@ -27,3 +27,11 @@ Las grabaciones de Freesound indicadas abajo se usan bajo [CC0 1.0](https://crea
 | `map.mp3` | Giro mecánico del globo | [Ridderick](https://freesound.org/people/Ridderick/sounds/707630/) |
 | `updown.mp3` | Campanilla de ascensor | [T.I.B](https://freesound.org/people/T.I.B/sounds/788698/) |
 | `price.mp3` | Caja registradora de palanca | [clubmydia+](https://freesound.org/people/clubmydia%2B/sounds/584168/) y [Licorne_En_Fer](https://freesound.org/people/Licorne_En_Fer/sounds/772975/) (monedas) |
+| `news.mp3` | Imprenta y golpe de titular | Mezcla original con grabación de [Joseph Sardin](https://bigsoundbank.com/dymo-printing-s1620.html) |
+| `intruder.mp3` | Escáner y aviso de detección | Diseño original |
+| `riddle.mp3` | Sobre de papel y motivo de marimba | Mezcla original con grabación de [Joseph Sardin y Axeline T.](https://bigsoundbank.com/torn-paper-4-s3241.html) |
+| `school.mp3` | Tiza y timbre | Mezcla original con grabación de [LukeUPF](https://freesound.org/people/LukeUPF/sounds/233049/) |
+| `drawing.mp3` | Pinceladas y vibráfono | Mezcla original con grabación de [ssalo](https://freesound.org/people/ssalo/sounds/482891/) |
+| `mime.mp3` | Proyector de 8 mm y piano de cine mudo | Mezcla original con grabación de [Joseph Sardin](https://bigsoundbank.com/8mm-projector-6-s2828.html) |
+| `silhouette.mp3` | Motivo de enfoque y obturador | Mezcla original con grabación de [Kinoton](https://freesound.org/people/Kinoton/sounds/515652/) |
+| `top-ten.mp3` | Diez notas ascendentes y acorde final | Composición original |
