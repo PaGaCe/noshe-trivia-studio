@@ -1,0 +1,212 @@
+import {
+  MULTIPLE_CHOICE_OPTIONS,
+  readMultipleChoiceContent,
+  readTimestampMillis,
+  type LivePhase,
+  type TestMechanicId,
+} from "./domain";
+
+export const DRAWING_TURN_MS = 60_000;
+export const MATH_ROUND_MS = 150_000;
+export const TOP_TEN_SIZE = 10;
+
+type RoundContent = {
+  mechanicId: TestMechanicId;
+  content: string;
+  solution: string;
+  mediaUrl: string;
+  mediaType: string;
+};
+
+export function isPerformanceRound(mechanicId?: TestMechanicId) {
+  return mechanicId === "drawing" || mechanicId === "mime";
+}
+
+export function fixedRoundParticipation(mechanicId: TestMechanicId) {
+  if (isPerformanceRound(mechanicId)) return "oral";
+  if (mechanicId === "multiple_choice" || mechanicId === "silhouette" || mechanicId === "top_ten") return "team";
+  return "";
+}
+
+export function readExactNumber(value: string) {
+  const text = value.trim();
+  if (!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d{1,})$/.test(text)) return null;
+  const number = Number(text.replace(",", "."));
+  return Number.isFinite(number) ? number : null;
+}
+
+export function readPrompts(value: string) {
+  return value.split(/\r?\n/).map((text) => text.trim()).filter(Boolean);
+}
+
+export function readSilhouette(value: string) {
+  try {
+    const data: unknown = JSON.parse(value);
+    const record = asRecord(data);
+    return {
+      silhouetteUrl: readString(record.silhouetteUrl),
+      blurredUrl: readString(record.blurredUrl),
+      solutionUrl: readString(record.solutionUrl),
+    };
+  } catch {
+    return { silhouetteUrl: "", blurredUrl: "", solutionUrl: "" };
+  }
+}
+
+export function normalizeRoundAnswer(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export function readTopTen(value: string) {
+  return readPrompts(value).map((line) => line.split("|").map((name) => name.trim()).filter(Boolean)).filter((names) => names.length > 0);
+}
+
+export function roundContentError(test: RoundContent) {
+  switch (test.mechanicId) {
+    case "multiple_choice": {
+      const { question, answers, images } = readMultipleChoiceContent(test.content);
+      const complete = MULTIPLE_CHOICE_OPTIONS.every((letter) => answers[letter].trim() || images?.[letter]);
+      return complete && question.trim() && MULTIPLE_CHOICE_OPTIONS.some((letter) => letter === test.solution)
+        ? "" : "Escribe la pregunta, completa las cuatro opciones y elige la correcta.";
+    }
+    case "riddle":
+      return (test.content.trim() || (test.mediaUrl && test.mediaType.startsWith("image/"))) && test.solution.trim()
+        ? "" : "Añade el texto o la imagen de la adivinanza y escribe su solución.";
+    case "number":
+      return test.content.trim() && readExactNumber(test.solution) !== null ? "" : "Escribe el problema y su resultado numérico.";
+    case "drawing":
+    case "mime": {
+      const prompts = readPrompts(test.content);
+      return prompts.length && prompts.every((prompt) => prompt.length <= 300)
+        && new Set(prompts.map(normalizeRoundAnswer)).size === prompts.length
+        ? "" : "Añade consignas distintas de hasta 300 caracteres, una por cada equipo.";
+    }
+    case "silhouette": {
+      const images = readSilhouette(test.content);
+      return images.silhouetteUrl && images.blurredUrl && images.solutionUrl && test.solution.trim()
+        ? "" : "Prepara las dos pistas de imagen y escribe la respuesta.";
+    }
+    case "top_ten": {
+      const list = readTopTen(test.solution);
+      const aliases = list.flatMap((names) => [...new Set(names.map(normalizeRoundAnswer).filter(Boolean))]);
+      return test.content.trim() && list.length === TOP_TEN_SIZE && list.every(([name]) => normalizeRoundAnswer(name)) && aliases.length === new Set(aliases).size
+        ? "" : "Añade la temática y diez respuestas distintas. Cada variante debe identificar una sola respuesta.";
+    }
+    default:
+      return "";
+  }
+}
+
+export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: number) {
+  const reveal = phase === "solution";
+  const playing = phase === "test";
+  const solution = reveal ? { solution: test.solution } : {};
+  switch (test.mechanicId) {
+    case "multiple_choice":
+    case "number":
+    case "top_ten":
+      return { content: playing || reveal ? test.content : "", ...solution };
+    case "riddle":
+      return {
+        content: playing || reveal ? test.content : "",
+        ...((playing || reveal) && test.mediaType.startsWith("image/") ? { mediaUrl: test.mediaUrl, mediaType: test.mediaType } : {}),
+        ...solution,
+      };
+    case "silhouette": {
+      const images = readSilhouette(test.content);
+      return {
+        content: "",
+        points: clueIndex === 0 ? 2 : 1,
+        pasitoClueIndex: clueIndex,
+        pasitoClueId: String(clueIndex),
+        mediaType: "image/webp",
+        mediaUrl: reveal ? images.solutionUrl : playing ? (clueIndex === 0 ? images.silhouetteUrl : images.blurredUrl) : "",
+        ...solution,
+      };
+    }
+    case "drawing":
+    case "mime":
+      return { content: "" };
+    default:
+      return null;
+  }
+}
+
+export type TopTenResult = { teamId: string; name: string; hits: number; points: number };
+
+export function readTopTenResults(value: unknown): TopTenResult[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const data = asRecord(entry);
+    return typeof data.teamId === "string" && typeof data.name === "string" && typeof data.hits === "number" && typeof data.points === "number"
+      ? [{ teamId: data.teamId, name: data.name, hits: data.hits, points: data.points }]
+      : [];
+  });
+}
+
+export function rankTopTen(
+  list: string[][],
+  teams: { id: string; name: string }[],
+  answers: { teamId: string | null; value: string }[],
+): TopTenResult[] {
+  const positions = new Map(list.flatMap((names, index) => names.map((name) => [normalizeRoundAnswer(name), index] as const)));
+  const foundByTeam = new Map<string, Set<number>>();
+  for (const answer of answers) {
+    const position = positions.get(normalizeRoundAnswer(answer.value));
+    if (!answer.teamId || position === undefined) continue;
+    const found = foundByTeam.get(answer.teamId) ?? new Set<number>();
+    found.add(position);
+    foundByTeam.set(answer.teamId, found);
+  }
+  const counts = teams.map((team) => ({ teamId: team.id, name: team.name, hits: foundByTeam.get(team.id)?.size ?? 0 }));
+  const best = Math.max(0, ...counts.map(({ hits }) => hits));
+  const tied = counts.filter(({ hits }) => hits === best).length > 1;
+  return counts.map((result) => ({
+    ...result,
+    points: result.hits === TOP_TEN_SIZE ? 3 : result.hits === best && best > 0 ? (tied ? 1 : 2) : 0,
+  })).sort((first, second) => second.hits - first.hits || first.name.localeCompare(second.name, "es"));
+}
+
+export type PerformanceTurn = {
+  id: string;
+  teamId: string;
+  teamName: string;
+  performerUid: string;
+  performerName: string;
+  endsAt: number;
+};
+
+export type PerformanceRound = {
+  teamIds: string[];
+  completed: number;
+  turn: PerformanceTurn | null;
+};
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+function readString(value: unknown) {
+  return typeof value === "string" ? value : "";
+}
+
+export function readPerformanceRound(value: unknown): PerformanceRound | null {
+  const data = asRecord(value);
+  if (!Array.isArray(data.teamIds) || typeof data.completed !== "number") return null;
+  const teamIds = data.teamIds.filter((id): id is string => typeof id === "string");
+  const turn = asRecord(data.turn);
+  const endsAt = readTimestampMillis(turn.endsAt);
+  return {
+    teamIds,
+    completed: data.completed,
+    turn: turn.id && endsAt ? {
+      id: readString(turn.id),
+      teamId: readString(turn.teamId),
+      teamName: readString(turn.teamName),
+      performerUid: readString(turn.performerUid),
+      performerName: readString(turn.performerName),
+      endsAt,
+    } : null,
+  };
+}

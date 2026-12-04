@@ -19,6 +19,9 @@ import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
+import { isPerformanceRound, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
+import { DrawingBoard, TurnCountdown } from "@/components/PerformanceStage";
+import { RoundChoices } from "@/components/RoundChoices";
 import {
   WHAT_NEXT_OPTIONS,
   isAltoElLapizTest,
@@ -41,6 +44,7 @@ import {
   MOBILE_PILOT_TEST_ID,
   orderingLetters,
   readMobilePilotResponses,
+  readMultipleChoiceContent,
   readMilOjosQuestions,
   readMilOjosResponse,
   readMilOjosSolutions,
@@ -223,6 +227,9 @@ export default function TvPage() {
     isLaUnion: boolean;
     laUnionPairs: LaUnionPairs;
     laUnionLabels: ReturnType<typeof readLaUnionLabels>;
+    performance: PerformanceRound | null;
+    topTenResults: TopTenResult[];
+    clueIndex: number;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -307,6 +314,9 @@ export default function TvPage() {
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
           answerDeadline: readTimestampMillis(activeTest.answerDeadline),
+          performance: readPerformanceRound(activeTest.performance),
+          topTenResults: readTopTenResults(activeTest.topTenResults),
+          clueIndex: activeTest.pasitoClueIndex === 1 ? 1 : 0,
           isWhatNext:
             activeTest.isWhatNext === true || isWhatNextTest(activeTest.name || ""),
           whatNextStage:
@@ -559,6 +569,13 @@ export default function TvPage() {
           test.priceTotal,
         );
   const isMobilePilot = test?.isMobilePilot === true;
+  const choiceRound = test?.mechanicId === "multiple_choice";
+  const mathRound = test?.mechanicId === "number";
+  const riddleRound = test?.mechanicId === "riddle";
+  const topTenRound = test?.mechanicId === "top_ten";
+  const silhouetteRound = test?.mechanicId === "silhouette";
+  const performanceRound = isPerformanceRound(test?.mechanicId);
+  const performanceTurn = test?.performance?.turn;
   const answerSecondsRemaining =
     phase === "test" && test?.answerDeadline
       ? Math.max(0, Math.ceil((test.answerDeadline - currentTime) / 1000))
@@ -574,7 +591,7 @@ export default function TvPage() {
   const correctWhatNextOption =
     isWhatNextOption(test?.solution || "") ? test?.solution : null;
   const phaseContent =
-    (milOjosTest && (phase === "test" || phase === "solution"))
+    ((choiceRound || performanceRound || topTenRound || mathRound || riddleRound || milOjosTest) && (phase === "test" || phase === "solution"))
       ? ""
       : (geoGuessrTest && phase === "solution")
         ? ""
@@ -931,8 +948,55 @@ export default function TvPage() {
               className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
               style={{ backgroundColor: design.accentColor, color: "#173F32" }}
             >
-              {test.points} {test.points === 1 ? "punto" : "puntos"}
+              {topTenRound ? "Hasta 3 puntos" : `${test.points} ${test.points === 1 ? "punto" : "puntos"}`}
             </p>
+          )}
+          {choiceRound && (phase === "test" || phase === "solution") && (
+            <div className="mx-auto mt-8 max-w-5xl"><RoundChoices content={readMultipleChoiceContent(test.content)} correct={phase === "solution" ? test.solution : undefined} /></div>
+          )}
+          {(mathRound || riddleRound) && (phase === "solution" || (phase === "test" && Boolean(test.content))) && (
+            <div className="mx-auto mt-8 max-w-4xl rounded-[2rem] p-6 md:p-10" style={{ backgroundColor: softPanelColor }}>
+              {mathRound && phase === "test" && <p className="mb-4 text-sm font-black uppercase tracking-wider">Sin calculadora</p>}
+              {(phase === "solution" ? test.solution : test.content) && (
+                <p className="whitespace-pre-wrap text-2xl font-black md:text-5xl">{phase === "solution" ? test.solution : test.content}</p>
+              )}
+            </div>
+          )}
+          {silhouetteRound && phase === "test" && (
+            <p className="mt-5 text-lg font-black">{test.clueIndex === 0 ? "Pista 1 · Silueta" : "Pista 2 · Imagen borrosa"}</p>
+          )}
+          {performanceRound && phase === "test" && (
+            <section className="mx-auto mt-6 max-w-4xl space-y-3 rounded-[2rem] p-5" style={{ backgroundColor: softPanelColor }}>
+              {performanceTurn ? (
+                <>
+                  <p className="text-xl font-black md:text-3xl">{performanceTurn.teamName} · {performanceTurn.performerName}</p>
+                  <TurnCountdown endsAt={performanceTurn.endsAt} />
+                  {test.mechanicId === "drawing"
+                    ? <div className="mx-auto max-w-[min(100%,72vh)]"><DrawingBoard key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} /></div>
+                    : <p className="font-bold">El equipo adivina la película en voz alta.</p>}
+                </>
+              ) : <p className="text-xl font-black">{test.performance && test.performance.completed === test.performance.teamIds.length ? "Todos los equipos han actuado" : "Preparando el siguiente turno"}</p>}
+            </section>
+          )}
+          {performanceRound && phase === "solution" && (
+            <ol className="mx-auto mt-7 max-w-3xl list-inside list-decimal space-y-2 rounded-[2rem] p-6 text-2xl font-black" style={{ backgroundColor: softPanelColor }}>
+              {readPrompts(test.solution).map((prompt) => <li key={prompt}>{prompt}</li>)}
+            </ol>
+          )}
+          {topTenRound && (phase === "test" || phase === "solution") && (
+            <section className="mx-auto mt-8 max-w-5xl space-y-5 rounded-[2rem] p-6" style={{ backgroundColor: softPanelColor }}>
+              <p className="text-3xl font-black md:text-5xl">{test.content}</p>
+              {phase === "solution" ? (
+                <>
+                  <ol className="grid list-inside list-decimal gap-2 text-start font-bold md:grid-flow-col md:grid-rows-5 md:grid-cols-2 md:text-2xl">
+                    {readTopTen(test.solution).map(([name]) => <li key={name} className="rounded-xl bg-black/10 p-2">{name}</li>)}
+                  </ol>
+                  {test.topTenResults.length > 0 && <ul className="grid gap-2 text-lg font-black sm:grid-cols-2">{test.topTenResults.map((team) => (
+                    <li key={team.teamId} className="rounded-xl bg-[#E8BE50] p-2 text-[#173F32]">{team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}</li>
+                  ))}</ul>}
+                </>
+              ) : <p className="font-bold">Añadid los nombres uno a uno desde el móvil del equipo.</p>}
+            </section>
           )}
           {phase === "test" && altoElLapizTest && (
             <div
@@ -1088,7 +1152,7 @@ export default function TvPage() {
             )
           )}
           {phaseMediaUrl && (
-            <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] bg-black/20 p-3 shadow-2xl">
+            <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] p-3 shadow-2xl" style={{ backgroundColor: silhouetteRound && phase === "test" && test.clueIndex === 0 ? design.accentColor : "#0003" }}>
               {imageGuess || test.mediaType.startsWith("image/") ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />

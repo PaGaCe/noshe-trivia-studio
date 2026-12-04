@@ -48,6 +48,7 @@ import type {
   TestParticipationMode,
 } from "@/components/studio/types";
 import { auth, db, storage } from "@/lib/firebase";
+import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
 import {
   isAltoElLapizTest,
   isCinemaTest,
@@ -315,14 +316,15 @@ export default function HomePage() {
       return false;
     }
 
-    const duration = Number(editingTestDuration);
+    const durationText = editingTestMechanicId === "number" ? "2.5" : isPerformanceRound(editingTestMechanicId) ? "" : editingTestDuration.trim();
+    const duration = Number(durationText);
     const points = Number(editingTestPoints);
 
     if (!editingTestName.trim()) {
       setAuthError("La prueba necesita un nombre.");
       return false;
     }
-    if (editingTestDuration && (!Number.isFinite(duration) || duration < 1)) {
+    if (durationText && (!Number.isFinite(duration) || duration < 1)) {
       setAuthError("La duración debe estar vacía o ser de al menos 1 minuto.");
       return false;
     }
@@ -347,7 +349,7 @@ export default function HomePage() {
       type: editingTestType.trim(),
       mechanicId: editingTestMechanicId,
       description: editingTestDescription.trim(),
-      duration: editingTestDuration.trim(),
+      duration: durationText,
       points,
       content: editingTestContent,
       solution: editingTestSolution,
@@ -382,7 +384,7 @@ export default function HomePage() {
       logoMysteryImageName: editingLogoMysteryImageName,
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
-      participationMode: editingTestParticipationMode || undefined,
+      participationMode: fixedRoundParticipation(editingTestMechanicId) || editingTestParticipationMode || undefined,
       presentation: editingPresentation,
       ...(isOrderingTest(editingTestName, editingTestMechanicId)
         ? { orderingItems: editingOrderingItems }
@@ -1391,6 +1393,7 @@ export default function HomePage() {
           points: test.points,
           content: test.content,
           solution: test.solution,
+          participationMode: test.participationMode || "",
           libraryId: test.libraryId ?? test.id,
           order,
           createdAt: serverTimestamp(),

@@ -20,6 +20,14 @@ import map from "../../public/images/presentaciones/mascotas/geoguessr.webp";
 import updown from "../../public/images/presentaciones/mascotas/uno-arriba-uno-abajo.webp";
 import price from "../../public/images/presentaciones/mascotas/el-precio-justo.webp";
 import matching from "../../public/images/presentaciones/personajes/movimiento/acrobata-lazo.webp";
+import news from "../../public/images/presentaciones/mascotas/fake-news.webp";
+import intruder from "../../public/images/presentaciones/mascotas/among-us.webp";
+import riddle from "../../public/images/presentaciones/mascotas/adivina-adivinanza.webp";
+import school from "../../public/images/presentaciones/mascotas/la-vuelta-al-cole.webp";
+import drawing from "../../public/images/presentaciones/mascotas/a-lo-picasso.webp";
+import mime from "../../public/images/presentaciones/mascotas/cine-para-sordos.webp";
+import silhouette from "../../public/images/presentaciones/mascotas/yo-a-ti-te-conozco.webp";
+import topTen from "../../public/images/presentaciones/mascotas/top-10.webp";
 
 type MascotMotion = "arrive" | "beat" | "bow" | "land" | "lift" | "peek" | "pull" | "search" | "signal" | "study" | "twirl";
 
@@ -49,6 +57,14 @@ const mascots: Partial<Record<PresentationScene, Mascot>> = {
   updown: { src: updown, motion: "lift" },
   price: { src: price, motion: "land" },
   matching: { src: matching, motion: "pull" },
+  news: { src: news, motion: "study" },
+  intruder: { src: intruder, motion: "search" },
+  riddle: { src: riddle, motion: "peek" },
+  school: { src: school, motion: "study" },
+  drawing: { src: drawing, motion: "signal" },
+  mime: { src: mime, motion: "pull" },
+  silhouette: { src: silhouette, motion: "search" },
+  "top-ten": { src: topTen, motion: "lift" },
 };
 
 export function PresentationMascot({ scene }: { scene: PresentationScene }) {

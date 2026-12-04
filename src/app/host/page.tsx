@@ -9,9 +9,11 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   increment,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   Timestamp,
   updateDoc,
@@ -19,6 +21,12 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import {
+  fixedRoundParticipation, isPerformanceRound, MATH_ROUND_MS, projectRound,
+  rankTopTen, readExactNumber, readPerformanceRound, readPrompts, readTopTen,
+  roundContentError, type PerformanceRound,
+} from "@/lib/rounds";
+import { PerformanceControls } from "@/components/PerformanceControls";
 import {
   CINEMA_CLIP_DURATION_MS,
   CINEMA_LETTERS,
@@ -152,6 +160,7 @@ function mobilePilotDataForPhase(
 }
 
 function canActivateTest(test: HostTest) {
+  if (roundContentError(test)) return false;
   const whatNextOptions = readWhatNextOptions(test.content);
   const altoPrompt = readAltoElLapizPrompt(test.content);
   const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
@@ -227,6 +236,15 @@ function publicTestForPhase(
   pasitoClueIndex = 0,
   answerDeadline?: Timestamp,
 ) {
+  const round = projectRound(test, phase, pasitoClueIndex);
+  if (round) return {
+    name: test.name, type: test.type, description: test.description, points: test.points,
+    mechanicId: test.mechanicId,
+    participationMode: fixedRoundParticipation(test.mechanicId) || test.participationMode,
+    ...(test.presentation ? { presentation: test.presentation } : {}),
+    ...(phase === "test" && answerDeadline ? { answerDeadline } : {}),
+    ...round,
+  };
   const movieEmojiTest = isMovieEmojiTest(test.name);
   const orderingTest = isOrderingTest(test.name, test.mechanicId);
   const songGuessTest = isSongGuessTest(test.name, test.mechanicId);
@@ -399,6 +417,8 @@ export default function HostPage() {
   const [activeAnswerDeadline, setActiveAnswerDeadline] = useState(0);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [pasitoClueIndex, setPasitoClueIndex] = useState(0);
+  const [performance, setPerformance] = useState<PerformanceRound | null>(null);
+  const [topTenScored, setTopTenScored] = useState(false);
   const [karaokeStage, setKaraokeStage] = useState(false);
   const [whatNextStage, setWhatNextStage] = useState<WhatNextStage>("preview");
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
@@ -421,6 +441,19 @@ export default function HostPage() {
   const pasitoActive = Boolean(activeTest && isPasitoAPasitoTest(activeTest.name));
   const pasitoClues = activeTest ? readPasitoClues(activeTest.content) : [];
   const pasitoPoints = Math.max(1, 4 - pasitoClueIndex);
+  const topTenActive = activeTest?.mechanicId === "top_ten";
+  const silhouetteActive = activeTest?.mechanicId === "silhouette";
+  const topTenResults = topTenActive && activeTest ? rankTopTen(readTopTen(activeTest.solution), teams, answers.filter((answer) => answer.testId === activeTestId)) : [];
+
+  useEffect(() => {
+    if (!sessionId) return;
+    return onSnapshot(doc(db, "sessions", sessionId), (snapshot) => {
+      const active = snapshot.data()?.activeTestData;
+      setPerformance(readPerformanceRound(active?.performance));
+      setTopTenScored(Array.isArray(active?.topTenResults));
+      if (active?.mechanicId === "silhouette") setPasitoClueIndex(active.pasitoClueIndex === 1 ? 1 : 0);
+    }, () => setError("No se pudo actualizar el estado de la prueba."));
+  }, [sessionId]);
   const priceTotal = activeTest
     ? priceProductsTotal(readPriceProducts(activeTest.content))
     : null;
@@ -600,6 +633,8 @@ export default function HostPage() {
           Boolean(session.activeTestId && session.activeTestId !== MOBILE_PILOT_TEST_ID),
       );
       setActiveTestId(session.activeTestId || "");
+      setPerformance(readPerformanceRound(session.activeTestData?.performance));
+      setTopTenScored(Array.isArray(session.activeTestData?.topTenResults));
       setActivePhase(session.activePhase || null);
       setActiveAnswerDeadline(
         readTimestampMillis(session.activeTestData?.answerDeadline),
@@ -744,6 +779,17 @@ export default function HostPage() {
 
     const test = tests.find((item) => item.id === activeTestId);
     if (!test) return;
+    const performanceTest = isPerformanceRound(test.mechanicId);
+    if (performanceTest && performance && (phase === "introduction" || phase === "test")) return;
+    if (performanceTest && phase === "solution" && (!performance || performance.completed < performance.teamIds.length)) {
+      setError("Completa el turno de todos los equipos antes de mostrar la solución.");
+      return;
+    }
+    if (phase === "test" && performanceTest && readPrompts(test.content).length < teams.length) {
+      setError(`Configura al menos ${teams.length} consignas, una por cada equipo.`);
+      return;
+    }
+    if (activePhase === phase && (performanceTest || test.mechanicId === "top_ten" || test.mechanicId === "silhouette" || test.mechanicId === "number")) return;
     if (phase === "test" && isOrderingTest(test.name, test.mechanicId)) {
       orderingPlaybackUpdateRef.current = null;
     }
@@ -753,15 +799,13 @@ export default function HostPage() {
     const durationMinutes = Number(test.duration);
     const answerDeadline =
       phase === "test" &&
-      test.duration.trim() &&
-      Number.isFinite(durationMinutes) &&
-      durationMinutes >= 1
-        ? Timestamp.fromMillis(Date.now() + durationMinutes * 60_000)
+      !performanceTest && (test.mechanicId === "number" || (test.duration.trim() && Number.isFinite(durationMinutes) && durationMinutes >= 1))
+        ? Timestamp.fromMillis(Date.now() + (test.mechanicId === "number" ? MATH_ROUND_MS : durationMinutes * 60_000))
         : undefined;
     const updated = await updateSession({
       status: "live",
       activePhase: phase,
-      activeTestData: publicTestForPhase(
+      activeTestData: { ...publicTestForPhase(
         test,
         phase,
         "preview",
@@ -769,6 +813,14 @@ export default function HostPage() {
         pasitoClueIndex,
         answerDeadline,
       ),
+        ...(performanceTest && phase === "test" ? {
+          performance: { teamIds: [...teams].sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id)).map((team) => team.id), completed: 0, turn: null },
+        } : {}),
+        ...(performanceTest && phase === "solution" && performance ? {
+          performance: { teamIds: performance.teamIds, completed: performance.completed, turn: null },
+          solution: readPrompts(test.content).slice(0, performance.completed).join("\n"),
+        } : {}),
+      },
       ...(phase === "test" && isOrderingTest(test.name, test.mechanicId)
         ? {
           orderingPlaybackIndex: 0,
@@ -784,7 +836,7 @@ export default function HostPage() {
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
     if (updated) setKaraokeStage(false);
-  }, [activeTestId, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings]);
+  }, [activeTestId, activePhase, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams]);
 
   async function showNextPasitoClue() {
     if (!activeTest || !pasitoActive || activePhase !== "test") return;
@@ -809,6 +861,74 @@ export default function HostPage() {
       ),
     });
     if (updated) setPasitoClueIndex(nextClueIndex);
+  }
+
+  async function showNextSilhouetteClue() {
+    if (!activeTest || !silhouetteActive || activePhase !== "test") return;
+    if (pasitoClueIndex > 0) {
+      await changePhase("solution");
+      return;
+    }
+    await updateSession({
+      activeTestData: publicTestForPhase(activeTest, "test", "preview", false, 1,
+        activeAnswerDeadline ? Timestamp.fromMillis(activeAnswerDeadline) : undefined),
+    });
+  }
+
+  async function applyTopTen() {
+    if (!sessionId || !activeTest || !topTenActive || activePhase !== "solution" || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const responses = await getDocsFromServer(query(collection(db, "sessions", sessionId, "answers"), where("testId", "==", activeTestId)));
+      const results = rankTopTen(readTopTen(activeTest.solution), teams, responses.docs.map((response) => {
+        const data = response.data();
+        return { teamId: typeof data.teamId === "string" ? data.teamId : null, value: typeof data.value === "string" ? data.value : "" };
+      }));
+      const sessionRef = doc(db, "sessions", sessionId);
+      const awardRef = doc(sessionRef, "scores", `top-ten-${activeTestId}`);
+      await runTransaction(db, async (transaction) => {
+        const [session, award] = await Promise.all([transaction.get(sessionRef), transaction.get(awardRef)]);
+        if (session.data()?.activeTestId !== activeTestId || session.data()?.activePhase !== "solution") throw new Error("Vuelve a la solución del Top 10 antes de puntuar.");
+        if (award.exists()) {
+          transaction.update(sessionRef, { "activeTestData.topTenResults": award.data().results });
+          return;
+        }
+        for (const result of results) {
+          if (result.points) transaction.update(doc(sessionRef, "teams", result.teamId), { score: increment(result.points) });
+        }
+        transaction.set(awardRef, { testId: activeTestId, results, assignedBy: userId, createdAt: serverTimestamp() });
+        transaction.update(sessionRef, { "activeTestData.topTenResults": results });
+      });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "No se pudo puntuar el Top 10.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function awardSilhouette(answer: HostAnswer, points: number) {
+    if (!sessionId || !answer.teamId || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const sessionRef = doc(db, "sessions", sessionId);
+      const award = doc(sessionRef, "scores", `silhouette-${answer.testId}-${answer.teamId}`);
+      const response = doc(sessionRef, "answers", answer.id);
+      const team = doc(sessionRef, "teams", answer.teamId);
+      await runTransaction(db, async (transaction) => {
+        const [previous, submitted] = await Promise.all([transaction.get(award), transaction.get(response)]);
+        if (previous.exists()) throw new Error("Este equipo ya ha puntuado en esta prueba.");
+        if (!submitted.exists() || submitted.data().reviewed) throw new Error("Esta respuesta ya está revisada.");
+        transaction.set(award, { testId: answer.testId, teamId: answer.teamId, points, assignedBy: userId, createdAt: serverTimestamp() });
+        transaction.update(response, { reviewed: true, awardedPoints: points });
+        transaction.update(team, { score: increment(points) });
+      });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "No se pudieron asignar los puntos.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function awardPasitoAnswer(answer: HostAnswer) {
@@ -884,6 +1004,11 @@ export default function HostPage() {
 
   async function activateTest(test: HostTest, completingPilot = false) {
     if (!pilotCompleted && !completingPilot) return;
+    if (!canActivateTest(test)) {
+      setError(roundContentError(test) || "Completa el contenido de la prueba antes de activarla.");
+      return;
+    }
+    if (isPerformanceRound(test.mechanicId) && activeTestId === test.id && performance) return;
     if (teams.length === 0 || teams.some((team) => !team.captainUid)) {
       setError("Cada equipo debe tener un anfitrión asignado antes de empezar.");
       return;
@@ -1074,13 +1199,20 @@ export default function HostPage() {
     setError("");
 
     try {
-      await updateDoc(doc(db, "sessions", sessionId, "answers", answer.id), {
-        reviewed: true,
-        awardedPoints: points,
+      const sessionRef = doc(db, "sessions", sessionId);
+      const response = doc(sessionRef, "answers", answer.id);
+      await runTransaction(db, async (transaction) => {
+        const current = await transaction.get(response);
+        if (!current.exists() || current.data().reviewed) return;
+        transaction.update(response, { reviewed: true, awardedPoints: points });
+        if (answer.teamId && points !== 0) {
+          transaction.update(doc(sessionRef, "teams", answer.teamId), { score: increment(points) });
+          transaction.set(doc(sessionRef, "scores", `answer-${answer.id}`), {
+            sessionId, teamId: answer.teamId, testId: answer.testId, points,
+            note: "Revisión manual de una respuesta", assignedBy: userId, createdAt: serverTimestamp(),
+          });
+        }
       });
-      if (answer.teamId && points !== 0) {
-        await assignPoints(answer.teamId, points);
-      }
     } catch (reviewError) {
       console.error(reviewError);
       setError("No se pudo revisar la respuesta.");
@@ -1347,12 +1479,13 @@ export default function HostPage() {
                       </div>
                       <button
                         onClick={() => void activateTest(test)}
-                        disabled={busy || !pilotCompleted || !canActivateTest(test)}
+                        disabled={busy || !pilotCompleted || !canActivateTest(test) || (activeTestId === test.id && isPerformanceRound(test.mechanicId) && Boolean(performance))}
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
                         {!pilotCompleted ? "Tras la piloto" : "Activar"}
                       </button>
                     </div>
+                    {roundContentError(test) && <p className="mt-2 text-xs font-bold text-[#9B4E3D]">{roundContentError(test)}</p>}
                     {test.mediaUrl && (
                       <div className="mt-4 overflow-hidden rounded-xl bg-[#F1EBDD] p-2">
                         {test.mediaType.startsWith("image/") ? (
@@ -1411,13 +1544,35 @@ export default function HostPage() {
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
-                            disabled={busy}
+                            disabled={busy || (isPerformanceRound(test.mechanicId) && (
+                              phase === "solution" ? !performance || performance.completed < performance.teamIds.length : Boolean(performance)
+                            ))}
                             className={`rounded-lg px-3 py-2 text-xs font-bold ${activePhase === phase ? "bg-[#E8BE50] text-[#173F32]" : "bg-white text-[#718176]"}`}
                           >
                             {phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución"}
                           </button>
                         ))}
                         </div>
+                        {isPerformanceRound(test.mechanicId) && activePhase === "test" && performance && (
+                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content)} teams={teams} participants={participants} />
+                        )}
+                        {test.mechanicId === "silhouette" && activePhase === "test" && (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#DCE9DF] p-3">
+                            <p className="text-xs font-bold">{pasitoClueIndex ? "Imagen borrosa · 1 punto" : "Silueta · 2 puntos"}</p>
+                            <button type="button" onClick={() => void showNextSilhouetteClue()} disabled={busy} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
+                              {pasitoClueIndex ? "Mostrar solución" : "Mostrar imagen borrosa"}
+                            </button>
+                          </div>
+                        )}
+                        {test.mechanicId === "top_ten" && activePhase === "solution" && (
+                          <div className="mt-3 space-y-3 rounded-xl bg-[#DCE9DF] p-3 text-sm">
+                            <p className="font-bold">Resultado del Top 10</p>
+                            <ul className="space-y-1">{topTenResults.map((team) => <li key={team.teamId}>{team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}</li>)}</ul>
+                            <button type="button" onClick={() => void applyTopTen()} disabled={busy || topTenScored} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
+                              {topTenScored ? "Puntos publicados" : "Confirmar y publicar puntos"}
+                            </button>
+                          </div>
+                        )}
                         {isWhatNextTest(test.name) && activePhase === "test" && (
                           <div className="mt-3 flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold text-[#718176]">
@@ -1605,6 +1760,11 @@ export default function HostPage() {
                   const isPriceResponse =
                     activeTest !== undefined &&
                     isElPrecioJustoTest(activeTest.name);
+                  const exactChoice = activeTest?.mechanicId === "number" || activeTest?.mechanicId === "multiple_choice";
+                  const exactMatch = activeTest?.mechanicId === "number"
+                    ? readExactNumber(answer.value) !== null && readExactNumber(answer.value) === readExactNumber(activeTest.solution)
+                    : answer.value === activeTest?.solution;
+                  const silhouettePoints = answer.clueIndex === 0 ? 2 : 1;
                   const isPriceWinner =
                     isPriceResponse &&
                     answer.teamId !== null &&
@@ -1624,7 +1784,9 @@ export default function HostPage() {
                         normalizeAltoElLapizAnswer(other.value) ===
                           normalizedResponse,
                     );
-                  const answerPointOptions = isGeoGuessrResponse
+                  const answerPointOptions = silhouetteActive ? [0, silhouettePoints]
+                    : exactChoice ? (exactMatch ? [0, activeTest?.points ?? 1] : [0])
+                    : isGeoGuessrResponse
                     ? [0, 2, 3]
                     : isPriceResponse
                       ? isPriceWinner
@@ -1680,6 +1842,7 @@ export default function HostPage() {
                             : "Fuera del margen aceptado; compara con el resultado exacto."}
                         </p>
                       )}
+                      {silhouetteActive && <p className="mt-2 text-xs font-bold text-[#6F5A20]">Pista {answer.clueIndex + 1} · {silhouettePoints} {silhouettePoints === 1 ? "punto" : "puntos"} si acierta.</p>}
                       {isPriceResponse && (
                         <p className="mt-2 text-xs font-bold text-[#6F5A20]">
                           {Number.isFinite(Number(answer.value)) &&
@@ -1692,10 +1855,10 @@ export default function HostPage() {
                         </p>
                       )}
                     </div>
-                    {!isPilotActive && !answer.reviewed && (
+                    {!isPilotActive && !topTenActive && !answer.reviewed && (
                       <div className="flex gap-2">
                         {answerPointOptions.map((points) => (
-                          <button key={points} onClick={() => isPasitoResponse && points > 0 ? awardPasitoAnswer(answer) : reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                          <button key={points} onClick={() => points > 0 && silhouetteActive ? awardSilhouette(answer, points) : isPasitoResponse && points > 0 ? awardPasitoAnswer(answer) : reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
                             {isAltoResponse
                               ? points === 0
                                 ? "No válida · 0"

@@ -18,6 +18,9 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPerformanceRound, readTopTen, type PerformanceRound } from "@/lib/rounds";
+import { PerformancePlayer } from "@/components/PerformanceStage";
+import { RoundChoices } from "@/components/RoundChoices";
 import {
   WHAT_NEXT_OPTIONS,
   isAltoElLapizTest,
@@ -44,6 +47,7 @@ import {
   MOBILE_PILOT_TEST_ID,
   orderingLetters,
   readMobilePilotResponses,
+  readMultipleChoiceContent,
   readMilOjosQuestions,
   readAltoElLapizPrompt,
   readTestPoints,
@@ -151,6 +155,7 @@ export default function JoinPage() {
     whatNextOptions: WhatNextOptions;
     isMilOjos: boolean;
     milOjosQuestions: MilOjosQuestions;
+    performance: PerformanceRound | null;
   } | null>(null);
   const [activePhase, setActivePhase] = useState<"introduction" | "test" | "answers" | "solution">("introduction");
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
@@ -186,13 +191,20 @@ export default function JoinPage() {
   );
   const altoElLapizActive = activeTest?.isAltoElLapiz === true;
   const laListaActive = activeTest?.isLaLista === true;
+  const topTenActive = activeTest?.mechanicId === "top_ten";
+  const multipleEntries = laListaActive || topTenActive;
+  const choiceRound = activeTest?.mechanicId === "multiple_choice";
+  const mathRound = activeTest?.mechanicId === "number";
+  const silhouetteActive = activeTest?.mechanicId === "silhouette";
+  const performanceRound = isPerformanceRound(activeTest?.mechanicId);
+  const performanceTurn = activeTest?.performance?.turn;
   const whatNextActive = activeTest?.isWhatNext === true;
   const milOjosActive = activeTest?.isMilOjos === true;
   const geoGuessrActive = isGeoGuessrTest(activeTest?.name || "");
   const geoGuessrAnswers = readGeoGuessrAnswers(activeTest?.solution || "");
   const unoArribaUnoAbajoActive = isUnoArribaUnoAbajoTest(activeTest?.name || "");
   const priceGuessActive = isElPrecioJustoTest(activeTest?.name || "");
-  const pasitoAPasitoActive = activeTest?.isPasitoAPasito === true;
+  const clueRound = activeTest?.isPasitoAPasito === true || silhouetteActive;
   const laUnionActive = activeTest?.isLaUnion === true;
   const laUnionPairs = readLaUnionPairs(activeTest?.solution || "");
   const laUnionLabels = activeTest?.laUnionLabels;
@@ -228,6 +240,7 @@ export default function JoinPage() {
     second: "",
   });
   const [answerSent, setAnswerSent] = useState(false);
+  const [topTenEntries, setTopTenEntries] = useState<string[]>([]);
   const [orderingAnswers, setOrderingAnswers] = useState<Record<string, string>>({});
   const orderingAnswer = orderingAnswers[activeTestId] || orderingLetters.join("-");
   const isAnswerReady = milOjosActive
@@ -404,6 +417,7 @@ export default function JoinPage() {
           whatNextOptions: readWhatNextOptions(test.content || ""),
           isMilOjos: isMilOjosTest(test.name || ""),
           milOjosQuestions: readMilOjosQuestions(test.content || ""),
+          performance: readPerformanceRound(test.performance),
         });
         if (loadedTestIdRef.current !== nextTestId) {
           loadedTestIdRef.current = nextTestId;
@@ -415,10 +429,11 @@ export default function JoinPage() {
           );
           setMilOjosAnswers({ first: "", second: "" });
           setAnswerSent(false);
+          setTopTenEntries([]);
           setError("");
           setMessage("");
         } else if (
-          (test.isPasitoAPasito === true ||
+          (test.mechanicId === "silhouette" || test.isPasitoAPasito === true ||
             isPasitoAPasitoTest(test.name || "")) &&
           lastPasitoClueRef.current !==
             (typeof test.pasitoClueIndex === "number"
@@ -521,6 +536,7 @@ export default function JoinPage() {
 
   async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || activePhase !== "test" || participationMode === "oral") return;
     if (whatNextActive && activeTest?.whatNextStage !== "question") {
       setError("Espera a que el presentador muestre las opciones.");
       return;
@@ -530,7 +546,7 @@ export default function JoinPage() {
       Date.now() >= activeTest.answerDeadline
     ) {
       setError(
-        laListaActive
+        multipleEntries
           ? "Se acabó el tiempo. Ya no se pueden añadir palabras."
           : "Se acabó el tiempo para responder a esta prueba.",
       );
@@ -559,7 +575,7 @@ export default function JoinPage() {
         (!milOjosAnswers.first.trim() || !milOjosAnswers.second.trim())) ||
       !sessionId ||
       !auth.currentUser ||
-      (!laListaActive && answerSent) ||
+      (!multipleEntries && answerSent) ||
       (participationMode === "team" && !joinedTeamId)
     ) return;
     if (participationMode === "team" && !isTeamCaptain) {
@@ -593,8 +609,16 @@ export default function JoinPage() {
       setError("Indica una cantidad válida, igual o superior a 0 €.");
       return;
     }
-    if (mobilePilotActive && !isMobilePilotOption(answerValue)) {
+    if ((mobilePilotActive || choiceRound) && !isMobilePilotOption(answerValue)) {
       setError("Elige una opción entre A y D.");
+      return;
+    }
+    if (mathRound && readExactNumber(answerValue) === null) {
+      setError("Escribe un resultado numérico. Puedes usar coma o punto para los decimales.");
+      return;
+    }
+    if (topTenActive && (!normalizeRoundAnswer(answerValue) || topTenEntries.some((entry) => normalizeRoundAnswer(entry) === normalizeRoundAnswer(answerValue)))) {
+      setError("Escribe un nombre que todavía no hayas añadido.");
       return;
     }
 
@@ -609,11 +633,11 @@ export default function JoinPage() {
         value: answerValue,
         submittedAt: serverTimestamp(),
         reviewed: false,
-        ...(pasitoAPasitoActive
+        ...(clueRound
           ? { clueIndex: activeTest?.pasitoClueIndex ?? 0 }
           : {}),
       };
-      if (laListaActive) {
+      if (multipleEntries) {
         await addDoc(
           collection(db, "sessions", sessionId, "answers"),
           answerData,
@@ -629,7 +653,7 @@ export default function JoinPage() {
           ),
           answerData,
         );
-      } else if (pasitoAPasitoActive && joinedTeamId) {
+      } else if (clueRound && joinedTeamId) {
         await setDoc(
           doc(
             db,
@@ -645,13 +669,16 @@ export default function JoinPage() {
           doc(db, "sessions", sessionId, "answers", `${activeTestId}_${joinedTeamId}`),
           answerData,
         );
+      } else if (mathRound || activeTest?.mechanicId === "riddle") {
+        await setDoc(doc(db, "sessions", sessionId, "answers", `${activeTestId}_${auth.currentUser.uid}`), answerData);
       } else {
         await addDoc(collection(db, "sessions", sessionId, "answers"), answerData);
       }
-      if (laListaActive) {
+      if (multipleEntries) {
         setAnswer("");
         setError("");
-        setMessage("Palabra añadida.");
+        if (topTenActive) setTopTenEntries((entries) => [...entries, answerValue]);
+        setMessage(topTenActive ? "Nombre añadido." : "Palabra añadida.");
       } else if (altoElLapizActive) {
         setAnswerSent(true);
         setError("");
@@ -814,7 +841,7 @@ export default function JoinPage() {
         : "noshe-phase-transition";
   const imageGuess = isImageGuessTest(activeTest?.name || "", activeTest?.mechanicId);
   const movieEmojiActive = isMovieEmojiTest(activeTest?.name || "");
-  const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive
+  const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive || silhouetteActive
     ? ""
     : movieEmojiActive
     ? activePhase === "solution"
@@ -1054,7 +1081,7 @@ export default function JoinPage() {
                       : `${activeTest.points} ${activeTest.points === 1 ? "punto" : "puntos"}`}
                   </p>
                 )}
-                {pasitoAPasitoActive && activePhase === "test" && (
+                {clueRound && activePhase === "test" && (
                   <p className="mt-3 text-sm font-black text-[#6F5A20]">
                     Pista {activeTest.pasitoClueIndex + 1} · {activeTest.points} {activeTest.points === 1 ? "punto" : "puntos"} si aciertas
                   </p>
@@ -1110,7 +1137,7 @@ export default function JoinPage() {
                 </span>
               </div>
             )}
-            {laListaActive &&
+            {(multipleEntries || mathRound) &&
               activePhase === "test" &&
               currentTime > 0 &&
               activeTest?.answerDeadline > 0 && (
@@ -1127,6 +1154,9 @@ export default function JoinPage() {
             {!orderingActive &&
               !songGuessActive &&
               !whatNextActive &&
+              !choiceRound &&
+              !performanceRound &&
+              !topTenActive &&
               !milOjosActive &&
               !altoElLapizActive && (
             activePhase === "answers" && mobilePilotActive ? (
@@ -1247,6 +1277,14 @@ export default function JoinPage() {
               </p>
             )}
 
+            {choiceRound && activePhase === "solution" && (
+              <RoundChoices content={readMultipleChoiceContent(activeTest.content)} correct={activeTest.solution} />
+            )}
+            {topTenActive && activePhase === "solution" && (
+              <ol className="list-decimal space-y-1 px-6 py-3 text-sm font-bold">
+                {readTopTen(activeTest.solution).map(([name]) => <li key={name}>{name}</li>)}
+              </ol>
+            )}
             {activePhase === "test" &&
               participationMode !== "oral" &&
               (!whatNextActive || activeTest.whatNextStage === "question") && (
@@ -1260,6 +1298,9 @@ export default function JoinPage() {
                   <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
                     Añade una palabra cada vez. Al llegar a 0:00 se cerrará la ronda.
                   </p>
+                )}
+                {topTenActive && (
+                  <p className="mb-3 rounded-xl bg-white/70 p-3 text-center font-bold">{activeTest.content}</p>
                 )}
                 {songGuessActive && (
                   <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
@@ -1296,7 +1337,9 @@ export default function JoinPage() {
                     Responde desde el móvil de {resolvedCaptainName || "la persona designada como anfitrión"}.
                   </p>
                 )}
-                <label className="block text-xs font-black uppercase tracking-wider text-[#6F5A20]">
+                {choiceRound ? (
+                  <RoundChoices content={readMultipleChoiceContent(activeTest.content)} selected={answer} disabled={answerSent || !isTeamCaptain || responseTimeExpired} onSelect={setAnswer} />
+                ) : <label className="block text-xs font-black uppercase tracking-wider text-[#6F5A20]">
                   {participationMode === "team" ? "Respuesta de tu equipo" : "Tu respuesta"}
                   {mobilePilotActive ? (
                     <p className="mt-2 text-sm font-bold normal-case tracking-normal">
@@ -1345,14 +1388,15 @@ export default function JoinPage() {
                         </button>
                       ))}
                     </div>
-                  ) : altoElLapizActive || laListaActive ? (
+                  ) : altoElLapizActive || multipleEntries ? (
                     <input
                       required
                       type="text"
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
-                      disabled={answerSent || (laListaActive && (responseTimeExpired || !isTeamCaptain))}
-                      placeholder={laListaActive ? "Añade una palabra de la temática..." : `Palabra que empiece por ${activeTest.altoLetter}...`}
+                      disabled={answerSent || (multipleEntries && (responseTimeExpired || !isTeamCaptain))}
+                      maxLength={topTenActive ? 100 : undefined}
+                      placeholder={topTenActive ? "Escribe un nombre…" : laListaActive ? "Añade una palabra de la temática..." : `Palabra que empiece por ${activeTest.altoLetter}...`}
                       className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
                   ) : orderingActive ? (
@@ -1412,6 +1456,8 @@ export default function JoinPage() {
                       placeholder="Escribe un número entero..."
                       className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
+                  ) : mathRound ? (
+                    <input required inputMode="decimal" maxLength={32} value={answer} onChange={(event) => setAnswer(event.target.value)} disabled={answerSent || responseTimeExpired || (participationMode === "team" && !isTeamCaptain)} placeholder="Resultado sin calculadora…" className="mt-2 w-full rounded-xl border p-3 text-sm" />
                   ) : wordChainActive ? (
                     <input
                       required
@@ -1427,6 +1473,7 @@ export default function JoinPage() {
                   ) : (
                     <textarea
                       required
+                      maxLength={silhouetteActive || activeTest.mechanicId === "riddle" ? 500 : undefined}
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
                       disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
@@ -1434,18 +1481,18 @@ export default function JoinPage() {
                       className="mt-2 min-h-24 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
                   )}
-                </label>
+                </label>}
                 <button
                   type="submit"
-                  disabled={busy || (answerSent && !laListaActive) || !isAnswerReady || responseTimeExpired || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                  disabled={busy || (answerSent && !multipleEntries) || !isAnswerReady || responseTimeExpired || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                   className="mt-3 w-full rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                 >
-                  {laListaActive
+                  {multipleEntries
                     ? busy
                       ? "Añadiendo..."
                       : responseTimeExpired
                         ? "Tiempo terminado"
-                        : "+ Añadir palabra"
+                        : topTenActive ? "+ Añadir nombre" : "+ Añadir palabra"
                     : altoElLapizActive
                     ? answerSent
                       ? "Respuesta enviada"
@@ -1456,20 +1503,28 @@ export default function JoinPage() {
                       ? "Respuesta enviada"
                       : busy
                         ? "Enviando..."
-                        : whatNextActive
+                        : whatNextActive || choiceRound
                           ? "Enviar opción"
                           : milOjosActive
                             ? "Enviar las dos respuestas"
                           : "Enviar respuesta"}
                 </button>
-                {(altoElLapizActive || laListaActive) && message && (
+                {(altoElLapizActive || multipleEntries) && message && (
                   <p role="status" className="mt-2 text-center text-xs font-bold text-[#37664B]">
                     {message}
                   </p>
                 )}
+                {topTenActive && topTenEntries.length > 0 && (
+                  <ul aria-label="Nombres enviados" className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
+                    {topTenEntries.map((entry) => <li key={entry} className="rounded-full bg-[#DCE9DF] px-3 py-1">{entry}</li>)}
+                  </ul>
+                )}
               </form>
             )}
-            {activePhase === "test" && participationMode === "oral" && (
+            {activePhase === "test" && performanceTurn && (
+              <PerformancePlayer key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} />
+            )}
+            {activePhase === "test" && participationMode === "oral" && !performanceTurn && (
               <p className="mt-5 rounded-xl bg-white/50 p-3 text-xs font-bold text-[#4C472B]">
                 Esta prueba se responde de forma oral. Espera las indicaciones del presentador.
               </p>

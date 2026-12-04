@@ -34,6 +34,45 @@ service cloud.firestore {
           && session.get('settings', {}).get('allowLateJoin', false) == true);
     }
 
+    function currentPerformanceTurn(sessionId) {
+      let session = sessionDocument(sessionId);
+      let active = session.get('activeTestData', {});
+      let performance = active.get('performance', {});
+      return session.status == 'live' && session.activePhase == 'test'
+        ? performance.get('turn', null)
+        : null;
+    }
+
+    function isCurrentPerformer(sessionId, turnId) {
+      let turn = currentPerformanceTurn(sessionId);
+      return signedIn() && turn is map && turn.id == turnId
+        && turn.performerUid == request.auth.uid && request.time < turn.endsAt
+        && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
+        && get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId == turn.teamId;
+    }
+
+    function roundAnswerIsValid(sessionId, answerId) {
+      let active = sessionDocument(sessionId).get('activeTestData', {});
+      let kind = active.get('mechanicId', '');
+      let answer = request.resource.data;
+      let deadline = active.get('answerDeadline', null);
+      let teamMode = activeParticipationMode(sessionId) == 'team';
+      let singleAnswerId = answer.testId + '_' + (teamMode ? answer.teamId : request.auth.uid);
+      return answer.value is string && answer.value.size() > 0
+        && (deadline == null || request.time < deadline)
+        && (
+          (kind == 'multiple_choice' && teamMode && answer.teamId is string
+            && answerId == singleAnswerId && answer.value in ['A', 'B', 'C', 'D'])
+          || (kind == 'number' && deadline is timestamp && answerId == singleAnswerId
+            && answer.value.size() <= 32 && answer.value.matches('[+-]?([0-9]+([.,][0-9]+)?|[.,][0-9]+)'))
+          || (kind == 'riddle' && answerId == singleAnswerId && answer.value.size() <= 500)
+          || (kind == 'top_ten' && teamMode && answer.teamId is string && answer.value.size() <= 100)
+          || (kind == 'silhouette' && teamMode && answer.teamId is string && answer.value.size() <= 500
+            && answer.clueIndex == active.pasitoClueIndex
+            && answerId == answer.testId + '_p' + active.pasitoClueId + '_' + answer.teamId)
+        );
+    }
+
     match /users/{userId} {
       allow read, write: if isOwner(userId);
     }
@@ -130,6 +169,9 @@ service cloud.firestore {
           )
         )
         && (
+          sessionDocument(sessionId).get('activeTestData', {}).get('mechanicId', '') in ['multiple_choice', 'number', 'riddle', 'top_ten', 'silhouette', 'drawing', 'mime']
+            ? roundAnswerIsValid(sessionId, answerId)
+            : (
           (
             sessionDocument(sessionId).get('activeTestData', {}).get('isMobilePilot', false) == true
             && request.resource.data.teamId != null
@@ -172,9 +214,30 @@ service cloud.firestore {
               )
             )
           )
+          )
         );
       allow update, delete: if signedIn()
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;
+    }
+
+    match /sessions/{sessionId}/performancePrompts/{turnId} {
+      allow get: if isCurrentPerformer(sessionId, turnId) || isOwner(sessionDocument(sessionId).hostId);
+      allow create: if isOwner(sessionDocument(sessionId).hostId)
+        && request.resource.data.keys().hasOnly(['text'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 300;
+    }
+
+    match /sessions/{sessionId}/performanceDrawings/{turnId}/strokes/{strokeId} {
+      allow read: if signedIn() && currentPerformanceTurn(sessionId) is map
+        && currentPerformanceTurn(sessionId).id == turnId;
+      allow create: if isCurrentPerformer(sessionId, turnId)
+        && sessionDocument(sessionId).get('activeTestData', {}).get('mechanicId', '') == 'drawing'
+        && request.resource.data.keys().hasOnly(['path'])
+        && request.resource.data.path is string
+        && request.resource.data.path.size() <= 460
+        && request.resource.data.path.matches('M[0-9]{1,4} [0-9]{1,3}(L[0-9]{1,4} [0-9]{1,3}){1,47}');
     }
 
     match /sessions/{sessionId}/scores/{scoreId} {

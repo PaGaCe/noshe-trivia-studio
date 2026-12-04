@@ -25,6 +25,14 @@ const scenes = {
   "geoguessr": "map",
   "uno arriba uno abajo": "updown",
   "el precio justo": "price",
+  "fake news": "news",
+  "among us": "intruder",
+  "adivina adivinanza": "riddle",
+  "la vuelta al cole": "school",
+  "a lo picasso": "drawing",
+  "cine para sordos": "mime",
+  "yo a ti te conozco": "silhouette",
+  "top 10": "top-ten",
 } as const;
 
 export type PresentationScene = (typeof scenes)[keyof typeof scenes];

@@ -9,7 +9,7 @@
 :is(
   [data-scene="chain"], [data-scene="suspense"], [data-scene="dictionary"], [data-scene="translation"],
   [data-scene="spotlight"], [data-scene="eyes"], [data-scene="karaoke"], [data-scene="matching"], [data-scene="map"],
-  [data-scene="updown"]
+  [data-scene="updown"], [data-scene="riddle"], [data-scene="school"], [data-scene="mime"], [data-scene="silhouette"]
 ) .noshe-intro-mascot--sticker {
   --mascot-entry: 5cqw;
   inset-inline: auto 5cqw;
@@ -17,7 +17,7 @@
 
 :is(
   [data-scene="anagram"], [data-scene="dictionary"], [data-scene="ordering"],
-  [data-scene="puzzle"], [data-scene="updown"]
+  [data-scene="puzzle"], [data-scene="updown"], [data-scene="school"], [data-scene="drawing"], [data-scene="silhouette"]
 ) .noshe-intro-mascot--sticker {
   --mascot-height: min(28cqw, 37cqh);
 }

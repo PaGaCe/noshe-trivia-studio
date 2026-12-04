@@ -2,6 +2,8 @@ import { testParticipationOptions } from "./data";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
+import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
+import { SilhouetteEditor } from "./SilhouetteEditor";
 import { useState } from "react";
 import type { PresentationSettings } from "@/lib/domain";
 import {
@@ -290,6 +292,13 @@ export function TestEditorView({
   const songGuess = isSongGuessTest(editingTestName, editingTestMechanicId);
   const multipleChoice =
     editingTestMechanicId === "multiple_choice";
+  const performance = isPerformanceRound(editingTestMechanicId);
+  const riddle = editingTestMechanicId === "riddle";
+  const mathRound = editingTestMechanicId === "number";
+  const silhouette = editingTestMechanicId === "silhouette";
+  const topTen = editingTestMechanicId === "top_ten";
+  const fixedParticipation = fixedRoundParticipation(editingTestMechanicId);
+  const imageAssets = mediaAssets.filter((asset) => asset.contentType.startsWith("image/"));
   const alPieDeLaLetra = isAlPieDeLaLetraTest(editingTestName);
   const whatNext = isWhatNextTest(editingTestName);
   const chainWords = readWordChainWords(editingTestContent);
@@ -308,7 +317,7 @@ export function TestEditorView({
   const orderingVideoAssets = mediaAssets.filter((asset) =>
     asset.contentType.startsWith("video/"),
   );
-  const availableMediaAssets = songGuess || alPieDeLaLetra
+  const availableMediaAssets = riddle ? imageAssets : songGuess || alPieDeLaLetra
     ? mediaAssets.filter((asset) => asset.contentType.startsWith("audio/"))
     : milOjos
       ? mediaAssets.filter((asset) => asset.contentType.startsWith("video/"))
@@ -501,7 +510,11 @@ export function TestEditorView({
                 ? "Duración de la ronda (minutos, opcional)"
                 : "Duración (minutos, opcional)"}
             </label>
-            {altoElLapiz ? (
+            {performance || mathRound ? (
+              <p className="rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
+                {performance ? "1 minuto por equipo." : "2 minutos y 30 segundos, sin calculadora."}
+              </p>
+            ) : altoElLapiz ? (
               <p className="rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
                 Sin límite de tiempo: cada participante envía una respuesta.
               </p>
@@ -509,6 +522,7 @@ export function TestEditorView({
               <input
                 type="number"
                 min="1"
+                step="any"
                 value={editingTestDuration}
                 placeholder="Sin límite de tiempo"
                 onChange={(event) =>
@@ -517,7 +531,7 @@ export function TestEditorView({
                 className="w-full rounded-xl border p-3 text-sm"
               />
             )}
-            {!altoElLapiz && (
+            {!altoElLapiz && !performance && !mathRound && (
               <p className="mt-1 text-xs text-[#829487]">
                 Si lo dejas vacío, la prueba no tendrá cuenta atrás.
               </p>
@@ -550,7 +564,13 @@ export function TestEditorView({
               Esta prueba puede usar su propia modalidad. Si eliges «Según el
               concurso», se aplicará la configuración general de Participantes.
             </p>
-            {isImageGuessTest(editingTestName, editingTestMechanicId) || orderingTest || altoElLapiz || laLista || whatNext || anagram || cinemaTest || milOjos || pasitoAPasito || elPrecioJusto || laUnion || multipleChoice ? (
+            {fixedParticipation ? (
+              <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
+                {fixedParticipation === "oral"
+                  ? "Por turnos. Una persona actúa y su equipo responde en voz alta."
+                  : "Por equipos. El anfitrión del equipo envía las respuestas desde el móvil."}
+              </p>
+            ) : isImageGuessTest(editingTestName, editingTestMechanicId) || orderingTest || altoElLapiz || laLista || whatNext || anagram || cinemaTest || milOjos || pasitoAPasito || elPrecioJusto || laUnion ? (
               <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
                 {orderingTest
                   ? "👥 Por equipos — cada equipo ordena las cinco letras antes de revelar la combinación correcta."
@@ -620,7 +640,7 @@ export function TestEditorView({
       {testTab === "Contenido" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>
-            <label className="mb-2 block text-sm font-bold">
+            {!silhouette && !performance && !topTen && !mathRound && !riddle && !multipleChoice && <label className="mb-2 block text-sm font-bold">
               {movieEmoji
                 ? "Emoticonos de la película"
                 : laPeruanada
@@ -658,8 +678,21 @@ export function TestEditorView({
                     : imageGuess
                       ? "Frase de la pregunta"
                       : "Pregunta o contenido"}
-            </label>
-            {multipleChoice ? (
+            </label>}
+            {silhouette ? (
+              <SilhouetteEditor key={selectedTest?.id} value={editingTestContent} onChange={onEditingTestContentChange} />
+            ) : performance ? (
+              <label className="block text-sm font-bold">
+                {editingTestMechanicId === "drawing" ? "Palabras o frases para dibujar" : "Películas para representar"}
+                <textarea value={editingTestContent} onChange={(event) => onEditingTestContentChange(event.target.value)} className="mt-2 min-h-28 w-full rounded-xl border p-3 text-sm" />
+                <span className="block text-xs font-normal text-[#37664B]">Una por línea, en orden de turno. Solo la persona elegida verá su consigna en el móvil.</span>
+              </label>
+            ) : topTen || mathRound || riddle ? (
+              <label className="block text-sm font-bold">
+                {topTen ? "Temática del Top 10" : mathRound ? "Problema matemático" : "Texto de la adivinanza"}
+                <textarea value={editingTestContent} onChange={(event) => onEditingTestContentChange(event.target.value)} className="mt-2 min-h-24 w-full rounded-xl border p-3 text-sm" />
+              </label>
+            ) : multipleChoice ? (
               <div className="space-y-3">
                 <label className="block text-xs font-bold text-[#829487]">
                   Pregunta
@@ -679,30 +712,35 @@ export function TestEditorView({
                 </label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {MULTIPLE_CHOICE_OPTIONS.map((option) => (
-                    <label
-                      key={option}
-                      className="text-xs font-bold text-[#829487]"
-                    >
-                      Opción {option}
-                      <input
-                        value={multipleChoiceContent.answers[option]}
-                        onChange={(event) =>
-                          onEditingTestContentChange(
-                            writeMultipleChoiceContent({
-                              ...multipleChoiceContent,
-                              answers: {
-                                ...multipleChoiceContent.answers,
-                                [option]: event.target.value,
-                              },
-                            }),
-                          )
-                        }
-                        placeholder={`Respuesta ${option}`}
-                        className="mt-1 w-full rounded-xl border p-3 text-sm"
-                      />
-                    </label>
+                    <div key={option} className="space-y-2">
+                      <label className="block text-xs font-bold text-[#37664B]">
+                        Opción {option}
+                        <input
+                          value={multipleChoiceContent.answers[option]}
+                          onChange={(event) => onEditingTestContentChange(writeMultipleChoiceContent({
+                            ...multipleChoiceContent,
+                            answers: { ...multipleChoiceContent.answers, [option]: event.target.value },
+                          }))}
+                          placeholder={`Respuesta ${option}`}
+                          className="mt-1 w-full rounded-xl border p-3 text-sm"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-[#37664B]">
+                        Imagen de la opción {option}
+                        <select value={multipleChoiceContent.images?.[option] || ""} onChange={(event) => {
+                          onEditingTestContentChange(writeMultipleChoiceContent({
+                            ...multipleChoiceContent,
+                            images: { A: "", B: "", C: "", D: "", ...multipleChoiceContent.images, [option]: event.target.value },
+                          }));
+                        }} className="mt-1 w-full rounded-xl border p-3 text-sm">
+                          <option value="">Sin imagen</option>
+                          {imageAssets.map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}
+                        </select>
+                      </label>
+                    </div>
                   ))}
                 </div>
+                <button type="button" onClick={onOpenMedia} className="text-xs font-bold underline">Abrir biblioteca multimedia</button>
               </div>
             ) : alPieDeLaLetra ? (
               <div>
@@ -981,7 +1019,7 @@ export function TestEditorView({
               />
             )}
           </div>
-          {!altoElLapiz && !cinemaTest && !elPrecioJusto && (
+          {!altoElLapiz && !cinemaTest && !elPrecioJusto && !performance && (
           <div>
             <label className="mb-2 block text-sm font-bold">
               {movieEmoji
@@ -1025,12 +1063,19 @@ export function TestEditorView({
                   <option
                     key={option}
                     value={option}
-                    disabled={!multipleChoiceContent.answers[option].trim()}
+                    disabled={!multipleChoiceContent.answers[option].trim() && !multipleChoiceContent.images?.[option]}
                   >
-                    {option} — {multipleChoiceContent.answers[option] || "Sin texto"}
+                    {option} — {multipleChoiceContent.answers[option] || "Imagen"}
                   </option>
                 ))}
               </select>
+            ) : topTen ? (
+              <div>
+                <textarea value={editingTestSolution} onChange={(event) => onEditingTestSolutionChange(event.target.value)} rows={10} aria-label="Diez respuestas del Top 10" className="w-full rounded-xl border p-3 text-sm" />
+                <p className="text-xs text-[#37664B]">Diez respuestas en orden, una por línea. Separa las variantes aceptadas con |.</p>
+              </div>
+            ) : mathRound ? (
+              <input inputMode="decimal" value={editingTestSolution} onChange={(event) => onEditingTestSolutionChange(event.target.value)} placeholder="Resultado exacto" className="w-full rounded-xl border p-3 text-sm" />
             ) : unoArribaUnoAbajo ? (
               <input
                 type="number"
@@ -1285,7 +1330,7 @@ export function TestEditorView({
                 </div>
               )}
             </div>
-          ) : !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto ? (
+          ) : !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
             <div>
             <label className="mb-2 block text-sm font-bold">
               {songGuess || alPieDeLaLetra
@@ -1296,7 +1341,7 @@ export function TestEditorView({
                   ? "Vídeo completo"
                 : movieEmoji
                   ? "Portada de la película (solución)"
-                  : "Recurso multimedia"}
+                  : riddle ? "Imagen de la adivinanza" : "Recurso multimedia"}
             </label>
             {whatNext && (
               <p className="mb-3 text-xs text-[#829487]">

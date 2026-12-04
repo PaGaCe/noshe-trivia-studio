@@ -62,6 +62,12 @@ export const TEST_MECHANICS = [
   { id: "image_guess", label: "Adivinar una imagen" },
   { id: "audio_guess", label: "Adivinar con audio" },
   { id: "multiple_choice", label: "Elegir entre cuatro opciones" },
+  { id: "riddle", label: "Adivinanza de texto o imagen" },
+  { id: "number", label: "Respuesta numérica exacta" },
+  { id: "drawing", label: "Dibujo por turnos" },
+  { id: "mime", label: "Mímica por turnos" },
+  { id: "silhouette", label: "Identificar con dos pistas visuales" },
+  { id: "top_ten", label: "Lista de diez respuestas" },
   { id: "ordering", label: "Ordenar respuestas" },
   { id: "matching", label: "Unir respuestas" },
   { id: "custom", label: "Mecánica especializada" },
@@ -79,6 +85,7 @@ export type MultipleChoiceAnswers = Record<MultipleChoiceOption, string>;
 export type MultipleChoiceContent = {
   question: string;
   answers: MultipleChoiceAnswers;
+  images?: MultipleChoiceAnswers;
 };
 
 export function readMultipleChoiceAnswers(value: unknown): MultipleChoiceAnswers {
@@ -111,6 +118,7 @@ export function readMultipleChoiceContent(content: string): MultipleChoiceConten
     return {
       question: typeof data.question === "string" ? data.question : "",
       answers: readMultipleChoiceAnswers(data.answers),
+      images: readMultipleChoiceAnswers(data.images),
     };
   } catch {
     return { question: content, answers: { A: "", B: "", C: "", D: "" } };
