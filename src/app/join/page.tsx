@@ -19,6 +19,8 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPerformanceRound, readTopTen, type PerformanceRound } from "@/lib/rounds";
+import { AdvancedRoundPlayer } from "@/components/AdvancedRoundPlayer";
+import { isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformancePlayer } from "@/components/PerformanceStage";
 import { RoundChoices } from "@/components/RoundChoices";
 import {
@@ -157,6 +159,7 @@ export default function JoinPage() {
     isMilOjos: boolean;
     milOjosQuestions: MilOjosQuestions;
     performance: PerformanceRound | null;
+    advanced: AdvancedState;
   } | null>(null);
   const [activePhase, setActivePhase] = useState<"introduction" | "test" | "answers" | "solution">("introduction");
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
@@ -201,7 +204,8 @@ export default function JoinPage() {
   const performanceTurn = activeTest?.performance?.turn;
   const whatNextActive = activeTest?.isWhatNext === true;
   const milOjosActive = activeTest?.isMilOjos === true;
-  const geoGuessrActive = isGeoGuessrTest(activeTest?.name || "");
+  const advancedRound = isAdvancedRound(activeTest?.mechanicId);
+  const geoGuessrActive = !advancedRound && isGeoGuessrTest(activeTest?.name || "");
   const geoGuessrAnswers = readGeoGuessrAnswers(activeTest?.solution || "");
   const unoArribaUnoAbajoActive = isUnoArribaUnoAbajoTest(activeTest?.name || "");
   const priceGuessActive = isElPrecioJustoTest(activeTest?.name || "");
@@ -420,6 +424,7 @@ export default function JoinPage() {
           isMilOjos: isMilOjosTest(test.name || ""),
           milOjosQuestions: readMilOjosQuestions(test.content || ""),
           performance: readPerformanceRound(test.performance),
+          advanced: test.advanced ?? {},
         });
         if (loadedTestIdRef.current !== nextTestId) {
           loadedTestIdRef.current = nextTestId;
@@ -843,7 +848,7 @@ export default function JoinPage() {
         : "noshe-phase-transition";
   const imageGuess = isImageGuessTest(activeTest?.name || "", activeTest?.mechanicId);
   const movieEmojiActive = isMovieEmojiTest(activeTest?.name || "");
-  const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive || silhouetteActive
+  const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive || silhouetteActive || activeTest?.mechanicId === "hidden_ad"
     ? ""
     : movieEmojiActive
     ? activePhase === "solution"
@@ -1159,6 +1164,7 @@ export default function JoinPage() {
               !whatNextActive &&
               !choiceRound &&
               !performanceRound &&
+              !advancedRound &&
               !topTenActive &&
               !milOjosActive &&
               !altoElLapizActive && (
@@ -1288,7 +1294,18 @@ export default function JoinPage() {
                 {readTopTen(activeTest.solution).map(([name]) => <li key={name}>{name}</li>)}
               </ol>
             )}
+            {advancedRound && activePhase === "test" && (
+              <AdvancedRoundPlayer key={activeTestId + "/" + (joinedTeamId ?? "") + "/" + isTeamCaptain} sessionId={sessionId} testId={activeTestId}
+                kind={activeTest.mechanicId} content={activeTest.content} teamId={joinedTeamId ?? ""} userId={auth.currentUser?.uid || ""}
+                displayName={displayName} captain={Boolean(isTeamCaptain)} expired={responseTimeExpired} state={activeTest.advanced} />
+            )}
+            {advancedRound && activePhase === "solution" && (
+              <div className="mt-4 rounded-xl bg-white/70 p-4 text-center text-sm font-bold">
+                {activeTest.advanced.results?.find(({ teamId }) => teamId === joinedTeamId)?.detail || "La solución se muestra en la TV."}
+              </div>
+            )}
             {activePhase === "test" &&
+              !advancedRound &&
               participationMode !== "oral" &&
               (!whatNextActive || activeTest.whatNextStage === "question") && (
               <form onSubmit={submitAnswer} className="mt-5">
@@ -1525,9 +1542,9 @@ export default function JoinPage() {
               </form>
             )}
             {activePhase === "test" && performanceTurn && (
-              <PerformancePlayer key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} />
+              <PerformancePlayer key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} taboo={activeTest.mechanicId === "taboo"} />
             )}
-            {activePhase === "test" && participationMode === "oral" && !performanceTurn && (
+            {activePhase === "test" && participationMode === "oral" && !performanceTurn && !advancedRound && (
               <p className="mt-5 rounded-xl bg-white/50 p-3 text-xs font-bold text-[#4C472B]">
                 Esta prueba se responde de forma oral. Espera las indicaciones del presentador.
               </p>

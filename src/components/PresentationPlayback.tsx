@@ -8,6 +8,7 @@ import { getPresentationScene, PRESENTATION_WORD_SWAP } from "@/lib/presentation
 
 type Props = {
   title: string;
+  mechanicId?: string;
   settings?: PresentationSettings | null;
   animate: boolean;
   volume?: number;
@@ -15,7 +16,7 @@ type Props = {
   onReplay: () => void;
 };
 
-export function PresentationPlayback({ title, settings, animate, volume = .7, autoPlay = false, onReplay }: Props) {
+export function PresentationPlayback({ title, mechanicId, settings, animate, volume = .7, autoPlay = false, onReplay }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -24,9 +25,9 @@ export function PresentationPlayback({ title, settings, animate, volume = .7, au
   const attempt = useRef(0);
   const soundMode = settings?.soundMode ?? "theme";
   const soundUrl = settings?.soundUrl ?? "";
-  const swapSound = soundMode === "theme" && getPresentationScene(title) === "ordering";
+  const swapSound = soundMode === "theme" && getPresentationScene(title, mechanicId) === "ordering";
   const canSwap = animate && settings?.animation !== "rebote";
-  const source = swapSound && !canSwap ? "" : presentationAudioSource(title, soundMode, soundUrl);
+  const source = swapSound && !canSwap ? "" : presentationAudioSource(title, soundMode, soundUrl, mechanicId);
   const hasSound = Boolean(source);
 
   const playSound = useCallback(async () => {

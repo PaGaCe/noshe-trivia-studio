@@ -27,6 +27,8 @@ import {
   rankTopTen, readExactNumber, readPerformanceRound, readPrompts, readTopTen,
   roundContentError, type PerformanceRound,
 } from "@/lib/rounds";
+import { AdvancedRoundHost } from "@/components/AdvancedRoundHost";
+import { CODE_MS, isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformanceControls } from "@/components/PerformanceControls";
 import {
   CINEMA_CLIP_DURATION_MS,
@@ -162,6 +164,7 @@ function mobilePilotDataForPhase(
 
 function canActivateTest(test: HostTest) {
   if (roundContentError(test)) return false;
+  if (isAdvancedRound(test.mechanicId) || test.mechanicId === "taboo") return true;
   const whatNextOptions = readWhatNextOptions(test.content);
   const altoPrompt = readAltoElLapizPrompt(test.content);
   const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
@@ -419,6 +422,7 @@ export default function HostPage() {
   const [activeAnswerDeadline, setActiveAnswerDeadline] = useState(0);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [pasitoClueIndex, setPasitoClueIndex] = useState(0);
+  const [advanced, setAdvanced] = useState<AdvancedState>({});
   const [performance, setPerformance] = useState<PerformanceRound | null>(null);
   const [topTenScored, setTopTenScored] = useState(false);
   const [karaokeStage, setKaraokeStage] = useState(false);
@@ -464,6 +468,8 @@ export default function HostPage() {
       setPilotCompleted(session.pilotCompleted === true || Boolean(session.activeTestId && session.activeTestId !== MOBILE_PILOT_TEST_ID));
       setIntermissionNextTestId(typeof session.intermissionNextTestId === "string" ? session.intermissionNextTestId : null);
       setPerformance(readPerformanceRound(active?.performance));
+      setAdvanced(active?.advanced ?? {});
+      setActiveAnswerDeadline(readTimestampMillis(active?.answerDeadline));
       setTopTenScored(Array.isArray(active?.topTenResults));
       if (active?.mechanicId === "silhouette") setPasitoClueIndex(active.pasitoClueIndex === 1 ? 1 : 0);
     }, () => setError("No se pudo actualizar el estado de la prueba."));
@@ -649,6 +655,7 @@ export default function HostPage() {
       setActiveTestId(session.activeTestId || "");
       setIntermissionNextTestId(typeof session.intermissionNextTestId === "string" ? session.intermissionNextTestId : null);
       setPerformance(readPerformanceRound(session.activeTestData?.performance));
+      setAdvanced(session.activeTestData?.advanced ?? {});
       setTopTenScored(Array.isArray(session.activeTestData?.topTenResults));
       setActivePhase(session.activePhase || null);
       setActiveAnswerDeadline(
@@ -807,6 +814,12 @@ export default function HostPage() {
     const test = tests.find((item) => item.id === activeTestId);
     if (!test) return;
     const performanceTest = isPerformanceRound(test.mechanicId);
+    const advancedTest = isAdvancedRound(test.mechanicId);
+    if (advancedTest) {
+      if (activePhase === phase || (phase !== "solution" && activePhase !== "introduction")) return;
+      if (phase === "solution" && (activePhase !== "test" ||
+        ((test.mechanicId === "hot_potato" || test.mechanicId === "auction") && advanced.status !== "done"))) return;
+    }
     if (performanceTest && performance && (phase === "introduction" || phase === "test")) return;
     if (performanceTest && phase === "solution" && (!performance || performance.completed < performance.teamIds.length)) {
       setError("Completa el turno de todos los equipos antes de mostrar la solución.");
@@ -826,9 +839,38 @@ export default function HostPage() {
     const durationMinutes = Number(test.duration);
     const answerDeadline =
       phase === "test" &&
-      !performanceTest && (test.mechanicId === "number" || (test.duration.trim() && Number.isFinite(durationMinutes) && durationMinutes >= 1))
-        ? Timestamp.fromMillis(Date.now() + (test.mechanicId === "number" ? MATH_ROUND_MS : durationMinutes * 60_000))
+      !performanceTest && test.mechanicId !== "hot_potato" && test.mechanicId !== "auction" &&
+      (test.mechanicId === "number" || test.mechanicId === "secret_code" || (test.duration.trim() && Number.isFinite(durationMinutes) && durationMinutes >= 1))
+        ? Timestamp.fromMillis(Date.now() + (test.mechanicId === "number" ? MATH_ROUND_MS : test.mechanicId === "secret_code" ? CODE_MS : durationMinutes * 60_000))
         : undefined;
+    if (advancedTest) {
+      if (!sessionId) return;
+      if (test.mechanicId === "hot_potato" && phase === "test" && teams.length < 2) {
+        setError("Se necesitan al menos dos equipos para jugar a la patata caliente.");
+        return;
+      }
+      setBusy(true);
+      setError("");
+      try {
+        const sessionRef = doc(db, "sessions", sessionId);
+        await runTransaction(db, async (transaction) => {
+          const current = (await transaction.get(sessionRef)).data();
+          if (current?.activeTestId !== test.id || current.activePhase !== activePhase || current.status === "finished") return;
+          const state: AdvancedState = current.activeTestData?.advanced ?? {};
+          if (phase === "solution" && (test.mechanicId === "auction" || test.mechanicId === "hot_potato") && state.status !== "done") return;
+          transaction.update(sessionRef, {
+            status: "live", activePhase: phase, updatedAt: new Date().toISOString(),
+            activeTestData: {
+              ...publicTestForPhase(test, phase, "preview", false, 0, answerDeadline),
+              advanced: phase === "solution" ? state : { status: "ready" },
+            },
+          });
+        });
+      } catch {
+        setError("No se pudo actualizar la fase de la prueba.");
+      } finally { setBusy(false); }
+      return;
+    }
     const updated = await updateSession({
       status: "live",
       activePhase: phase,
@@ -845,7 +887,7 @@ export default function HostPage() {
         } : {}),
         ...(performanceTest && phase === "solution" && performance ? {
           performance: { teamIds: performance.teamIds, completed: performance.completed, turn: null },
-          solution: readPrompts(test.content).slice(0, performance.completed).join("\n"),
+          solution: readPrompts(test.content).slice(0, performance.completed).map((prompt) => test.mechanicId === "taboo" ? prompt.split("|")[0].trim() : prompt).join("\n"),
         } : {}),
       },
       ...(phase === "test" && isOrderingTest(test.name, test.mechanicId)
@@ -863,7 +905,7 @@ export default function HostPage() {
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
     if (updated) setKaraokeStage(false);
-  }, [activeTestId, activePhase, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams]);
+  }, [activeTestId, activePhase, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, advanced.status, sessionId]);
 
   async function showNextPasitoClue() {
     if (!activeTest || !pasitoActive || activePhase !== "test") return;
@@ -1035,7 +1077,7 @@ export default function HostPage() {
       setError(roundContentError(test) || "Completa el contenido de la prueba antes de activarla.");
       return;
     }
-    if (isPerformanceRound(test.mechanicId) && activeTestId === test.id && performance) return;
+    if (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && performance) || (isAdvancedRound(test.mechanicId) && activePhase !== "introduction"))) return;
     if (teams.length === 0 || teams.some((team) => !team.captainUid)) {
       setError("Cada equipo debe tener un anfitrión asignado antes de empezar.");
       return;
@@ -1577,7 +1619,7 @@ export default function HostPage() {
                       </div>
                       <button
                         onClick={() => void activateTest(test)}
-                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || !canActivateTest(test) || (activeTestId === test.id && isPerformanceRound(test.mechanicId) && Boolean(performance))}
+                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || !canActivateTest(test) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || (isAdvancedRound(test.mechanicId) && activePhase !== "introduction")))}
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
                         {!pilotCompleted ? "Tras la piloto" : "Activar"}
@@ -1638,11 +1680,14 @@ export default function HostPage() {
                     {activeTestId === test.id && (
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
                         <div className="flex flex-wrap gap-2">
-                        {(["introduction", "test", ...(isImageGuessTest(test.name, test.mechanicId) || isOrderingTest(test.name, test.mechanicId) || isAltoElLapizTest(test.name) || isLaListaTest(test.name) || isAlPieDeLaLetraTest(test.name) || isWhatNextTest(test.name) || isAnagramTest(test.name) || isCinemaTest(test.name) || isMilOjosTest(test.name) || isElPrecioJustoTest(test.name) || isLaUnionTest(test.name, test.mechanicId) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
+                        {(["introduction", "test", ...(!isAdvancedRound(test.mechanicId) && (isImageGuessTest(test.name, test.mechanicId) || isOrderingTest(test.name, test.mechanicId) || isAltoElLapizTest(test.name) || isLaListaTest(test.name) || isAlPieDeLaLetraTest(test.name) || isWhatNextTest(test.name) || isAnagramTest(test.name) || isCinemaTest(test.name) || isMilOjosTest(test.name) || isElPrecioJustoTest(test.name) || isLaUnionTest(test.name, test.mechanicId)) ? ["answers" as const] : []), "solution"] as Phase[]).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
-                            disabled={busy || (isPerformanceRound(test.mechanicId) && (
+                            disabled={busy || (isAdvancedRound(test.mechanicId) && (
+                              phase === activePhase || (phase !== "solution" && activePhase !== "introduction") ||
+                              (phase === "solution" && (activePhase !== "test" || ((test.mechanicId === "auction" || test.mechanicId === "hot_potato") && advanced.status !== "done")))
+                            )) || (isPerformanceRound(test.mechanicId) && (
                               phase === "solution" ? !performance || performance.completed < performance.teamIds.length : Boolean(performance)
                             ))}
                             className={`rounded-lg px-3 py-2 text-xs font-bold ${activePhase === phase ? "bg-[#E8BE50] text-[#173F32]" : "bg-white text-[#718176]"}`}
@@ -1651,6 +1696,11 @@ export default function HostPage() {
                           </button>
                         ))}
                         </div>
+                        {isAdvancedRound(test.mechanicId) && (activePhase === "test" || activePhase === "solution") && (
+                          <AdvancedRoundHost key={test.id} sessionId={sessionId} testId={test.id} kind={test.mechanicId} phase={activePhase}
+                            state={advanced} solution={test.solution} points={test.points} teams={teams} answers={answers.filter((answer) => answer.testId === test.id)}
+                            deadline={activeAnswerDeadline} changePhase={changePhase} />
+                        )}
                         {isPerformanceRound(test.mechanicId) && activePhase === "test" && performance && (
                           <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content)} teams={teams} participants={participants} />
                         )}
@@ -1817,7 +1867,7 @@ export default function HostPage() {
                 </div>
               </section>
             </div>
-            <section className="mt-5 rounded-3xl bg-white/80 p-6">
+            {!isAdvancedRound(activeTest?.mechanicId) && <section className="mt-5 rounded-3xl bg-white/80 p-6">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-black">{isPilotActive ? "Respuestas de la pregunta piloto" : "Respuestas recibidas"}</h2>
@@ -1991,7 +2041,7 @@ export default function HostPage() {
                 })}
                 {activeAnswers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay respuestas para esta prueba.</p>}
               </div>
-            </section>
+            </section>}
           </div>
         )}
 

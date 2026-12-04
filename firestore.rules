@@ -51,6 +51,35 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId == turn.teamId;
     }
 
+    function advancedAnswerIsValid(sessionId, answerId, kind, singleAnswerId) {
+      let active = sessionDocument(sessionId).get('activeTestData', {});
+      let answer = request.resource.data;
+      return answer.keys().hasOnly(['testId', 'teamId', 'authUid', 'participantName', 'roundKind', 'value', 'submittedAt', 'reviewed', 'attempt'])
+        && answer.roundKind == kind && answer.submittedAt == request.time && answer.reviewed == false
+        && answer.participantName is string && answer.participantName.size() <= 160
+        && (
+          (kind == 'secret_code' && active.answerDeadline is timestamp && answer.attempt in ['0', '1', '2', '3', '4']
+            && answerId == singleAnswerId + '_code_' + answer.attempt && answer.value.matches('[0-9]{4}'))
+          || (answerId == singleAnswerId && !answer.keys().hasAny(['attempt']) && (
+            (kind == 'auction' && active.advanced.status == 'ready' && answer.value.matches('([1-9]|[12][0-9]|30)'))
+            || (kind == 'connections' && answer.value.matches('([0-9a-f]{4}-){3}[0-9a-f]{4}'))
+            || (kind == 'geo_pin' && answer.value.matches('-?[0-9]{1,2}[.][0-9]{6},-?[0-9]{1,3}[.][0-9]{6}'))
+            || (kind == 'hidden_ad' && answer.value.size() <= 160)
+          ))
+        );
+    }
+
+    function canReadAdvancedAnswers(sessionId) {
+      let session = sessionDocument(sessionId);
+      let active = session.get('activeTestData', {});
+      return session.status == 'live' && session.activePhase == 'test'
+        && active.get('mechanicId', '') in ['auction', 'connections', 'secret_code', 'hidden_ad', 'geo_pin']
+        && resource.data.testId == session.activeTestId
+        && resource.data.roundKind == active.mechanicId
+        && resource.data.teamId is string
+        && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(resource.data.teamId)).data.captainUid == request.auth.uid;
+    }
+
     function roundAnswerIsValid(sessionId, answerId) {
       let active = sessionDocument(sessionId).get('activeTestData', {});
       let kind = active.get('mechanicId', '');
@@ -61,7 +90,9 @@ service cloud.firestore {
       return answer.value is string && answer.value.size() > 0
         && (deadline == null || request.time < deadline)
         && (
-          (kind == 'multiple_choice' && teamMode && answer.teamId is string
+          (kind in ['auction', 'connections', 'secret_code', 'hidden_ad', 'geo_pin'] && teamMode && answer.teamId is string
+            && advancedAnswerIsValid(sessionId, answerId, kind, singleAnswerId))
+          || (kind == 'multiple_choice' && teamMode && answer.teamId is string
             && answerId == singleAnswerId && answer.value in ['A', 'B', 'C', 'D'])
           || (kind == 'number' && deadline is timestamp && answerId == singleAnswerId
             && answer.value.size() <= 32 && answer.value.matches('[+-]?([0-9]+([.,][0-9]+)?|[.,][0-9]+)'))
@@ -151,7 +182,8 @@ service cloud.firestore {
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
           || (get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'live'
             && get(/databases/$(database)/documents/sessions/$(sessionId)).data.activePhase == 'answers'
-            && resource.data.testId == get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestId));
+            && resource.data.testId == get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestId)
+          || canReadAdvancedAnswers(sessionId));
       allow create: if signedIn()
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'live'
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.activePhase == 'test'
@@ -169,7 +201,7 @@ service cloud.firestore {
           )
         )
         && (
-          sessionDocument(sessionId).get('activeTestData', {}).get('mechanicId', '') in ['multiple_choice', 'number', 'riddle', 'top_ten', 'silhouette', 'drawing', 'mime']
+          sessionDocument(sessionId).get('activeTestData', {}).get('mechanicId', '') in ['multiple_choice', 'number', 'riddle', 'top_ten', 'silhouette', 'drawing', 'mime', 'taboo', 'auction', 'hot_potato', 'connections', 'secret_code', 'hidden_ad', 'geo_pin']
             ? roundAnswerIsValid(sessionId, answerId)
             : (
           (

@@ -35,3 +35,9 @@ Las grabaciones de Freesound y BigSoundBank indicadas abajo se usan bajo [CC0 1.
 | `mime.mp3` | Proyector de 8 mm y piano de cine mudo | Mezcla original con grabación de [Joseph Sardin](https://bigsoundbank.com/8mm-projector-6-s2828.html) |
 | `silhouette.mp3` | Motivo de enfoque y obturador | Mezcla original con grabación de [Kinoton](https://freesound.org/people/Kinoton/sounds/515652/) |
 | `top-ten.mp3` | Diez notas ascendentes y acorde final | Composición original |
+| `taboo.mp3` | Susurro sintetizado, dos golpes secos y campanas | Diseño sonoro original |
+| `auction.mp3` | Mazo de madera sintetizado, tres notas de puja y cierre armónico | Diseño sonoro original |
+| `potato.mp3` | Chisporroteo, percusión acelerada y estallido de caricatura | Diseño sonoro original |
+| `connections.mp3` | Cuatro piezas sonoras que encajan en el acorde final | Diseño sonoro original |
+| `safe.mp3` | Cuatro clics del dial, cerrojo y acorde de apertura | Diseño sonoro original |
+| `advert.mp3` | Sintonización y jingle original de televisión retro | Diseño sonoro original |

@@ -2,6 +2,8 @@ import { testParticipationOptions } from "./data";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
+import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
+import { isAdvancedRound } from "@/lib/advanced-rounds";
 import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
 import { useState } from "react";
@@ -280,7 +282,10 @@ export function TestEditorView({
   const laLista = isLaListaTest(editingTestName);
   const laUnion = isLaUnionTest(editingTestName, editingTestMechanicId);
   const pasitoAPasito = isPasitoAPasitoTest(editingTestName);
-  const geoGuessr = isGeoGuessrTest(editingTestName);
+  const mapRound = editingTestMechanicId === "geo_pin";
+  const advertRound = editingTestMechanicId === "hidden_ad";
+  const advanced = isAdvancedRound(editingTestMechanicId) || editingTestMechanicId === "taboo";
+  const geoGuessr = !advanced && isGeoGuessrTest(editingTestName);
   const unoArribaUnoAbajo = isUnoArribaUnoAbajoTest(editingTestName);
   const elPrecioJusto = isElPrecioJustoTest(editingTestName);
   const milOjos = isMilOjosTest(editingTestName);
@@ -319,9 +324,9 @@ export function TestEditorView({
   );
   const availableMediaAssets = riddle ? imageAssets : songGuess || alPieDeLaLetra
     ? mediaAssets.filter((asset) => asset.contentType.startsWith("audio/"))
-    : milOjos
+    : milOjos || advertRound
       ? mediaAssets.filter((asset) => asset.contentType.startsWith("video/"))
-    : geoGuessr
+    : geoGuessr || mapRound
       ? mediaAssets.filter((asset) => asset.contentType.startsWith("image/"))
     : elPrecioJusto
       ? mediaAssets.filter((asset) => asset.contentType.startsWith("image/"))
@@ -434,6 +439,7 @@ export function TestEditorView({
               <PresentationPlayback
                 key={`${editingTestName}-${editingPresentation.soundMode}-${editingPresentation.soundUrl}-${editingPresentation.animation}`}
                 title={editingTestName}
+                mechanicId={editingTestMechanicId}
                 settings={editingPresentation}
                 animate={editingPresentation.animation !== "ninguna"}
                 onReplay={() => setPresentationReplay((value) => value + 1)}
@@ -443,12 +449,13 @@ export function TestEditorView({
               <PresentationScenery
                 key={`scenery-${presentationReplay}`}
                 title={editingTestName}
+                mechanicId={editingTestMechanicId}
                 animate={editingPresentation.animation !== "ninguna"}
                 accentColor={presentationAccentColor}
                 backgroundGradientColor={editingPresentation.backgroundGradientColor}
               />
               <div className="relative min-w-0">
-                <TestPresentationTitle key={presentationReplay} title={editingTestName || "Nombre de la prueba"} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} accentColor={presentationAccentColor} className="text-3xl" hero />
+                <TestPresentationTitle key={presentationReplay} title={editingTestName || "Nombre de la prueba"} mechanicId={editingTestMechanicId} type="" level="h2" animate={editingPresentation.animation !== "ninguna"} animation={editingPresentation.animation} font={editingPresentation.font} fontSize={editingPresentation.fontSize} titleColor={editingPresentation.titleColor} accentColor={presentationAccentColor} className="text-3xl" hero />
               </div>
             </div>
           </div>
@@ -510,9 +517,10 @@ export function TestEditorView({
                 ? "Duración de la ronda (minutos, opcional)"
                 : "Duración (minutos, opcional)"}
             </label>
-            {performance || mathRound ? (
+            {performance || mathRound || ["secret_code", "auction", "hot_potato"].includes(editingTestMechanicId) ? (
               <p className="rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
-                {performance ? "1 minuto por equipo." : "2 minutos y 30 segundos, sin calculadora."}
+                {performance ? "1 minuto por equipo." : mathRound ? "2 minutos y 30 segundos, sin calculadora." :
+                  editingTestMechanicId === "secret_code" ? "90 segundos." : editingTestMechanicId === "auction" ? "30 segundos desde que se inicia el reto." : "Cuenta atrás oculta de 25 a 50 segundos."}
               </p>
             ) : altoElLapiz ? (
               <p className="rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
@@ -531,7 +539,7 @@ export function TestEditorView({
                 className="w-full rounded-xl border p-3 text-sm"
               />
             )}
-            {!altoElLapiz && !performance && !mathRound && (
+            {!altoElLapiz && !performance && !mathRound && !["secret_code", "auction", "hot_potato"].includes(editingTestMechanicId) && (
               <p className="mt-1 text-xs text-[#829487]">
                 Si lo dejas vacío, la prueba no tendrá cuenta atrás.
               </p>
@@ -640,7 +648,7 @@ export function TestEditorView({
       {testTab === "Contenido" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>
-            {!silhouette && !performance && !topTen && !mathRound && !riddle && !multipleChoice && <label className="mb-2 block text-sm font-bold">
+            {!advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !multipleChoice && <label className="mb-2 block text-sm font-bold">
               {movieEmoji
                 ? "Emoticonos de la película"
                 : laPeruanada
@@ -681,6 +689,9 @@ export function TestEditorView({
             </label>}
             {silhouette ? (
               <SilhouetteEditor key={selectedTest?.id} value={editingTestContent} onChange={onEditingTestContentChange} />
+            ) : advanced ? (
+              <AdvancedRoundEditor kind={editingTestMechanicId} content={editingTestContent} solution={editingTestSolution}
+                setContent={onEditingTestContentChange} setSolution={onEditingTestSolutionChange} />
             ) : performance ? (
               <label className="block text-sm font-bold">
                 {editingTestMechanicId === "drawing" ? "Palabras o frases para dibujar" : "Películas para representar"}
@@ -1019,7 +1030,7 @@ export function TestEditorView({
               />
             )}
           </div>
-          {!altoElLapiz && !cinemaTest && !elPrecioJusto && !performance && (
+          {!advanced && !altoElLapiz && !cinemaTest && !elPrecioJusto && !performance && (
           <div>
             <label className="mb-2 block text-sm font-bold">
               {movieEmoji
@@ -1090,6 +1101,11 @@ export function TestEditorView({
               />
             ) : geoGuessr ? (
               <div className="grid gap-3">
+                <button type="button" className="justify-self-start rounded-xl bg-[#173F32] px-4 py-2 text-sm font-bold text-white" onClick={() => {
+                  onEditingTestMechanicIdChange("geo_pin");
+                  onEditingTestContentChange([geoGuessrAnswers.street, geoGuessrAnswers.neighborhood].filter(Boolean).join(" · "));
+                  onEditingTestSolutionChange("");
+                }}>Convertir a respuesta en el mapa</button>
                 <label className="text-xs font-bold text-[#829487]">
                   Calle (3 puntos)
                   <input
@@ -1330,7 +1346,7 @@ export function TestEditorView({
                 </div>
               )}
             </div>
-          ) : !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
+          ) : (!advanced || mapRound || advertRound) && !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
             <div>
             <label className="mb-2 block text-sm font-bold">
               {songGuess || alPieDeLaLetra
@@ -1341,7 +1357,7 @@ export function TestEditorView({
                   ? "Vídeo completo"
                 : movieEmoji
                   ? "Portada de la película (solución)"
-                  : riddle ? "Imagen de la adivinanza" : "Recurso multimedia"}
+                  : riddle ? "Imagen de la adivinanza" : mapRound ? "Foto del lugar" : advertRound ? "Vídeo del anuncio editado" : "Recurso multimedia"}
             </label>
             {whatNext && (
               <p className="mb-3 text-xs text-[#829487]">

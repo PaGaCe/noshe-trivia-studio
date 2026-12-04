@@ -22,6 +22,8 @@ import { LetterSequencePresentation } from "@/components/LetterSequencePresentat
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
 import { isPerformanceRound, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
+import { AdvancedRoundScreen } from "@/components/AdvancedRoundScreen";
+import { isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
 import { DrawingBoard, TurnCountdown } from "@/components/PerformanceStage";
 import { RoundChoices } from "@/components/RoundChoices";
 import {
@@ -232,6 +234,7 @@ export default function TvPage() {
     laUnionPairs: LaUnionPairs;
     laUnionLabels: ReturnType<typeof readLaUnionLabels>;
     performance: PerformanceRound | null;
+    advanced: AdvancedState;
     topTenResults: TopTenResult[];
     clueIndex: number;
   } | null>(null);
@@ -321,6 +324,7 @@ export default function TvPage() {
           altoTheme: altoPrompt.theme,
           answerDeadline: readTimestampMillis(activeTest.answerDeadline),
           performance: readPerformanceRound(activeTest.performance),
+          advanced: activeTest.advanced ?? {},
           topTenResults: readTopTenResults(activeTest.topTenResults),
           clueIndex: activeTest.pasitoClueIndex === 1 ? 1 : 0,
           isWhatNext:
@@ -550,7 +554,7 @@ export default function TvPage() {
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
   const imageGuess = isImageGuessTest(test?.name || "", test?.mechanicId);
   const motherEyesIntroduction = phase === "introduction" && isMotherEyesTitle(test?.name || "");
-  const titleOnlyIntroduction = phase === "introduction" && Boolean(getPresentationScene(test?.name || ""));
+  const titleOnlyIntroduction = phase === "introduction" && Boolean(getPresentationScene(test?.name || "", test?.mechanicId));
   const movieEmojiTest = isMovieEmojiTest(test?.name || "");
   const wordChainTest = isWordChainTest(test?.name || "");
   const orderingTest = isOrderingTest(test?.name || "", test?.mechanicId);
@@ -562,7 +566,8 @@ export default function TvPage() {
   const songGuessTest = isSongGuessTest(test?.name || "", test?.mechanicId);
   const alPieDeLaLetraTest = test?.isAlPieDeLaLetra === true;
   const milOjosTest = test?.isMilOjos === true;
-  const geoGuessrTest = isGeoGuessrTest(test?.name || "");
+  const advancedRound = isAdvancedRound(test?.mechanicId);
+  const geoGuessrTest = !advancedRound && isGeoGuessrTest(test?.name || "");
   const geoGuessrAnswers = readGeoGuessrAnswers(test?.solution || "");
   const elPrecioJustoTest = test?.isElPrecioJusto === true;
   const laUnionTest = test?.isLaUnion === true;
@@ -597,7 +602,7 @@ export default function TvPage() {
   const correctWhatNextOption =
     isWhatNextOption(test?.solution || "") ? test?.solution : null;
   const phaseContent =
-    ((choiceRound || performanceRound || topTenRound || mathRound || riddleRound || milOjosTest) && (phase === "test" || phase === "solution"))
+    ((advancedRound || choiceRound || performanceRound || topTenRound || mathRound || riddleRound || milOjosTest) && (phase === "test" || phase === "solution"))
       ? ""
       : (geoGuessrTest && phase === "solution")
         ? ""
@@ -610,7 +615,7 @@ export default function TvPage() {
       : phase === "test"
         ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.name || "") : "")
         : test?.description;
-  const phaseMediaUrl = orderingTest || whatNextTest
+  const phaseMediaUrl = orderingTest || whatNextTest || (test?.mechanicId === "geo_pin" && phase === "solution")
     ? ""
     : milOjosTest
       ? phase === "test"
@@ -717,6 +722,7 @@ export default function TvPage() {
         <PresentationScenery
           key={introductionKey}
           title={test.name}
+          mechanicId={test.mechanicId}
           animate={animateIntroduction}
           accentColor={design.accentColor}
           backgroundGradientColor={test.presentation?.backgroundGradientColor}
@@ -726,6 +732,7 @@ export default function TvPage() {
         <PresentationPlayback
           key={`${sessionId}-${activeTestId}-audio`}
           title={test.name}
+          mechanicId={test.mechanicId}
           settings={test.presentation}
           animate={animateIntroduction}
           volume={mediaVolume}
@@ -924,6 +931,7 @@ export default function TvPage() {
           <TestPresentationTitle
             key={phase === "introduction" ? introductionKey : `${activeTestId}-${phase || "pending"}`}
             title={test.name}
+            mechanicId={test.mechanicId}
             type={test.type}
             level="h1"
             animate={phase === "introduction" ? animateIntroduction : Boolean(phaseTransitionClass)}
@@ -962,6 +970,10 @@ export default function TvPage() {
             >
               {topTenRound ? "Hasta 3 puntos" : `${test.points} ${test.points === 1 ? "punto" : "puntos"}`}
             </p>
+          )}
+          {advancedRound && (phase === "test" || phase === "solution") && (
+            <AdvancedRoundScreen key={phase} kind={test.mechanicId} content={test.content} solution={test.solution}
+              state={test.advanced} reveal={phase === "solution"} teams={teams} />
           )}
           {choiceRound && (phase === "test" || phase === "solution") && (
             <div className="mx-auto mt-8 max-w-5xl"><RoundChoices content={readMultipleChoiceContent(test.content)} correct={phase === "solution" ? test.solution : undefined} /></div>
@@ -1182,7 +1194,7 @@ export default function TvPage() {
                       muted={mediaMuted}
                     />
               ) : (
-                <video ref={(element) => { mediaRef.current = element; }} controls className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={phaseMediaUrl} muted={mediaMuted} />
+                <video ref={(element) => { mediaRef.current = element; }} controls playsInline autoPlay={test.mechanicId === "hidden_ad"} className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={phaseMediaUrl} muted={mediaMuted} />
               )}
             </div>
           )}

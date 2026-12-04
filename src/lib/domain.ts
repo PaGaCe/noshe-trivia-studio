@@ -70,6 +70,13 @@ export const TEST_MECHANICS = [
   { id: "top_ten", label: "Lista de diez respuestas" },
   { id: "ordering", label: "Ordenar respuestas" },
   { id: "matching", label: "Unir respuestas" },
+  { id: "taboo", label: "Tabú por turnos" },
+  { id: "auction", label: "Subasta por equipos" },
+  { id: "hot_potato", label: "Patata caliente por turnos" },
+  { id: "connections", label: "Agrupar dieciséis palabras" },
+  { id: "secret_code", label: "Resolver un código secreto" },
+  { id: "hidden_ad", label: "Identificar un anuncio" },
+  { id: "geo_pin", label: "Marcar una ubicación en el mapa" },
   { id: "custom", label: "Mecánica especializada" },
 ] as const;
 

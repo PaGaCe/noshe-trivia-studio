@@ -6,6 +6,8 @@ import {
   type TestMechanicId,
 } from "./domain";
 
+import { advancedContentError, isAdvancedRound, projectAdvancedRound } from "./advanced-rounds";
+
 export const DRAWING_TURN_MS = 60_000;
 export const MATH_ROUND_MS = 150_000;
 export const TOP_TEN_SIZE = 10;
@@ -19,11 +21,12 @@ type RoundContent = {
 };
 
 export function isPerformanceRound(mechanicId?: TestMechanicId) {
-  return mechanicId === "drawing" || mechanicId === "mime";
+  return mechanicId === "drawing" || mechanicId === "mime" || mechanicId === "taboo";
 }
 
 export function fixedRoundParticipation(mechanicId: TestMechanicId) {
-  if (isPerformanceRound(mechanicId)) return "oral";
+  if (isPerformanceRound(mechanicId) || mechanicId === "hot_potato") return "oral";
+  if (isAdvancedRound(mechanicId)) return "team";
   if (mechanicId === "multiple_choice" || mechanicId === "silhouette" || mechanicId === "top_ten") return "team";
   return "";
 }
@@ -63,6 +66,7 @@ export function readTopTen(value: string) {
 }
 
 export function roundContentError(test: RoundContent) {
+  if (isAdvancedRound(test.mechanicId) || test.mechanicId === "taboo") return advancedContentError(test);
   switch (test.mechanicId) {
     case "multiple_choice": {
       const { question, answers, images } = readMultipleChoiceContent(test.content);
@@ -99,6 +103,7 @@ export function roundContentError(test: RoundContent) {
 }
 
 export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: number) {
+  if (isAdvancedRound(test.mechanicId)) return projectAdvancedRound(test, phase);
   const reveal = phase === "solution";
   const playing = phase === "test";
   const solution = reveal ? { solution: test.solution } : {};
@@ -127,6 +132,7 @@ export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: nu
     }
     case "drawing":
     case "mime":
+    case "taboo":
       return { content: "" };
     default:
       return null;

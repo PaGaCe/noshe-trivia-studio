@@ -186,7 +186,7 @@ function DrawingWorkspace({ sessionId, turn, prompt }: { sessionId: string; turn
   );
 }
 
-export function PerformancePlayer({ sessionId, turn, userId, drawing }: { sessionId: string; turn: PerformanceTurn; userId: string; drawing: boolean }) {
+export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo }: { sessionId: string; turn: PerformanceTurn; userId: string; drawing: boolean; taboo?: boolean }) {
   const [prompt, setPrompt] = useState("");
   const [failed, setFailed] = useState(false);
   const seconds = useRemaining(turn.endsAt);
@@ -212,9 +212,16 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing }: { sessio
       <TurnCountdown endsAt={turn.endsAt} />
       {!stillPlaying ? <p>Se acabó el turno.</p> : performer ? (
         <>
-          <p className="font-black">{drawing ? "Dibuja" : "Representa con mímica"}: {prompt || (failed ? "No se pudo cargar la consigna." : "Cargando…")}</p>
+          {taboo && prompt ? (
+            <div className="rounded-2xl bg-[#F6EEDC] p-4 text-[#173F32]">
+              <p className="text-sm font-bold">Describe esta palabra</p>
+              <p className="mt-1 text-2xl font-black">{prompt.split("|")[0].trim()}</p>
+              <p className="mt-3 text-sm font-bold">Palabras prohibidas</p>
+              <ul className="mt-1 flex flex-wrap gap-2">{prompt.split("|").slice(1).map((word) => <li key={word} className="rounded-full bg-[#FBE5DF] px-2 py-1 font-black">{word.trim()}</li>)}</ul>
+            </div>
+          ) : <p className="font-black">{drawing ? "Dibuja" : taboo ? "Describe" : "Representa con mímica"}: {prompt || (failed ? "No se pudo cargar la consigna." : "Cargando…")}</p>}
         </>
-      ) : <p>{turn.performerName} {drawing ? "dibuja en la pantalla" : "hace la mímica"}. Su equipo responde en voz alta.</p>}
+      ) : <p>{turn.performerName} {drawing ? "dibuja en la pantalla" : taboo ? "explica una palabra" : "hace la mímica"}. Su equipo responde en voz alta.</p>}
     </div>
   );
 }

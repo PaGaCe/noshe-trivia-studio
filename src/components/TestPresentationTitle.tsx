@@ -38,6 +38,7 @@ type TestPresentationTitleProps = {
   className: string;
   hero?: boolean;
   accentColor?: string;
+  mechanicId?: string;
   animation?: "tematica" | "rebote" | "intercambio" | "ninguna";
   font?: PresentationSettings["font"];
   fontSize?: number;
@@ -155,6 +156,7 @@ export function TestPresentationTitle({
   className,
   hero = false,
   accentColor = "#E8BE50",
+  mechanicId,
   animation = "tematica",
   font = "sistema",
   fontSize = 100,
@@ -165,7 +167,7 @@ export function TestPresentationTitle({
   const ThemeIcon = theme.icon;
   const motherEyes = hero && isMotherEyesTitle(title);
   const chainTitle = hero && isWordChainTest(title) && (animation === "tematica" || animation === "ninguna");
-  const scene = hero ? getPresentationScene(title) : null;
+  const scene = hero ? getPresentationScene(title, mechanicId) : null;
   const themedScene = scene && !["eyes", "curtain", "chain"].includes(scene) && (animation === "tematica" || animation === "ninguna");
   const eyesWord = motherEyes ? /\bojos\b/i.exec(title) : null;
 

@@ -33,11 +33,24 @@ const scenes = {
   "cine para sordos": "mime",
   "yo a ti te conozco": "silhouette",
   "top 10": "top-ten",
+  "tabu": "taboo",
+  "la subasta": "auction",
+  "la patata caliente": "potato",
+  "la conexion oculta": "connections",
+  "el codigo secreto": "safe",
+  "publicidad encubierta": "advert",
 } as const;
 
 export type PresentationScene = (typeof scenes)[keyof typeof scenes];
 
-export function getPresentationScene(title: string): PresentationScene | null {
+const mechanicScenes: Record<string, PresentationScene> = {
+  taboo: "taboo", auction: "auction", hot_potato: "potato", connections: "connections",
+  secret_code: "safe", hidden_ad: "advert", geo_pin: "map",
+};
+
+export function getPresentationScene(title: string, mechanicId?: string): PresentationScene | null {
+  const mechanicScene = mechanicId && mechanicScenes[mechanicId];
+  if (mechanicScene) return mechanicScene;
   const key = title.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
   return Object.prototype.hasOwnProperty.call(scenes, key) ? scenes[key as keyof typeof scenes] : null;
 }

@@ -329,11 +329,13 @@ export const initialTests: Test[] = [
     name: "GEOGUESSR",
     type: "Geografía",
     icon: "🌍",
+    mechanicId: "geo_pin",
+    participationMode: "team",
     description:
-      "Observa la imagen e identifica la calle o el barrio para conseguir puntos.",
+      "Observa la foto y marca el lugar en el mapa. Gana el equipo más cercano.",
     duration: "5",
     points: 3,
-    content: "Averigua la calle y el barrio de la imagen.",
+    content: "",
     solution: "",
   },
   {
@@ -462,6 +464,12 @@ export const initialTests: Test[] = [
     content: "",
     solution: "",
   },
+  { id: 32, name: "Tabú", type: "Palabras", icon: "🤫", mechanicId: "taboo", participationMode: "oral", description: "Explica la palabra a tu equipo evitando las palabras prohibidas.", duration: "", points: 2, content: "", solution: "" },
+  { id: 33, name: "La subasta", type: "Listas", icon: "🔨", mechanicId: "auction", participationMode: "team", description: "Puja por cuántas respuestas podéis dar en 30 segundos. Si cumples la puja, ganas los puntos. Si fallas, los pierdes.", duration: "", points: 2, content: "", solution: "" },
+  { id: 34, name: "La patata caliente", type: "Turnos", icon: "🥔", mechanicId: "hot_potato", participationMode: "oral", description: "Da una respuesta válida y pasa la patata. El equipo que la tenga cuando explote pierde.", duration: "", points: 1, content: "", solution: "" },
+  { id: 35, name: "La conexión oculta", type: "Palabras", icon: "🧩", mechanicId: "connections", participationMode: "team", description: "Encuentra los cuatro grupos de cuatro palabras. Gana quien encuentre más conexiones.", duration: "3", points: 3, content: "", solution: "" },
+  { id: 36, name: "El código secreto", type: "Acertijos", icon: "🔐", mechanicId: "secret_code", participationMode: "team", description: "Resuelve cuatro acertijos en 90 segundos. Gana el primer equipo que envíe el código correcto.", duration: "1.5", points: 3, content: "", solution: "" },
+  { id: 37, name: "Publicidad encubierta", type: "Vídeo", icon: "📺", mechanicId: "hidden_ad", participationMode: "team", description: "Observa el anuncio e identifica qué producto, marca o empresa se anunciaba.", duration: "", points: 2, content: "", solution: "" },
 ];
 
 export function isCatalogTestInContest(
