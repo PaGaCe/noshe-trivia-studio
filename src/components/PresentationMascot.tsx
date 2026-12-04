@@ -2,6 +2,7 @@ import Image, { type StaticImageData } from "next/image";
 import type { CSSProperties } from "react";
 import type { PresentationScene } from "@/lib/presentation-scenes";
 import logo from "../../public/images/presentaciones/mascotas/tu-logo-me-suena.webp";
+import eyes from "../../public/images/presentaciones/mascotas/tiene-los-ojos-de-la-madre.webp";
 import curtain from "../../public/images/presentaciones/mascotas/adivina-la-pelicula.webp";
 import chain from "../../public/images/presentaciones/mascotas/reaccion-en-cadena.webp";
 import ordering from "../../public/images/presentaciones/mascotas/el-orden-de-los-factores.webp";
@@ -30,6 +31,7 @@ const mascots: Partial<Record<PresentationScene, Mascot>> = {
   film: { src: "/images/presentaciones/mascota-cine.webp" },
   steps: { src: "/images/presentaciones/mascota-bajando.webp" },
   logo: { src: logo, motion: "search" },
+  eyes: { src: eyes, motion: "study" },
   curtain: { src: curtain, motion: "bow" },
   chain: { src: chain, motion: "signal" },
   ordering: { src: ordering, motion: "signal" },

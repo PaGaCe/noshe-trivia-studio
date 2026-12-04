@@ -8,7 +8,7 @@
 
 :is(
   [data-scene="chain"], [data-scene="suspense"], [data-scene="dictionary"], [data-scene="translation"],
-  [data-scene="spotlight"], [data-scene="karaoke"], [data-scene="matching"], [data-scene="map"],
+  [data-scene="spotlight"], [data-scene="eyes"], [data-scene="karaoke"], [data-scene="matching"], [data-scene="map"],
   [data-scene="updown"]
 ) .noshe-intro-mascot--sticker {
   --mascot-entry: 5cqw;
@@ -29,6 +29,17 @@
 [data-scene="ordering"] .noshe-intro-mascot--sticker { --mascot-delay: 2.9s; }
 [data-scene="map"] .noshe-intro-mascot--sticker { --mascot-delay: 2.45s; }
 [data-scene="curtain"] .noshe-intro-mascot--sticker { inset-inline-start: 9cqw; }
+
+.noshe-intro-scenery[data-scene="eyes"] { background: none; }
+[data-scene="eyes"] .noshe-intro-mascot--sticker {
+  --mascot-height: 29cqh;
+  --mascot-delay: .6s;
+  inset-block-end: 3cqh;
+}
+
+@container (max-width: 430px) {
+  [data-scene="eyes"] .noshe-intro-mascot--sticker { --mascot-height: 19cqh; }
+}
 
 .noshe-intro-scenery--animate .noshe-intro-mascot--sticker {
   animation: var(--mascot-keyframes, mascot-arrive) var(--mascot-duration, 1s)

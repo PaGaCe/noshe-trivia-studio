@@ -52,7 +52,13 @@ export function ThemedTitleScene({ title, scene, animate, accentColor }: Props) 
       content = <span className="noshe-scene__checklist">{words.map((text, index) => <span key={index} className="noshe-scene__word" style={{ "--word-index": index } as CSSProperties}><span className="noshe-scene__check">✓</span>{text}</span>)}</span>;
       break;
     case "matching":
-      content = <span className="noshe-scene__lasso">{words.map(word)}<i className="noshe-scene__rope" /></span>;
+      content = (
+        <span className="noshe-scene__lasso">
+          {word(words[0], 0)}
+          <i className="noshe-scene__rope" />
+          {word(words[1], 1)}
+        </span>
+      );
       break;
     case "steps":
       content = <span className="noshe-scene__stairs">{words.map(word)}</span>;

@@ -220,15 +220,27 @@
 .noshe-scene--karaoke.noshe-scene--animate .noshe-scene__word { animation: lyric-beat 2.95s linear both; animation-delay: calc(.24s + var(--word-index) * .34s); }
 @keyframes lyric-beat { 0%, 100% { color: inherit; } 4%, 11% { color: var(--scene-accent); scale: 1.07; } 12%, 99% { color: var(--scene-accent); scale: 1; } }
 
-.noshe-scene__lasso { display: flex; justify-content: center; gap: .45em; align-items: center; position: relative; padding: .42em .12em; }
-.noshe-scene__lasso > .noshe-scene__word { z-index: 1; }
-.noshe-scene__rope { position: absolute; top: 55%; left: 16%; width: 68%; height: .22em; border: .046em dashed var(--scene-accent); border-left-style: solid; border-radius: 50%; rotate: -6deg; }
-.noshe-scene--matching.noshe-scene--animate .noshe-scene__word:first-child { animation: lasso-left 2.1s cubic-bezier(.28,.65,.3,1) both; }
-.noshe-scene--matching.noshe-scene--animate .noshe-scene__word:nth-child(2) { animation: lasso-right 2.1s cubic-bezier(.28,.65,.3,1) both; }
-.noshe-scene--animate .noshe-scene__rope { animation: lasso-cast 2.1s ease-in-out both; transform-origin: left center; }
-@keyframes lasso-left { 0%, 48% { translate: -.62em 0; } to { translate: 0 0; } }
-@keyframes lasso-right { 0%, 48% { translate: .62em 0; } to { translate: 0 0; } }
-@keyframes lasso-cast { 0%, 11% { opacity: 0; scale: .13 .15; } 48% { opacity: 1; scale: 1.24 1.65; } to { opacity: 1; scale: 1 1; } }
+.noshe-scene__lasso { display: flex; justify-content: center; align-items: center; padding: .42em .12em; }
+.noshe-scene__lasso > .noshe-scene__word { flex: none; z-index: 1; }
+.noshe-scene__rope { position: relative; inline-size: .45em; min-inline-size: 0; height: .22em; }
+.noshe-scene__rope::before {
+  content: ""; position: absolute; inset: .13em -.31em -.13em;
+  border: .046em dashed var(--scene-accent); border-left-style: solid;
+  border-radius: 50%; rotate: -6deg; transform-origin: right center;
+}
+.noshe-scene--matching.noshe-scene--animate .noshe-scene__word { animation: none; }
+.noshe-scene--animate .noshe-scene__rope { animation: lasso-join 2.1s cubic-bezier(.28,.65,.3,1) both; }
+.noshe-scene--animate .noshe-scene__rope::before { animation: lasso-cast 2.1s ease-in-out both; }
+@keyframes lasso-join {
+  0%, 40% { inline-size: min(4.5em, 28vw); }
+  85% { inline-size: .32em; }
+  to { inline-size: .45em; }
+}
+@keyframes lasso-cast {
+  0%, 12% { opacity: 0; scale: .08 .45; }
+  40% { opacity: 1; scale: 1 1.6; }
+  to { opacity: 1; scale: 1 1; }
+}
 
 .noshe-scene__stairs { gap: .08em; filter: drop-shadow(.11em .13em 0 #132c21); }
 .noshe-scene__stairs > span { margin-left: calc(var(--word-index) * .48em); min-width: 1.25em; padding: .04em .17em; border-block-end: .05em solid var(--scene-accent); background: #142d24; }

@@ -12,7 +12,7 @@ type Props = {
 
 export function PresentationScenery({ title, animate, accentColor = "#E8BE50" }: Props) {
   const scene = getPresentationScene(title);
-  if (!scene || scene === "eyes") return null;
+  if (!scene) return null;
 
   return (
     <>
