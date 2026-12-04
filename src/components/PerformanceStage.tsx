@@ -1,13 +1,18 @@
-import { collection, doc, onSnapshot, setDoc } from "firebase/firestore";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { collection, doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { Eraser, Maximize, Minimize, Pencil } from "lucide-react";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { db } from "@/lib/firebase";
+import { readTimestampMillis } from "@/lib/domain";
 import type { PerformanceTurn } from "@/lib/rounds";
 
 const BOARD_WIDTH = 1000;
 const BOARD_HEIGHT = 625;
 const POINTS_PER_CHUNK = 48;
 const STROKE_PATTERN = /^M\d{1,4} \d{1,3}(?:L\d{1,4} \d{1,3}){1,47}$/;
+const BOARD_COLOR = "#FFFDF4";
 type Point = { x: number; y: number };
+type DrawingTool = "pen" | "eraser";
+type DrawingStroke = { path: string; tool: DrawingTool };
 
 function useRemaining(endsAt: number) {
   const [now, setNow] = useState(0);
@@ -28,18 +33,30 @@ function strokePath(points: Point[]) {
   return points.map(({ x, y }, index) => `${index ? "L" : "M"}${x} ${y}`).join("");
 }
 
-export function DrawingBoard({ sessionId, turn, editable = false }: { sessionId: string; turn: PerformanceTurn; editable?: boolean }) {
-  const [strokes, setStrokes] = useState<string[]>([]);
-  const [livePath, setLivePath] = useState("");
+export function DrawingBoard({ sessionId, turn, tool }: { sessionId: string; turn: PerformanceTurn; tool?: DrawingTool }) {
+  const [strokes, setStrokes] = useState<(DrawingStroke & { id: string })[]>([]);
+  const [liveStroke, setLiveStroke] = useState<DrawingStroke | null>(null);
   const [error, setError] = useState("");
-  const remaining = useRemaining(turn.endsAt);
   const points = useRef<Point[]>([]);
   const pointer = useRef<number | null>(null);
+  const currentTool = useRef<DrawingTool>("pen");
   const timer = useRef<number | null>(null);
   const turnId = turn.id;
 
-  useEffect(() => onSnapshot(collection(db, "sessions", sessionId, "performanceDrawings", turnId, "strokes"), (snapshot) => {
-    setStrokes(snapshot.docs.map((stroke) => stroke.data().path as unknown).filter((path): path is string => typeof path === "string" && STROKE_PATTERN.test(path)));
+  useEffect(() => onSnapshot(collection(db, "sessions", sessionId, "performanceDrawings", turnId, "strokes"), { includeMetadataChanges: true }, (snapshot) => {
+    const ordered = snapshot.docs.flatMap((stroke) => {
+      const { path, tool, createdAt } = stroke.data({ serverTimestamps: "estimate" });
+      if (typeof path !== "string" || !STROKE_PATTERN.test(path)) return [];
+      return [{
+        id: stroke.id,
+        path,
+        tool: tool === "eraser" ? "eraser" as const : "pen" as const,
+        createdAt: readTimestampMillis(createdAt),
+        pending: Number(stroke.metadata.hasPendingWrites),
+      }];
+    });
+    ordered.sort((first, second) => first.pending - second.pending || first.createdAt - second.createdAt || first.id.localeCompare(second.id));
+    setStrokes(ordered);
   }, () => setError("No se pudo conectar con el dibujo.")), [sessionId, turnId]);
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
@@ -49,10 +66,10 @@ export function DrawingBoard({ sessionId, turn, editable = false }: { sessionId:
     if (points.current.length < 2) return;
     const path = strokePath(points.current);
     points.current = pointer.current === null ? [] : points.current.slice(-1);
-    setLivePath("");
+    setLiveStroke(null);
     if (Date.now() >= turn.endsAt) return;
     const chunk = doc(collection(db, "sessions", sessionId, "performanceDrawings", turnId, "strokes"));
-    void setDoc(chunk, { path }).catch(() => {
+    void setDoc(chunk, { path, tool: currentTool.current, createdAt: serverTimestamp() }).catch(() => {
       if (Date.now() < turn.endsAt) setError("No se pudo enviar un trazo. Comprueba la conexión.");
     });
   }
@@ -65,41 +82,107 @@ export function DrawingBoard({ sessionId, turn, editable = false }: { sessionId:
     };
   }
 
+  function finishStroke(event: PointerEvent<SVGSVGElement>) {
+    if (pointer.current !== event.pointerId) return;
+    pointer.current = null;
+    flush();
+  }
+
+  function renderStroke(stroke: DrawingStroke, key: string) {
+    const erase = stroke.tool === "eraser";
+    return <path key={key} d={stroke.path} stroke={erase ? BOARD_COLOR : "#173F32"} strokeWidth={erase ? 36 : 6} />;
+  }
+
   return (
-    <div>
-      <svg
-        role="img" aria-label={editable ? "Pizarra para dibujar con el dedo" : `Dibujo en directo de ${turn.teamName}`}
-        viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
-        className={`mx-auto block w-full rounded-2xl bg-[#FFFDF4] ${editable ? "touch-none" : ""}`}
-        onPointerDown={(event) => {
-          if (!editable || Date.now() >= turn.endsAt || pointer.current !== null) return;
-          pointer.current = event.pointerId;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          const point = pointAt(event);
-          points.current = [point, point];
-          setLivePath(strokePath(points.current));
-        }}
-        onPointerMove={(event) => {
-          if (pointer.current !== event.pointerId || Date.now() >= turn.endsAt) return;
-          points.current.push(pointAt(event));
-          setLivePath(strokePath(points.current));
-          if (points.current.length >= POINTS_PER_CHUNK) flush();
-          else if (timer.current === null) timer.current = window.setTimeout(flush, 90);
-        }}
-        onLostPointerCapture={(event) => {
-          if (pointer.current !== event.pointerId) return;
-          pointer.current = null;
-          flush();
-        }}
-      >
-        <g fill="none" stroke="#173F32" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
-          {strokes.map((path, index) => <path key={index} d={path} />)}
-          {livePath && <path d={livePath} />}
-        </g>
-      </svg>
-      {editable && <p className="mt-2 text-xs font-bold">{remaining ? "Dibuja con el dedo sobre la pizarra." : "Se acabó el tiempo."}</p>}
+    <div className="noshe-drawing-board">
+      <div className="noshe-drawing-surface">
+        <svg
+          role="img"
+          aria-label={tool ? "Pizarra para dibujar con el dedo" : `Dibujo en directo de ${turn.teamName}`}
+          viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+          className={`mx-auto block w-full rounded-2xl ${tool ? "touch-none select-none" : ""}`}
+          style={{ backgroundColor: BOARD_COLOR }}
+          onPointerDown={(event) => {
+            if (!tool || event.button !== 0 || Date.now() >= turn.endsAt || pointer.current !== null) return;
+            pointer.current = event.pointerId;
+            currentTool.current = tool;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            const point = pointAt(event);
+            points.current = [point, point];
+            setLiveStroke({ path: strokePath(points.current), tool });
+          }}
+          onPointerMove={(event) => {
+            if (pointer.current !== event.pointerId || Date.now() >= turn.endsAt) return;
+            points.current.push(pointAt(event));
+            setLiveStroke({ path: strokePath(points.current), tool: currentTool.current });
+            if (points.current.length >= POINTS_PER_CHUNK) flush();
+            else if (timer.current === null) timer.current = window.setTimeout(flush, 90);
+          }}
+          onPointerUp={finishStroke}
+          onPointerCancel={finishStroke}
+          onLostPointerCapture={finishStroke}
+        >
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {strokes.map((stroke) => renderStroke(stroke, stroke.id))}
+            {liveStroke && renderStroke(liveStroke, "live")}
+          </g>
+        </svg>
+      </div>
       {error && <p role="status" className="mt-2 text-sm font-bold text-[#9B4E3D]">{error}</p>}
     </div>
+  );
+}
+
+function DrawingWorkspace({ sessionId, turn, prompt }: { sessionId: string; turn: PerformanceTurn; prompt: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+  const promptId = useId();
+  const [tool, setTool] = useState<DrawingTool>("pen");
+  const [expanded, setExpanded] = useState(false);
+
+  function setFullscreen(next: boolean) {
+    const panel = dialog.current;
+    if (!panel) return;
+    panel.close();
+    if (next) panel.showModal();
+    else panel.show();
+    setExpanded(next);
+    fullscreenButton.current?.focus({ preventScroll: true });
+  }
+
+  const active = "flex min-h-10 items-center gap-1.5 rounded-xl bg-[#173F32] px-3 text-xs font-bold text-white";
+  const inactive = "flex min-h-10 items-center gap-1.5 rounded-xl border border-[#173F32]/20 bg-white/70 px-3 text-xs font-bold";
+
+  return (
+    <dialog
+      ref={dialog}
+      open
+      aria-labelledby={promptId}
+      className="noshe-drawing-workspace"
+      onCancel={(event) => {
+        event.preventDefault();
+        setFullscreen(false);
+      }}
+    >
+      <div className="flex items-start justify-between gap-2 px-1">
+        <p id={promptId} className="max-h-24 overflow-auto break-words font-black">Dibuja: {prompt}</p>
+        <TurnCountdown endsAt={turn.endsAt} />
+      </div>
+      <DrawingBoard sessionId={sessionId} turn={turn} tool={tool} />
+      <div className="flex flex-wrap justify-between gap-1.5">
+        <div className="flex gap-1.5">
+          <button type="button" onClick={() => setTool("pen")} aria-pressed={tool === "pen"} className={tool === "pen" ? active : inactive}>
+            <Pencil size={16} aria-hidden="true" /> Lápiz
+          </button>
+          <button type="button" onClick={() => setTool("eraser")} aria-pressed={tool === "eraser"} className={tool === "eraser" ? active : inactive}>
+            <Eraser size={16} aria-hidden="true" /> Goma
+          </button>
+        </div>
+        <button ref={fullscreenButton} type="button" onClick={() => setFullscreen(!expanded)} aria-expanded={expanded} className={inactive}>
+          {expanded ? <><Minimize size={16} aria-hidden="true" /> Salir de pantalla completa</> : <><Maximize size={16} aria-hidden="true" /> Pantalla completa</>}
+        </button>
+      </div>
+    </dialog>
   );
 }
 
@@ -116,6 +199,13 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing }: { sessio
       if (typeof text === "string") setPrompt(text);
     }, () => setFailed(true));
   }, [sessionId, turn.id, performer, stillPlaying]);
+  if (performer && stillPlaying && drawing && prompt) {
+    return (
+      <div className="mt-4 rounded-2xl bg-white/70 p-2 text-[#173F32]">
+        <DrawingWorkspace sessionId={sessionId} turn={turn} prompt={prompt} />
+      </div>
+    );
+  }
   return (
     <div className="mt-4 space-y-3 rounded-2xl bg-white/70 p-4 text-[#173F32]">
       <p className="font-black">Turno de {turn.teamName}</p>
@@ -123,7 +213,6 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing }: { sessio
       {!stillPlaying ? <p>Se acabó el turno.</p> : performer ? (
         <>
           <p className="font-black">{drawing ? "Dibuja" : "Representa con mímica"}: {prompt || (failed ? "No se pudo cargar la consigna." : "Cargando…")}</p>
-          {drawing && prompt && <DrawingBoard sessionId={sessionId} turn={turn} editable />}
         </>
       ) : <p>{turn.performerName} {drawing ? "dibuja en la pantalla" : "hace la mímica"}. Su equipo responde en voz alta.</p>}
     </div>

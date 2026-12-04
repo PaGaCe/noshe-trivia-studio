@@ -234,7 +234,10 @@ service cloud.firestore {
         && currentPerformanceTurn(sessionId).id == turnId;
       allow create: if isCurrentPerformer(sessionId, turnId)
         && sessionDocument(sessionId).get('activeTestData', {}).get('mechanicId', '') == 'drawing'
-        && request.resource.data.keys().hasOnly(['path'])
+        && (request.resource.data.keys().hasOnly(['path'])
+          || (request.resource.data.keys().hasOnly(['path', 'tool', 'createdAt'])
+            && request.resource.data.tool in ['pen', 'eraser']
+            && request.resource.data.createdAt == request.time))
         && request.resource.data.path is string
         && request.resource.data.path.size() <= 460
         && request.resource.data.path.matches('M[0-9]{1,4} [0-9]{1,3}(L[0-9]{1,4} [0-9]{1,3}){1,47}');

@@ -1,0 +1,49 @@
+.noshe-drawing-workspace {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  color: #173f32;
+  background: transparent;
+}
+
+.noshe-drawing-workspace[open] {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+}
+
+body:has(.noshe-drawing-workspace:modal) {
+  overflow: hidden;
+}
+
+.noshe-drawing-workspace:modal {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  max-height: none;
+  overflow: hidden;
+  padding: max(.45rem, env(safe-area-inset-top)) max(.45rem, env(safe-area-inset-right))
+    max(.45rem, env(safe-area-inset-bottom)) max(.45rem, env(safe-area-inset-left));
+  background: #e8edde;
+}
+
+.noshe-drawing-workspace:modal .noshe-drawing-board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.noshe-drawing-workspace:modal .noshe-drawing-surface {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  place-items: center;
+  container-type: size;
+}
+
+.noshe-drawing-workspace:modal .noshe-drawing-surface svg {
+  width: min(100cqw, 160cqh);
+}

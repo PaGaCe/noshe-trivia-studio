@@ -4,17 +4,17 @@ Las grabaciones de Freesound y BigSoundBank indicadas abajo se usan bajo [CC0 1.
 
 | Archivo | Sonido | Autor y fuente |
 | --- | --- | --- |
-| `logo.mp3` | Sello | [eddies2000](https://freesound.org/people/eddies2000/sounds/448474/) |
+| `logo.mp3` | Pasada, golpe de sello y brillo final | Mezcla original con grabación de [eddies2000](https://freesound.org/people/eddies2000/sounds/448474/) |
 | `eyes.mp3` | Obturador analógico | [Kinoton](https://freesound.org/people/Kinoton/sounds/515652/) |
 | `curtain.mp3` | Telón sobre rail | [RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/51137/) |
-| `chain.mp3` | Eslabones de metal | [alienistcog](https://freesound.org/people/alienistcog/sounds/124399/) |
-| `ordering.mp3` | Toque breve por cada intercambio | Diseño original |
+| `chain.mp3` | Eslabones en tres tiempos y destello sonoro | Mezcla original con grabación de [alienistcog](https://freesound.org/people/alienistcog/sounds/124399/) |
+| `ordering.mp3` | Dos pasadas estéreo y encaje en cada intercambio | Diseño original |
 | `audio.mp3` | Canto de robot | Síntesis original |
 | `pencil.mp3` | Lápiz sobre cartón | [OwlStorm](https://freesound.org/people/OwlStorm/sounds/320151/) |
 | `suspense.mp3` | Motivo de suspense | Composición original |
 | `anagram.mp3` | Fichas de madera | [moxobna](https://freesound.org/people/moxobna/sounds/131229/) |
 | `film.mp3` | Cámara Super 8 | [bmacphail](https://freesound.org/people/bmacphail/sounds/569532/) |
-| `dictionary.mp3` | Máquina de escribir | [Nox_Sound](https://freesound.org/people/Nox_Sound/sounds/550340/) |
+| `dictionary.mp3` | Teclas, movimiento del carro y campanilla | Mezcla original con grabación de [Nox_Sound](https://freesound.org/people/Nox_Sound/sounds/550340/) |
 | `puzzle.mp3` | Melodía breve | Composición original |
 | `translation.mp3` | Flauta de pan | [memexikon](https://freesound.org/people/memexikon/sounds/696/) |
 | `spotlight.mp3` | Enfoque del objetivo | [TravieDoodle](https://freesound.org/people/TravieDoodle/sounds/569179/) |
