@@ -1,30 +1,73 @@
 import type { CSSProperties } from "react";
-import { AudioLines, CircleOff, Flame, Gavel, LockKeyhole, Puzzle, Radio, Tv } from "lucide-react";
 import type { PresentationScene } from "@/lib/presentation-scenes";
 
-export const advancedSets = {
-  taboo: { icon: CircleOff, prop: AudioLines, color: "#E7938C", light: "#A66D88", texture: ["×", "…", "×", "!", "…", "×"] },
-  auction: { icon: Gavel, prop: Gavel, color: "#ECC47C", light: "#AC7649", texture: ["1", "3", "7", "4", "8", "6"] },
-  potato: { icon: Flame, prop: Flame, color: "#ED9A57", light: "#BA5947", texture: ["✦", "∙", "✧", "✦", "∙", "✷"] },
-  connections: { icon: Puzzle, prop: Puzzle, color: "#A6CF9F", light: "#4A968D", texture: ["◆", "■", "●", "▲", "◆", "●"] },
-  safe: { icon: LockKeyhole, prop: LockKeyhole, color: "#B7C7E4", light: "#486CAB", texture: ["0", "7", "2", "6", "5", "9"] },
-  advert: { icon: Tv, prop: Radio, color: "#F2AE83", light: "#A94D76", texture: ["▥", "▤", "▥", "▣", "▤", "▥"] },
-};
-
 export function AdvancedPresentationSet({ scene }: { scene: PresentationScene }) {
-  if (!(scene in advancedSets)) return null;
-  const design = advancedSets[scene as keyof typeof advancedSets];
-  const Prop = design.prop;
-  const Icon = design.icon;
-  return <div className="advanced-set" data-set={scene} style={{ "--set-color": design.color, "--set-light": design.light } as CSSProperties}>
-    <div className="advanced-set__floor" />
-    <div className="advanced-set__wall">
-      {design.texture.map((symbol, index) => <span key={index} style={{ "--tile": index, "--lane": index % 3 } as CSSProperties}>{symbol}</span>)}
-    </div>
-    <div className="advanced-set__prop"><Prop /><i /><i /></div>
-    <div className="advanced-set__character">
-      <div className="advanced-set__antenna" /><div className="advanced-set__face"><i /><i /><b /></div>
-      <span className="advanced-set__badge"><Icon /></span>
-    </div>
-  </div>;
+  switch (scene) {
+    case "taboo":
+      return (
+        <div className="advanced-set" data-set={scene}>
+          <div className="taboo-voices">
+            <i /><i /><i />
+          </div>
+          <div className="taboo-cards">
+            <i />
+            <i><span /></i>
+          </div>
+        </div>
+      );
+    case "auction":
+      return (
+        <div className="advanced-set" data-set={scene}>
+          <div className="auction-lights"><i /><i /></div>
+          <div className="auction-stand" />
+          <div className="auction-paddles">
+            {[3, 5, 8].map((bid, index) => <i key={bid} style={{ "--order": index } as CSSProperties}><span>{bid}</span></i>)}
+          </div>
+          <div className="auction-impact"><i /><i /></div>
+        </div>
+      );
+    case "potato":
+      return (
+        <div className="advanced-set" data-set={scene}>
+          <div className="potato-speed" />
+          <div className="potato-track" />
+          <div className="potato-sparks">
+            {["✦", "✧", "✷", "✦", "✧", "✦"].map((symbol, index) => <i key={index} style={{ "--order": index } as CSSProperties}>{symbol}</i>)}
+          </div>
+        </div>
+      );
+    case "connections":
+      return (
+        <div className="advanced-set" data-set={scene}>
+          <div className="connections-board">
+            {Array.from({ length: 4 }, (_, group) =>
+              <div key={group} style={{ "--order": group } as CSSProperties}><i /><i /><i /><i /></div>
+            )}
+          </div>
+          <div className="connections-trails"><i /><i /><i /><i /></div>
+        </div>
+      );
+    case "safe":
+      return (
+        <div className="advanced-set" data-set={scene}>
+          <div className="safe-door"><i /><i /></div>
+          <div className="safe-dial"><i /><b /></div>
+          <div className="safe-locks">
+            {[0, 1, 2, 3].map((index) => <i key={index} style={{ "--order": index } as CSSProperties} />)}
+          </div>
+        </div>
+      );
+    case "advert":
+      return (
+        <div className="advanced-set" data-set={scene}>
+          <div className="advert-display">
+            <div className="advert-bars"><i /><i /><i /><i /><i /><i /></div>
+            <div className="advert-tube" />
+          </div>
+          <div className="advert-channel"><i /><i /></div>
+        </div>
+      );
+    default:
+      return null;
+  }
 }

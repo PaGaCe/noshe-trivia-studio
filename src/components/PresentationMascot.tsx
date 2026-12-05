@@ -28,6 +28,12 @@ import drawing from "../../public/images/presentaciones/mascotas/a-lo-picasso.we
 import mime from "../../public/images/presentaciones/mascotas/cine-para-sordos.webp";
 import silhouette from "../../public/images/presentaciones/mascotas/yo-a-ti-te-conozco.webp";
 import topTen from "../../public/images/presentaciones/mascotas/top-10.webp";
+import taboo from "../../public/images/presentaciones/mascotas/tabu.webp";
+import auction from "../../public/images/presentaciones/mascotas/la-subasta.webp";
+import potato from "../../public/images/presentaciones/mascotas/la-patata-caliente.webp";
+import connections from "../../public/images/presentaciones/mascotas/la-conexion-oculta.webp";
+import safe from "../../public/images/presentaciones/mascotas/el-codigo-secreto.webp";
+import advert from "../../public/images/presentaciones/mascotas/publicidad-encubierta.webp";
 
 type MascotMotion = "arrive" | "beat" | "bow" | "land" | "lift" | "peek" | "pull" | "search" | "signal" | "study" | "twirl";
 
@@ -65,6 +71,12 @@ const mascots: Partial<Record<PresentationScene, Mascot>> = {
   mime: { src: mime, motion: "pull" },
   silhouette: { src: silhouette, motion: "search" },
   "top-ten": { src: topTen, motion: "lift" },
+  taboo: { src: taboo, motion: "peek" },
+  auction: { src: auction, motion: "land" },
+  potato: { src: potato, motion: "twirl" },
+  connections: { src: connections, motion: "study" },
+  safe: { src: safe, motion: "search" },
+  advert: { src: advert, motion: "bow" },
 };
 
 export function PresentationMascot({ scene }: { scene: PresentationScene }) {

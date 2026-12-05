@@ -35,9 +35,9 @@ Las grabaciones de Freesound y BigSoundBank indicadas abajo se usan bajo [CC0 1.
 | `mime.mp3` | Proyector de 8 mm y piano de cine mudo | Mezcla original con grabación de [Joseph Sardin](https://bigsoundbank.com/8mm-projector-6-s2828.html) |
 | `silhouette.mp3` | Motivo de enfoque y obturador | Mezcla original con grabación de [Kinoton](https://freesound.org/people/Kinoton/sounds/515652/) |
 | `top-ten.mp3` | Diez notas ascendentes y acorde final | Composición original |
-| `taboo.mp3` | Susurro sintetizado, dos golpes secos y campanas | Diseño sonoro original |
-| `auction.mp3` | Mazo de madera sintetizado, tres notas de puja y cierre armónico | Diseño sonoro original |
-| `potato.mp3` | Chisporroteo, percusión acelerada y estallido de caricatura | Diseño sonoro original |
-| `connections.mp3` | Cuatro piezas sonoras que encajan en el acorde final | Diseño sonoro original |
-| `safe.mp3` | Cuatro clics del dial, cerrojo y acorde de apertura | Diseño sonoro original |
-| `advert.mp3` | Sintonización y jingle original de televisión retro | Diseño sonoro original |
+| `taboo.mp3` | «Shhh», roce de tarjeta y aviso de palabra prohibida | Mezcla original con grabaciones de [OwlStorm](https://freesound.org/people/OwlStorm/sounds/151224/) y [Joseph Sardin y Axeline T.](https://bigsoundbank.com/torn-paper-4-s3241.html) |
+| `auction.mp3` | Paletas de puja, golpe de mazo y remate musical | Mezcla original con grabaciones de [Joseph Sardin](https://bigsoundbank.com/gavel-1-blow-s1588.html) y [Joseph Sardin y Axeline T.](https://bigsoundbank.com/torn-paper-4-s3241.html) |
+| `potato.mp3` | Mecha, tictac acelerado y estallido de caricatura | Mezcla original con grabaciones de [DavidGreck](https://bigsoundbank.com/switch-5-s0321.html), [Joseph Sardin](https://bigsoundbank.com/firecracker-with-wick-1-s1137.html) y [Joseph Sardin y Axeline T.](https://bigsoundbank.com/torn-paper-4-s3241.html) |
+| `connections.mp3` | Cuatro encajes de piezas, deslizamientos y acorde de resolución | Mezcla original con grabaciones de [Joseph Sardin y Axeline T.](https://bigsoundbank.com/torn-paper-4-s3241.html), [Joseph Sardin](https://bigsoundbank.com/gavel-1-blow-s1588.html) y [DavidGreck](https://bigsoundbank.com/switch-5-s0321.html) |
+| `safe.mp3` | Cuatro posiciones del dial y apertura del cerrojo | Mezcla original con grabaciones de [DavidGreck](https://bigsoundbank.com/switch-5-s0321.html) y [Joseph Sardin](https://bigsoundbank.com/barn-lock-locking-s1540.html) |
+| `advert.mp3` | Estática de sintonización y jingle retro original | Mezcla original con grabaciones de [DenisChardonnet](https://bigsoundbank.com/crackling-radio-1-s0312.html) y [DavidGreck](https://bigsoundbank.com/switch-5-s0321.html) |
