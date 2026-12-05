@@ -12,71 +12,6 @@
 
 .noshe-intro-mascot img { object-fit: contain; object-position: center bottom; }
 
-[data-scene="film"] .noshe-intro-mascot,
-[data-scene="book"] .noshe-intro-mascot {
-  inset-inline: auto 5cqw;
-}
-
-[data-scene="film"] .noshe-intro-mascot { inset-block-end: 10cqh; }
-
-[data-scene="book"] .noshe-intro-mascot {
-  width: min(17cqw, 25cqh);
-  height: min(22cqw, 34cqh);
-  inset-block-end: 7cqh;
-  border: clamp(2px, .7cqh, 6px) double #a85f37;
-  border-radius: .2em;
-  background: #fae7b9;
-  rotate: 7deg;
-  overflow: hidden;
-}
-
-[data-scene="book"] .noshe-intro-mascot img {
-  padding: 8% 7% 9%;
-  mix-blend-mode: multiply;
-}
-
-[data-scene="steps"] .noshe-intro-mascot {
-  inset-inline-start: 12cqw;
-  width: min(21cqw, 35cqh);
-  height: min(27cqw, 42cqh);
-  inset-block-end: 8cqh;
-}
-
-.noshe-intro-scenery--animate[data-scene="pencil"] .noshe-intro-mascot { animation: mascot-pencils-in 1.85s ease-out both; }
-.noshe-intro-scenery--animate[data-scene="film"] .noshe-intro-mascot { animation: mascot-films 2.8s ease-in-out both; }
-.noshe-intro-scenery--animate[data-scene="book"] .noshe-intro-mascot { animation: mascot-portrait-in .85s cubic-bezier(.16,1,.3,1) .18s both; }
-.noshe-intro-scenery--animate[data-scene="steps"] .noshe-intro-mascot { animation: mascot-steps-down 1.66s linear both; }
-
-@keyframes mascot-pencils-in {
-  0% { opacity: 0; translate: -4cqw 16cqh; rotate: -16deg; }
-  25% { opacity: 1; translate: 0 0; rotate: 8deg; }
-  49%, 76% { rotate: 0deg; }
-  62%, 87% { rotate: 6deg; }
-  100% { rotate: 0deg; }
-}
-
-@keyframes mascot-films {
-  0% { opacity: 0; translate: 5cqw 9cqh; rotate: 12deg; }
-  20%, 52%, 83% { opacity: 1; translate: 0 0; rotate: -3deg; }
-  36%, 67%, 100% { rotate: 0deg; }
-}
-
-@keyframes mascot-portrait-in {
-  from { opacity: 0; translate: 1cqw 4cqh; rotate: 16deg; }
-  65% { rotate: 3deg; }
-  to { opacity: 1; rotate: 7deg; }
-}
-
-@keyframes mascot-steps-down {
-  0% { opacity: 0; translate: -7cqw -26cqh; rotate: -12deg; }
-  13% { opacity: 1; translate: -6cqw -16cqh; rotate: 4deg; }
-  28% { translate: -5cqw -20cqh; rotate: -9deg; }
-  44% { translate: -3cqw -8cqh; rotate: 4deg; }
-  61% { translate: -2cqw -12cqh; rotate: -7deg; }
-  74% { translate: 0 0; rotate: 5deg; }
-  100% { translate: 0 0; rotate: 0deg; }
-}
-
 .noshe-set-robot, .noshe-set-brain, .noshe-set-south-america, .noshe-set-globe {
   position: absolute;
   top: 50%;
@@ -252,7 +187,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .noshe-set-elevator { display: none; }
-  .noshe-intro-scenery--animate[data-scene] .noshe-intro-mascot { animation: none; }
   .noshe-intro-scenery .noshe-set-robot *, .noshe-intro-scenery .noshe-set-brain,
   .noshe-intro-scenery .noshe-set-south-america, .noshe-intro-scenery .noshe-set-vortex i,
   .noshe-intro-scenery .noshe-set-globe, .noshe-intro-scenery .noshe-set-globe__land,

@@ -19,7 +19,11 @@ import karaoke from "../../public/images/presentaciones/mascotas/al-pie-de-la-le
 import map from "../../public/images/presentaciones/mascotas/geoguessr.webp";
 import updown from "../../public/images/presentaciones/mascotas/uno-arriba-uno-abajo.webp";
 import price from "../../public/images/presentaciones/mascotas/el-precio-justo.webp";
-import matching from "../../public/images/presentaciones/personajes/movimiento/acrobata-lazo.webp";
+import matching from "../../public/images/presentaciones/mascotas/la-union.webp";
+import pencil from "../../public/images/presentaciones/mascotas/alto-el-lapiz.webp";
+import book from "../../public/images/presentaciones/mascotas/culturetas.webp";
+import film from "../../public/images/presentaciones/mascotas/cinefilos.webp";
+import steps from "../../public/images/presentaciones/mascotas/pasito-a-pasito.webp";
 import news from "../../public/images/presentaciones/mascotas/fake-news.webp";
 import intruder from "../../public/images/presentaciones/mascotas/among-us.webp";
 import riddle from "../../public/images/presentaciones/mascotas/adivina-adivinanza.webp";
@@ -35,15 +39,15 @@ import connections from "../../public/images/presentaciones/mascotas/la-conexion
 import safe from "../../public/images/presentaciones/mascotas/el-codigo-secreto.webp";
 import advert from "../../public/images/presentaciones/mascotas/publicidad-encubierta.webp";
 
-type MascotMotion = "arrive" | "beat" | "bow" | "land" | "lift" | "peek" | "pull" | "search" | "signal" | "study" | "twirl";
+type MascotMotion = "arrive" | "beat" | "bow" | "land" | "lift" | "peek" | "pull" | "search" | "signal" | "skid" | "steps" | "study" | "twirl";
 
-type Mascot = { src: string; motion?: never } | { src: StaticImageData; motion: MascotMotion };
+type Mascot = { src: StaticImageData; motion: MascotMotion };
 
-const mascots: Partial<Record<PresentationScene, Mascot>> = {
-  pencil: { src: "/images/presentaciones/mascota-escribiendo.webp" },
-  book: { src: "/images/bienvenida-tv/mascota-azul.png" },
-  film: { src: "/images/presentaciones/mascota-cine.webp" },
-  steps: { src: "/images/presentaciones/mascota-bajando.webp" },
+const mascots: Record<PresentationScene, Mascot> = {
+  pencil: { src: pencil, motion: "skid" },
+  book: { src: book, motion: "study" },
+  film: { src: film, motion: "bow" },
+  steps: { src: steps, motion: "steps" },
   logo: { src: logo, motion: "search" },
   eyes: { src: eyes, motion: "study" },
   curtain: { src: curtain, motion: "bow" },
@@ -81,15 +85,11 @@ const mascots: Partial<Record<PresentationScene, Mascot>> = {
 
 export function PresentationMascot({ scene }: { scene: PresentationScene }) {
   const mascot = mascots[scene];
-  if (!mascot) return null;
-
-  const style = mascot.motion
-    ? ({ "--mascot-ratio": mascot.src.width / mascot.src.height } as CSSProperties)
-    : undefined;
+  const style = { "--mascot-ratio": mascot.src.width / mascot.src.height } as CSSProperties;
 
   return (
     <div
-      className={`noshe-intro-mascot${mascot.motion ? " noshe-intro-mascot--sticker" : ""}`}
+      className="noshe-intro-mascot noshe-intro-mascot--sticker"
       data-mascot-motion={mascot.motion}
       style={style}
     >

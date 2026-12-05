@@ -299,7 +299,7 @@
 
 @container (max-width: 430px) {
   :is(.noshe-round-set--envelope, .noshe-round-set--chalkboard, .noshe-round-set--silent-film) + .noshe-intro-mascot {
-    --mascot-height: 24cqh;
+    --mascot-height: 30cqh;
     inset-block-end: 2cqh;
   }
 }

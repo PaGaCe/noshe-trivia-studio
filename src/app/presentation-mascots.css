@@ -9,7 +9,8 @@
 :is(
   [data-scene="chain"], [data-scene="suspense"], [data-scene="dictionary"], [data-scene="translation"],
   [data-scene="spotlight"], [data-scene="eyes"], [data-scene="karaoke"], [data-scene="matching"], [data-scene="map"],
-  [data-scene="updown"], [data-scene="riddle"], [data-scene="school"], [data-scene="mime"], [data-scene="silhouette"]
+  [data-scene="updown"], [data-scene="riddle"], [data-scene="school"], [data-scene="mime"], [data-scene="silhouette"],
+  [data-scene="book"], [data-scene="film"]
 ) .noshe-intro-mascot--sticker {
   --mascot-entry: 5cqw;
   inset-inline: auto 5cqw;
@@ -47,6 +48,9 @@
   to { translate: 0 0; rotate: 0deg; }
 }
 
+[data-scene="book"] .noshe-intro-mascot--sticker { --mascot-delay: .32s; inset-block-end: 6cqh; }
+[data-scene="film"] .noshe-intro-mascot--sticker { --mascot-delay: .6s; inset-block-end: 7cqh; }
+[data-scene="steps"] .noshe-intro-mascot--sticker { inset-inline-start: 9cqw; inset-block-end: 5cqh; }
 [data-scene="ordering"] .noshe-intro-mascot--sticker { --mascot-delay: 2.9s; }
 [data-scene="map"] .noshe-intro-mascot--sticker { --mascot-delay: 2.45s; }
 [data-scene="curtain"] .noshe-intro-mascot--sticker { inset-inline-start: 9cqw; }
@@ -58,7 +62,7 @@
 }
 
 @container (max-width: 430px) {
-  [data-scene="eyes"] .noshe-intro-mascot--sticker { --mascot-height: 19cqh; }
+  [data-scene="eyes"] .noshe-intro-mascot--sticker { --mascot-height: 26cqh; }
 }
 
 .noshe-intro-scenery--animate .noshe-intro-mascot--sticker {
@@ -74,6 +78,8 @@
 [data-mascot-motion="pull"] { --mascot-keyframes: mascot-pull; --mascot-duration: 2.13s; }
 [data-mascot-motion="search"] { --mascot-keyframes: mascot-search; --mascot-duration: 1.55s; }
 [data-mascot-motion="signal"] { --mascot-keyframes: mascot-signal; --mascot-duration: .95s; }
+[data-mascot-motion="skid"] { --mascot-keyframes: mascot-pencils-in; --mascot-duration: 1.85s; --mascot-easing: ease-out; }
+[data-mascot-motion="steps"] { --mascot-keyframes: mascot-steps-down; --mascot-duration: 1.66s; --mascot-easing: linear; }
 [data-mascot-motion="study"] { --mascot-keyframes: mascot-study; --mascot-duration: 1.65s; }
 [data-mascot-motion="twirl"] { --mascot-keyframes: mascot-twirl; --mascot-duration: 2.4s; --mascot-easing: ease-in-out; }
 [data-mascot-motion="beat"] {
@@ -82,6 +88,28 @@
   --mascot-duration: .68s;
   --mascot-easing: ease-in-out;
   --mascot-repeat: 4;
+}
+
+@keyframes mascot-pencils-in {
+  0% { opacity: 0; translate: -4cqw 16cqh; rotate: -16deg; }
+  25% { opacity: 1; translate: 0 0; rotate: 8deg; }
+  49%, 76% { rotate: 0deg; }
+  62%, 87% { rotate: 6deg; }
+  100% { rotate: 0deg; }
+}
+
+@keyframes mascot-steps-down {
+  0% { opacity: 0; translate: -7cqw -26cqh; rotate: -12deg; }
+  13% { opacity: 1; translate: -6cqw -16cqh; rotate: 4deg; }
+  28% { translate: -5cqw -20cqh; rotate: -9deg; }
+  44% { translate: -3cqw -8cqh; rotate: 4deg; }
+  61% { translate: -2cqw -12cqh; rotate: -7deg; }
+  74% { translate: 0 0; rotate: 5deg; }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noshe-intro-scenery--animate .noshe-intro-mascot--sticker { animation: none; }
 }
 
 @keyframes mascot-arrive {
