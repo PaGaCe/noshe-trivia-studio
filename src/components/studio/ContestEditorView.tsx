@@ -7,7 +7,9 @@ import { DesignTab } from "./DesignTab";
 import { ParticipantsTab } from "./ParticipantsTab";
 import { TestsTab } from "./TestsTab";
 import { PilotTab } from "./PilotTab";
-import type { PilotSettings } from "@/lib/domain";
+import { ContestOpeningPreview } from "./ContestOpeningPreview";
+import type { ContestStatus, PilotSettings } from "@/lib/domain";
+import { CONTEST_STATUS_LABELS, readContestStatus } from "@/lib/contest-opening";
 import type {
   AmbienceSettings,
   Contest,
@@ -31,7 +33,8 @@ type ContestEditorViewProps = {
   cloningTestId: number | null;
   clonedTestId?: number;
   editingContestName: string;
-  editingContestDescription: string;
+  editingContestSubtitle: string;
+  editingContestStatus: ContestStatus;
   editorTab: string;
   tests: Test[];
   pilotSettings: PilotSettings;
@@ -45,7 +48,8 @@ type ContestEditorViewProps = {
   mediaAssets: MediaAsset[];
   onBackHome: () => void;
   onEditingContestNameChange: (value: string) => void;
-  onEditingContestDescriptionChange: (value: string) => void;
+  onEditingContestSubtitleChange: (value: string) => void;
+  onEditingContestStatusChange: (value: ContestStatus) => void;
   onEditorTabChange: (tab: string) => void;
   onToggleNewTestForm: () => void;
   onLibrarySearchChange: (value: string) => void;
@@ -85,7 +89,8 @@ export function ContestEditorView({
   cloningTestId,
   clonedTestId,
   editingContestName,
-  editingContestDescription,
+  editingContestSubtitle,
+  editingContestStatus,
   editorTab,
   tests,
   pilotSettings,
@@ -99,7 +104,8 @@ export function ContestEditorView({
   mediaAssets,
   onBackHome,
   onEditingContestNameChange,
-  onEditingContestDescriptionChange,
+  onEditingContestSubtitleChange,
+  onEditingContestStatusChange,
   onEditorTabChange,
   onToggleNewTestForm,
   onLibrarySearchChange,
@@ -147,10 +153,7 @@ export function ContestEditorView({
           </p>
         </div>
 
-        <div className="flex gap-2">
-          <span className="rounded-xl bg-[#DCE9DF] px-4 py-3 text-xs font-bold text-[#37664B]">
-            Borrador
-          </span>
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={onCreateSession}
             disabled={sessionBusy || saving || !settingsReady || !featured?.firestoreId || Boolean(liveSession)}
@@ -218,7 +221,7 @@ export function ContestEditorView({
       )}
 
       <div className="rounded-2xl bg-white/70 p-6">
-        <div className="grid gap-4 md:grid-cols-[1fr_1.4fr_auto] md:items-end">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_auto_auto] lg:items-end">
           <label className="block">
             <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#829487]">
               Nombre del concurso
@@ -233,17 +236,40 @@ export function ContestEditorView({
           </label>
           <label className="block">
             <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#829487]">
-              Descripción
+              Subtítulo
             </span>
             <input
-              value={editingContestDescription}
+              value={editingContestSubtitle}
               onChange={(event) =>
-                onEditingContestDescriptionChange(event.target.value)
+                onEditingContestSubtitleChange(event.target.value)
               }
+              placeholder="Ej. Edición de Año Nuevo"
               className="w-full rounded-xl border border-[#173F32]/15 bg-white px-4 py-3 text-sm outline-none focus:border-[#173F32]"
             />
           </label>
-          <div className="flex gap-2">
+          <label className="block">
+            <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#829487]">Color del subtítulo</span>
+            <span className="flex h-[46px] items-center gap-2 rounded-xl border border-[#173F32]/15 bg-white px-2 text-sm font-bold">
+              <input type="color" value={designSettings.subtitleColor}
+                onChange={(event) => {
+                  const subtitleColor = event.target.value;
+                  onDesignSettingsChange((current) => ({ ...current, subtitleColor }));
+                }}
+                disabled={!settingsReady || saving}
+                className="h-8 w-10 cursor-pointer" />
+              <span aria-hidden="true">{designSettings.subtitleColor.toUpperCase()}</span>
+            </span>
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#829487]">Estado del concurso</span>
+            <select value={editingContestStatus} onChange={(event) => onEditingContestStatusChange(readContestStatus(event.target.value))}
+              className="h-[46px] w-full rounded-xl border border-[#173F32]/15 bg-white px-4 text-sm font-bold">
+              {editingContestStatus === "archived" && <option value="archived" disabled>{CONTEST_STATUS_LABELS.archived}</option>}
+              <option value="draft">{CONTEST_STATUS_LABELS.draft}</option>
+              <option value="published">{CONTEST_STATUS_LABELS.published}</option>
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
             <button
               onClick={onSaveContest}
               disabled={!editingContestName.trim() || authBusy || saving || sessionBusy || !settingsReady}
@@ -265,6 +291,7 @@ export function ContestEditorView({
       <div className="flex flex-wrap gap-2 border-b border-[#173F32]/10 pb-4">
         {[
           { name: "Pruebas", icon: Library },
+          { name: "Apertura", icon: Sparkles },
           { name: "Prueba piloto", icon: Sparkles },
           { name: "Diseño", icon: Image },
           { name: "Ambientación", icon: Sparkles },
@@ -290,6 +317,10 @@ export function ContestEditorView({
       </div>
 
       {editorTab === "Prueba piloto" && <PilotTab value={pilotSettings} onChange={onPilotSettingsChange} />}
+      {settingsReady && editorTab === "Apertura" && (
+        <ContestOpeningPreview title={editingContestName} subtitle={editingContestSubtitle} testCount={tests.length}
+          design={designSettings} ambience={ambienceSettings} />
+      )}
       {editorTab === "Pruebas" && (
         <TestsTab
           featured={featured}
@@ -356,6 +387,7 @@ export function ContestEditorView({
       )}
 
       {editorTab !== "Pruebas" &&
+        editorTab !== "Apertura" &&
         editorTab !== "Prueba piloto" &&
         editorTab !== "Diseño" &&
         editorTab !== "Ambientación" &&

@@ -21,6 +21,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
 import { getContestTestProgress, readContestTestProgress, shouldShowIntermission } from "@/lib/contest-progress";
 import {
   fixedRoundParticipation, isPerformanceRound, MATH_ROUND_MS, projectRound,
@@ -416,7 +417,7 @@ export default function HostPage() {
   const [pilotSettings, setPilotSettings] = useState(() => readPilotSettings(null));
   const [contestId, setContestId] = useState("");
   const [showJoinQr, setShowJoinQr] = useState(false);
-  const [showWelcomeScreen, setShowWelcomeScreen] = useState(false);
+  const [openingScreen, setOpeningScreen] = useState<OpeningScreen>("lobby");
   const [pilotCompleted, setPilotCompleted] = useState(false);
   const [sessionStatus, setSessionStatus] = useState<SessionState>("waiting");
   const [activeTestId, setActiveTestId] = useState("");
@@ -466,6 +467,8 @@ export default function HostPage() {
       const phase = session.activePhase;
       const active = session.activeTestData;
       if (session.status === "waiting" || session.status === "live" || session.status === "finished") setSessionStatus(session.status);
+      setOpeningScreen(readOpeningScreen(session.openingScreen, session.showWelcomeScreen));
+      setShowJoinQr(session.showJoinQr === true);
       setActiveTestId(session.activeTestId || "");
       setActivePhase(phase === "introduction" || phase === "test" || phase === "answers" || phase === "solution" ? phase : null);
       setPilotCompleted(session.pilotCompleted === true || Boolean(session.activeTestId && session.activeTestId !== MOBILE_PILOT_TEST_ID));
@@ -639,9 +642,22 @@ export default function HostPage() {
         getDocs(collection(db, "contests", session.contestId, "tests")),
         getDoc(doc(db, "contests", session.contestId)),
       ]);
-      const contestName = session.contestName || contestSnapshot.data()?.name || "";
-      if (!session.contestName && contestName) {
-        await updateDoc(doc(db, "sessions", sessionDocument.id), { contestName });
+      const contest = contestSnapshot.data();
+      const openingText = {
+        ...(!session.contestName && contest?.name ? { contestName: contest.name } : {}),
+        ...(typeof session.contestSubtitle !== "string" ? { contestSubtitle: readContestSubtitle(contest?.subtitle, contest?.description) } : {}),
+      };
+      if (Object.keys(openingText).length > 0) {
+        const sessionRef = sessionDocument.ref;
+        await runTransaction(db, async (transaction) => {
+          const current = (await transaction.get(sessionRef)).data();
+          if (!current) return;
+          const missing = {
+            ...(!current.contestName && openingText.contestName ? { contestName: openingText.contestName } : {}),
+            ...(typeof current.contestSubtitle !== "string" && openingText.contestSubtitle !== undefined ? { contestSubtitle: openingText.contestSubtitle } : {}),
+          };
+          if (Object.keys(missing).length > 0) transaction.update(sessionRef, missing);
+        });
       }
 
       setSessionId(sessionDocument.id);
@@ -650,7 +666,7 @@ export default function HostPage() {
       setSessionCode(code);
       setSessionStatus(session.status);
       setShowJoinQr(session.showJoinQr === true);
-      setShowWelcomeScreen(session.showWelcomeScreen === true);
+      setOpeningScreen(readOpeningScreen(session.openingScreen, session.showWelcomeScreen));
       setPilotCompleted(
         session.pilotCompleted === true ||
           Boolean(session.activeTestId && session.activeTestId !== MOBILE_PILOT_TEST_ID),
@@ -759,7 +775,8 @@ export default function HostPage() {
   const updateSession = useCallback(async (updates: {
     status?: SessionState;
     showJoinQr?: boolean;
-    showWelcomeScreen?: boolean;
+    openingScreen?: OpeningScreen;
+    contestTestCount?: number;
     pilotCompleted?: boolean;
     activeTestId?: string | null;
     activePhase?: Phase | null;
@@ -771,19 +788,31 @@ export default function HostPage() {
     orderingPlaybackStartedAt?: number;
     cinemaPlaybackIndex?: number;
     cinemaPlaybackStartedAt?: number;
-  }) => {
+  }, fromOpeningScreen?: OpeningScreen) => {
     if (!sessionId) return false;
 
     setBusy(true);
     setError("");
     try {
-      await updateDoc(doc(db, "sessions", sessionId), {
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      });
+      const sessionRef = doc(db, "sessions", sessionId);
+      const payload = { ...updates, updatedAt: new Date().toISOString() };
+      if (fromOpeningScreen) {
+        const changed = await runTransaction(db, async (transaction) => {
+          const current = (await transaction.get(sessionRef)).data();
+          if (current?.status !== "waiting" || readOpeningScreen(current.openingScreen, current.showWelcomeScreen) !== fromOpeningScreen) return false;
+          transaction.update(sessionRef, payload);
+          return true;
+        });
+        if (!changed) {
+          setError("Esta pantalla ya cambió desde otro control.");
+          return false;
+        }
+      } else {
+        await updateDoc(sessionRef, payload);
+      }
       if (updates.status) setSessionStatus(updates.status);
       if (updates.showJoinQr !== undefined) setShowJoinQr(updates.showJoinQr);
-      if (updates.showWelcomeScreen !== undefined) setShowWelcomeScreen(updates.showWelcomeScreen);
+      if (updates.openingScreen !== undefined) setOpeningScreen(updates.openingScreen);
       if (updates.pilotCompleted !== undefined) setPilotCompleted(updates.pilotCompleted);
       if (updates.activeTestId !== undefined) setActiveTestId(updates.activeTestId || "");
       if (updates.activePhase !== undefined) setActivePhase(updates.activePhase);
@@ -1114,7 +1143,6 @@ export default function HostPage() {
         transaction.update(sessionRef, {
           status: "live",
           pilotCompleted: true,
-          showWelcomeScreen: false,
           activeTestId: intermission ? null : test.id,
           activePhase: intermission ? null : "introduction",
           activeTestData: intermission ? {} : publicTestForPhase(test, "introduction", "preview", false, 0),
@@ -1169,29 +1197,32 @@ export default function HostPage() {
   }
 
   async function startMobilePilot() {
+    if (busy || sessionStatus !== "waiting" || openingScreen !== "rules") return;
     if (teams.length === 0 || teams.some((team) => !team.captainUid)) {
       setError("Cada equipo debe elegir a su anfitrión antes de empezar la pregunta piloto.");
       return;
     }
 
-    let pilot = pilotSettings;
+    setBusy(true);
+    let pilot: ReturnType<typeof readPilotSettings>;
     try {
       const contest = await getDoc(doc(db, "contests", contestId));
       pilot = readPilotSettings(contest.data()?.settings?.pilot);
       setPilotSettings(pilot);
     } catch {
+      setBusy(false);
       setError("No se pudo cargar la configuración de la piloto. Vuelve a intentarlo.");
       return;
     }
     await updateSession({
       status: "live",
       pilotCompleted: false,
-      showWelcomeScreen: false,
+      showJoinQr: false,
       activeTestId: MOBILE_PILOT_TEST_ID,
       activePhase: "test",
       activeTestData: mobilePilotDataForPhase("test", [], pilot),
       answerRevealIndex: 0,
-    });
+    }, "rules");
   }
 
   useEffect(() => {
@@ -1453,7 +1484,7 @@ export default function HostPage() {
               <p className="text-[10px] font-black uppercase tracking-widest text-[#9BB6A0]">Sesión {sessionCode}</p>
               <h2 className="mt-2 text-3xl font-black">
                 {sessionStatus === "waiting"
-                  ? showWelcomeScreen ? "Bienvenida en TV" : "Esperando jugadores"
+                  ? { lobby: "Esperando jugadores", welcome: "Bienvenida en TV", rules: "Normas en TV" }[openingScreen]
                   : sessionStatus === "live" ? intermissionNextTestId ? "Descansito en TV" : "En directo" : "Finalizada"}
               </h2>
               <p className="mt-2 text-sm text-[#D7E1D8]">
@@ -1472,24 +1503,28 @@ export default function HostPage() {
                 >
                   {showJoinQr ? "Ocultar QR en TV" : "Mostrar QR en TV"}
                 </button>
-                {sessionStatus === "waiting" && (
-                  <button
-                    onClick={() => updateSession({ showWelcomeScreen: !showWelcomeScreen })}
-                    disabled={busy}
-                    aria-pressed={showWelcomeScreen}
-                    className={`rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-40 ${
-                      showWelcomeScreen
-                        ? "bg-[#E8BE50] text-[#173F32]"
-                        : "border border-white/20 hover:bg-white/10"
-                    }`}
-                  >
-                    {showWelcomeScreen ? "Volver a sala de espera" : "Mostrar bienvenida en TV"}
+                {sessionStatus === "waiting" && openingScreen === "lobby" && (
+                  <button type="button" onClick={() => void updateSession({ openingScreen: "welcome", showJoinQr: false }, "lobby")}
+                    disabled={busy} className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40">
+                    Mostrar bienvenida en TV
+                  </button>
+                )}
+                {sessionStatus === "waiting" && openingScreen === "welcome" && (
+                  <button type="button" onClick={() => void updateSession({ openingScreen: "rules", contestTestCount: tests.length, showJoinQr: false }, "welcome")}
+                    disabled={busy} className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40">
+                    Mostrar normas en TV
+                  </button>
+                )}
+                {sessionStatus === "waiting" && openingScreen !== "lobby" && (
+                  <button type="button" onClick={() => void updateSession({ openingScreen: "lobby" }, openingScreen)}
+                    disabled={busy} className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40">
+                    Volver a sala de espera
                   </button>
                 )}
                 <button
                   onClick={() => updateSession({
                     status: "finished",
-                    showWelcomeScreen: false,
+                    openingScreen: "lobby",
                     activeTestId: null,
                     activePhase: null,
                     activeTestData: {},
@@ -1543,11 +1578,14 @@ export default function HostPage() {
                   <button
                     type="button"
                     onClick={startMobilePilot}
-                    disabled={busy || teams.length === 0 || teams.some((team) => !team.captainUid)}
+                    disabled={busy || sessionStatus !== "waiting" || openingScreen !== "rules" || teams.length === 0 || teams.some((team) => !team.captainUid)}
                     className="mt-3 rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                   >
                     Empezar pregunta piloto
                   </button>
+                  {sessionStatus === "waiting" && openingScreen !== "rules" && (
+                    <p className="mt-2 text-xs font-bold text-[#536859]">Proyecta la bienvenida y las normas antes de empezar la piloto.</p>
+                  )}
                   {(teams.length === 0 || teams.some((team) => !team.captainUid)) && (
                     <p className="mt-2 text-xs font-bold text-[#9B4E3D]">
                       Espera a que se unan los equipos y cada uno elija a su anfitrión.

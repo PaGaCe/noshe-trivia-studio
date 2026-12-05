@@ -1,3 +1,4 @@
+import { CONTEST_STATUS_LABELS } from "@/lib/contest-opening";
 import {
   Brain,
   ChevronRight,
@@ -69,7 +70,7 @@ export function HomeView({
                   ★ Concurso destacado
                 </span>
                 <span className="rounded-full border border-white/20 px-3 py-1 text-[10px] font-semibold text-[#D6E1D8]">
-                  {featured.status}
+                  {CONTEST_STATUS_LABELS[featured.status]}
                 </span>
               </div>
 
@@ -80,7 +81,7 @@ export function HomeView({
                 {featured.name}
               </h3>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-[#D6E1D8]">
-                {featured.description}
+                {featured.subtitle}
               </p>
 
               <div className="mt-7 flex flex-wrap gap-5 text-xs font-semibold text-[#D6E1D8]">
@@ -172,7 +173,7 @@ export function HomeView({
                 </button>
               </div>
               <p className="mt-2 min-h-10 text-xs leading-relaxed text-[#829487]">
-                {contest.description}
+                {contest.subtitle}
               </p>
               <div className="mt-4 flex items-center justify-between border-t border-[#173F32]/10 pt-4">
                 <span className="text-xs font-semibold text-[#718176]">
@@ -180,12 +181,12 @@ export function HomeView({
                 </span>
                 <span
                   className={`rounded-full px-3 py-1 text-[10px] font-bold ${
-                    contest.status === "Publicado"
+                    contest.status === "published"
                       ? "bg-[#DCE9DF] text-[#37664B]"
                       : "bg-[#F7EBCB] text-[#96732D]"
                   }`}
                 >
-                  {contest.status}
+                  {CONTEST_STATUS_LABELS[contest.status]}
                 </span>
               </div>
             </div>

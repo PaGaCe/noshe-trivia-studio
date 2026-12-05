@@ -970,7 +970,8 @@ export type ContestDocument = {
   id: string;
   ownerId: string;
   name: string;
-  description: string;
+  subtitle: string;
+  description?: string;
   status: ContestStatus;
   testIds: string[];
   createdAt: FirestoreDate;
@@ -1009,6 +1010,10 @@ export type SessionSettings = {
 export type SessionDocument = {
   id: string;
   contestId: string;
+  contestName?: string;
+  contestSubtitle?: string;
+  contestTestCount?: number;
+  openingScreen?: import("./contest-opening").OpeningScreen;
   hostId: string;
   accessCode: string;
   status: SessionStatus;

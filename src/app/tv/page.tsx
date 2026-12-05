@@ -16,7 +16,9 @@ import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
 import { IntermissionPresentation } from "@/components/IntermissionPresentation";
+import { ContestOpening, ContestWelcomePlayback } from "@/components/ContestOpening";
 import { readContestTestProgress, type ContestTestProgress } from "@/lib/contest-progress";
+import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
 import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
@@ -85,8 +87,10 @@ export default function TvPage() {
   const [sessionId, setSessionId] = useState("");
   const [accessCode, setAccessCode] = useState("");
   const [contestName, setContestName] = useState("");
+  const [contestSubtitle, setContestSubtitle] = useState("");
+  const [contestTestCount, setContestTestCount] = useState(0);
   const [showJoinQr, setShowJoinQr] = useState(false);
-  const [showWelcomeScreen, setShowWelcomeScreen] = useState(false);
+  const [openingScreen, setOpeningScreen] = useState<OpeningScreen>("lobby");
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
   const [activeTestId, setActiveTestId] = useState("");
@@ -100,6 +104,7 @@ export default function TvPage() {
   const { animations: animationsEnabled, musicUrl: backgroundMusicUrl, musicEnabled: backgroundMusicEnabled, soundEffects: soundEffectsEnabled, muted: mediaMuted } = ambience;
   const mediaVolume = ambience.volume / 100;
   const [introductionReplay, setIntroductionReplay] = useState(0);
+  const [welcomeReplay, setWelcomeReplay] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const mediaRef = useRef<HTMLMediaElement>(null);
   const backgroundMusicRef = useRef<HTMLAudioElement>(null);
@@ -189,8 +194,10 @@ export default function TvPage() {
         setIntermission(Boolean(data.intermissionNextTestId));
         setAccessCode(data.accessCode || "");
         setContestName(data.contestName || "");
+        setContestSubtitle(readContestSubtitle(data.contestSubtitle));
+        setContestTestCount(Number.isInteger(data.contestTestCount) && data.contestTestCount >= 0 ? data.contestTestCount : 0);
         setShowJoinQr(data.showJoinQr === true);
-        setShowWelcomeScreen(data.showWelcomeScreen === true);
+        setOpeningScreen(readOpeningScreen(data.openingScreen, data.showWelcomeScreen));
         setAnswerRevealIndex(Math.max(0, Number(data.answerRevealIndex) || 0));
         setOrderingPlaybackIndex(Math.min(
           orderingLetters.length,
@@ -664,7 +671,7 @@ export default function TvPage() {
           </section>
         </div>
       )}
-      {leaderboardVisible && !titleOnlyIntroduction && (
+      {leaderboardVisible && !titleOnlyIntroduction && (status !== "waiting" || openingScreen === "lobby") && (
         <div
           className="absolute right-6 top-6 z-10 max-h-[82vh] overflow-y-auto p-4 text-left backdrop-blur"
           style={{ backgroundColor: softPanelColor, borderRadius: "var(--look-radius)" }}
@@ -682,69 +689,16 @@ export default function TvPage() {
           </div>
         </div>
       )}
-      {status === "waiting" && showWelcomeScreen && (
-        <section
-          aria-label="Bienvenida al concurso"
-          className="absolute inset-0 z-0 isolate flex min-h-screen flex-col items-center overflow-hidden px-5 text-center"
-          style={{ backgroundColor: design.backgroundColor, color: contrastInk(design.backgroundColor) }}
-        >
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 opacity-70"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(23,63,50,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(23,63,50,0.08) 1px, transparent 1px)",
-              backgroundSize: "60px 60px",
-            }}
-          />
-          <div aria-hidden="true" className="absolute -left-32 bottom-[-8rem] h-80 w-80 rounded-full bg-[var(--look-accent)] opacity-30" />
-          <div aria-hidden="true" className="absolute -right-36 -top-20 h-[30rem] w-[30rem] rounded-full bg-[var(--look-accent)] opacity-30" />
-          <Image
-            aria-hidden="true"
-            src="/images/bienvenida-tv/mascota-rosa.png"
-            alt=""
-            width={654}
-            height={874}
-            sizes="(max-width: 768px) 48vw, 36vw"
-            className="absolute -bottom-[12vh] left-[-3vw] z-0 h-[68vh] max-h-[42rem] w-auto max-w-[48vw] object-contain object-bottom mix-blend-multiply md:left-[3vw] md:max-w-[36vw]"
-          />
-          <Image
-            aria-hidden="true"
-            src="/images/bienvenida-tv/mascota-azul.png"
-            alt=""
-            width={803}
-            height={944}
-            sizes="(max-width: 768px) 48vw, 40vw"
-            className="absolute -bottom-[10vh] right-[-8vw] z-0 h-[82vh] max-h-[52rem] w-auto max-w-[48vw] object-contain object-bottom mix-blend-multiply md:right-[-5vw] md:max-w-[40vw]"
-          />
-
-          <div className="relative z-10 mx-auto w-full max-w-5xl pt-[12vh]">
-            <h1 className="text-5xl font-black leading-[0.92] tracking-tight md:text-7xl">
-              <span className="block">¡Bienvenidos a</span>
-              <span className="mt-2 block">Noshe de Trivia!</span>
-            </h1>
-            <p className="mx-auto mt-[9vh] max-w-2xl px-2 text-base font-bold leading-relaxed text-[#111111] md:text-2xl">
-              *No vale insultar al presentador. Competir no para ganar,
-              <span className="block">sino para evitar perder.</span>
-            </p>
-            <svg
-              aria-hidden="true"
-              className="mx-auto mt-5 w-48 text-[#F29A9E] md:w-56"
-              viewBox="0 0 220 50"
-              fill="none"
-            >
-              <path
-                d="M5 33c11 0 18-21 29-21s13 21 25 21 13-21 26-21 13 21 26 21 14-21 27-21 12 21 24 21 15-21 28-21 13 21 25 21"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeWidth="9"
-              />
-            </svg>
-          </div>
-        </section>
+      {status === "waiting" && openingScreen !== "lobby" && (
+        <ContestOpening key={openingScreen + welcomeReplay} screen={openingScreen} title={contestName}
+          subtitle={contestSubtitle} testCount={contestTestCount} design={design} ambience={ambience} />
+      )}
+      {status === "waiting" && openingScreen === "welcome" && (
+        <ContestWelcomePlayback key={sessionId} ambience={ambience} autoPlay
+          onReplay={() => setWelcomeReplay((value) => value + 1)} />
       )}
 
-      {status === "waiting" && !showWelcomeScreen && (
+      {status === "waiting" && openingScreen === "lobby" && (
         <section
           aria-label="Sala de espera del concurso"
           className="absolute inset-0 z-0 flex min-h-screen flex-col items-center overflow-hidden px-5 text-center"

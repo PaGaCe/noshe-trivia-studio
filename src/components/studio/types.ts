@@ -1,5 +1,6 @@
 import type {
   CinemaClip,
+  ContestStatus,
   OrderingVideo,
   ParticipationMode,
   PresentationSettings,
@@ -10,9 +11,9 @@ export type Contest = {
   id: number;
   firestoreId?: string;
   name: string;
-  description: string;
+  subtitle: string;
   tests: number;
-  status: string;
+  status: ContestStatus;
   category: string;
   color: string;
   icon: string;

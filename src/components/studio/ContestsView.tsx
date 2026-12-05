@@ -1,3 +1,4 @@
+import { CONTEST_STATUS_LABELS } from "@/lib/contest-opening";
 import type { Contest } from "./types";
 
 type ContestsViewProps = {
@@ -14,7 +15,7 @@ export function ContestsView({
   onOpenContest,
 }: ContestsViewProps) {
   const visibleContests = contests.filter((contest) =>
-    `${contest.name} ${contest.description} ${contest.category}`
+    `${contest.name} ${contest.subtitle} ${contest.category}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -58,18 +59,18 @@ export function ContestsView({
               {contest.name}
             </h3>
             <p className="mt-2 min-h-10 text-sm leading-relaxed text-[#718176]">
-              {contest.description}
+              {contest.subtitle}
             </p>
             <div className="mt-4 flex items-center justify-between border-t border-[#173F32]/10 pt-4 text-xs font-bold">
               <span className="text-[#829487]">{contest.tests} pruebas</span>
               <span
                 className={
-                  contest.status === "Publicado"
+                  contest.status === "published"
                     ? "text-[#37664B]"
                     : "text-[#96732D]"
                 }
               >
-                {contest.status}
+                {CONTEST_STATUS_LABELS[contest.status]}
               </span>
             </div>
           </button>

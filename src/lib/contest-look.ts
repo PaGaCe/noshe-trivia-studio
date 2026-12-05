@@ -12,6 +12,7 @@ export type LookPhase = Exclude<LivePhase, "answers">;
 export type DesignSettings = {
   primaryColor: string;
   accentColor: string;
+  subtitleColor: string;
   backgroundColor: string;
   cardStyle: typeof CARD_STYLES[number];
   scoreboard: typeof SCOREBOARDS[number];
@@ -32,6 +33,7 @@ export type AmbienceSettings = {
 export const DEFAULT_DESIGN: DesignSettings = {
   primaryColor: "#173F32",
   accentColor: "#E8BE50",
+  subtitleColor: "#FFAAC4",
   backgroundColor: "#F6EEDC",
   cardStyle: "Redondeado",
   scoreboard: "Marcador compacto",
@@ -54,6 +56,7 @@ export function readDesignSettings(value: unknown): DesignSettings {
   return {
     primaryColor: color(data.primaryColor, DEFAULT_DESIGN.primaryColor),
     accentColor: color(data.accentColor, DEFAULT_DESIGN.accentColor),
+    subtitleColor: color(data.subtitleColor, DEFAULT_DESIGN.subtitleColor),
     backgroundColor: color(data.backgroundColor, DEFAULT_DESIGN.backgroundColor),
     cardStyle: option(CARD_STYLES, data.cardStyle, DEFAULT_DESIGN.cardStyle),
     scoreboard: option(SCOREBOARDS, data.scoreboard, DEFAULT_DESIGN.scoreboard),

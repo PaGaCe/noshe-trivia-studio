@@ -4,6 +4,7 @@ Las grabaciones de Freesound y BigSoundBank indicadas abajo se usan bajo [CC0 1.
 
 | Archivo | Sonido | Autor y fuente |
 | --- | --- | --- |
+| `bienvenida.mp3` | Arranca la Noshe · sintonía estéreo de 9 segundos con metales, bajo sincopado, láminas y palmas | Composición y síntesis originales para el concurso |
 | `logo.mp3` | Pasada, golpe de sello y brillo final | Mezcla original con grabación de [eddies2000](https://freesound.org/people/eddies2000/sounds/448474/) |
 | `eyes.mp3` | Obturador analógico | [Kinoton](https://freesound.org/people/Kinoton/sounds/515652/) |
 | `curtain.mp3` | Telón sobre rail | [RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/51137/) |

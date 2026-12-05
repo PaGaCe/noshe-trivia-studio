@@ -54,6 +54,7 @@ import type {
   TestParticipationMode,
 } from "@/components/studio/types";
 import { DEFAULT_AMBIENCE, DEFAULT_DESIGN, readAmbienceSettings, readDesignSettings } from "@/lib/contest-look";
+import { readContestStatus, readContestSubtitle } from "@/lib/contest-opening";
 import { auth, db, storage } from "@/lib/firebase";
 import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
 import {
@@ -150,9 +151,8 @@ export default function HomePage() {
   const [showModal, setShowModal] = useState(false);
   const [newName, setNewName] = useState("");
   const [editingContestName, setEditingContestName] = useState(initialContests[0].name);
-  const [editingContestDescription, setEditingContestDescription] = useState(
-    initialContests[0].description,
-  );
+  const [editingContestSubtitle, setEditingContestSubtitle] = useState(initialContests[0].subtitle);
+  const [editingContestStatus, setEditingContestStatus] = useState(initialContests[0].status);
   const [search, setSearch] = useState("");
   const [librarySearch, setLibrarySearch] = useState("");
   const [templateSearch, setTemplateSearch] = useState("");
@@ -272,7 +272,8 @@ export default function HomePage() {
           setContests([]);
           setFeaturedId(0);
           setEditingContestName("");
-          setEditingContestDescription("");
+          setEditingContestSubtitle("");
+          setEditingContestStatus("draft");
           setTests([]);
           return;
         }
@@ -284,9 +285,9 @@ export default function HomePage() {
             id: Date.now() + index,
             firestoreId: document.id,
             name: data.name || "Nuevo concurso",
-            description: data.description || "",
+            subtitle: readContestSubtitle(data.subtitle, data.description),
             tests: typeof data.testCount === "number" ? data.testCount : Array.isArray(data.testIds) ? data.testIds.length : 0,
-            status: data.status === "published" ? "Publicado" : "Borrador",
+            status: readContestStatus(data.status),
             category: "Guardado en Firebase",
             color: "bg-[#9BB6A0]",
             icon: "🎉",
@@ -296,7 +297,8 @@ export default function HomePage() {
         setContests(savedContests);
         setFeaturedId(savedContests[0].id);
         setEditingContestName(savedContests[0].name);
-        setEditingContestDescription(savedContests[0].description);
+        setEditingContestSubtitle(savedContests[0].subtitle);
+        setEditingContestStatus(savedContests[0].status);
       } catch (error) {
         console.error(error);
         setAuthError("No se pudieron cargar tus concursos guardados.");
@@ -820,7 +822,8 @@ export default function HomePage() {
     }
     setFeaturedId(contest.id);
     setEditingContestName(contest.name);
-    setEditingContestDescription(contest.description);
+    setEditingContestSubtitle(contest.subtitle);
+    setEditingContestStatus(contest.status);
   }
 
   function openContest(contest: Contest) {
@@ -917,7 +920,8 @@ export default function HomePage() {
     }
 
     const name = editingContestName.trim();
-    const description = editingContestDescription.trim();
+    const subtitle = editingContestSubtitle.trim();
+    const status = editingContestStatus;
 
     if (!appearanceOnly && !name) {
       setAuthError("El concurso necesita un nombre.");
@@ -947,12 +951,13 @@ export default function HomePage() {
         });
         transaction.update(contestRef, {
           "settings.design": designSettings, "settings.ambience": ambienceSettings, updatedAt: serverTimestamp(),
-          ...(!appearanceOnly ? { name, description, "settings.participants": participantSettings, "settings.pilot": pilotSettings } : {}),
+          ...(!appearanceOnly ? { name, subtitle, status, "settings.participants": participantSettings, "settings.pilot": pilotSettings } : {}),
         });
         for (const session of active) {
           transaction.update(session.ref, {
             "settings.design": designSettings, "settings.ambience": ambienceSettings,
             "settings.showScoresOnTv": designSettings.scoreboard !== "Oculto",
+            ...(!appearanceOnly ? { contestName: name, contestSubtitle: subtitle } : {}),
           });
         }
         return active.length;
@@ -960,7 +965,7 @@ export default function HomePage() {
 
       setSavedLook({ contestId, design: designSettings, ambience: ambienceSettings, sessions: sessionCount });
       if (!appearanceOnly) setContests((previous) =>
-        previous.map((contest) => contest.id === featured.id ? { ...contest, name, description } : contest),
+        previous.map((contest) => contest.id === featured.id ? { ...contest, name, subtitle, status } : contest),
       );
       return true;
     } catch (error) {
@@ -991,10 +996,11 @@ export default function HomePage() {
       const session = await addDoc(collection(db, "sessions"), {
         contestId: featured.firestoreId,
         contestName: featured.name,
+        contestSubtitle: featured.subtitle,
         hostId: authUser.uid,
         accessCode,
         status: "waiting",
-        showWelcomeScreen: false,
+        openingScreen: "lobby",
         pilotCompleted: false,
         activeTestId: null,
         activePhase: null,
@@ -1095,11 +1101,10 @@ export default function HomePage() {
 
     try {
       const name = newName.trim();
-      const description = "Tu próxima gran noche de trivia empieza aquí.";
       const document = await addDoc(collection(db, "contests"), {
         ownerId: authUser.uid,
         name,
-        description,
+        subtitle: "",
         status: "draft",
         testIds: [],
         createdAt: serverTimestamp(),
@@ -1109,9 +1114,9 @@ export default function HomePage() {
         id: Date.now(),
         firestoreId: document.id,
         name,
-        description,
+        subtitle: "",
         tests: 0,
-        status: "Borrador",
+        status: "draft",
         category: "Guardado en Firebase",
         color: "bg-[#9BB6A0]",
         icon: "🎉",
@@ -1616,7 +1621,8 @@ export default function HomePage() {
                 authBusy={authBusy}
                 saving={contestSaving}
                 editingContestName={editingContestName}
-                editingContestDescription={editingContestDescription}
+                editingContestSubtitle={editingContestSubtitle}
+                editingContestStatus={editingContestStatus}
                 editorTab={editorTab}
                 tests={tests}
                 pilotSettings={pilotSettings}
@@ -1631,7 +1637,8 @@ export default function HomePage() {
                 mediaAssets={mediaAssets}
                 onBackHome={() => setActiveSection("Inicio")}
                 onEditingContestNameChange={setEditingContestName}
-                onEditingContestDescriptionChange={setEditingContestDescription}
+                onEditingContestSubtitleChange={setEditingContestSubtitle}
+                onEditingContestStatusChange={setEditingContestStatus}
                 onEditorTabChange={setEditorTab}
                 onToggleNewTestForm={() =>
                   setShowTestModal((visible) => !visible)
