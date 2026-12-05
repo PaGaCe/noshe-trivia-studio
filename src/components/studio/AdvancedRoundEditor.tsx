@@ -57,7 +57,7 @@ export function AdvancedRoundEditor({ kind, content, solution, setContent, setSo
     <label className="block text-sm font-bold">Marca, producto o empresa que hay que identificar
       <textarea value={solution} onChange={(event) => setSolution(event.target.value)} placeholder="Una respuesta válida por línea" className={field} />
     </label>
-    <p className="text-xs">Sube a Multimedia el anuncio preparado, con los logos tapados y las menciones a la marca silenciadas. Ponle un nombre neutro al archivo y usa un vídeo propio o con licencia.</p>
+    <p className="text-xs">Sube aquí el anuncio preparado, con los logos tapados y las menciones a la marca silenciadas. Usa un vídeo propio o con licencia y ponle un nombre neutro.</p>
   </div>;
   return <div className="space-y-3">
     <label className="block text-sm font-bold">{kind === "taboo" ? "Tarjetas de Tabú" : "Categoría"}

@@ -16,6 +16,7 @@ import type {
   DesignSettings,
   LiveSession,
   MediaAsset,
+  UploadMedia,
   ParticipantSettings,
   Test,
 } from "./types";
@@ -46,6 +47,8 @@ type ContestEditorViewProps = {
   ambienceSettings: AmbienceSettings;
   participantSettings: ParticipantSettings;
   mediaAssets: MediaAsset[];
+  onUploadMedia: UploadMedia;
+  uploadingMedia: boolean;
   onBackHome: () => void;
   onEditingContestNameChange: (value: string) => void;
   onEditingContestSubtitleChange: (value: string) => void;
@@ -73,7 +76,6 @@ type ContestEditorViewProps = {
   onSaveContest: () => void;
   onSaveAndExit: () => void;
   onDeleteContest: () => void;
-  onOpenMedia: () => void;
 };
 
 export function ContestEditorView({
@@ -102,6 +104,8 @@ export function ContestEditorView({
   ambienceSettings,
   participantSettings,
   mediaAssets,
+  onUploadMedia,
+  uploadingMedia,
   onBackHome,
   onEditingContestNameChange,
   onEditingContestSubtitleChange,
@@ -127,7 +131,6 @@ export function ContestEditorView({
   onSaveContest,
   onSaveAndExit,
   onDeleteContest,
-  onOpenMedia,
 }: ContestEditorViewProps) {
   return (
     <div className="space-y-7">
@@ -156,7 +159,7 @@ export function ContestEditorView({
         <div className="flex flex-wrap gap-2">
           <button
             onClick={onCreateSession}
-            disabled={sessionBusy || saving || !settingsReady || !featured?.firestoreId || Boolean(liveSession)}
+            disabled={sessionBusy || saving || uploadingMedia || !settingsReady || !featured?.firestoreId || Boolean(liveSession)}
             className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {liveSession
@@ -167,7 +170,7 @@ export function ContestEditorView({
           </button>
           <button
             onClick={onSaveAndExit}
-            disabled={saving || sessionBusy || !settingsReady}
+            disabled={saving || uploadingMedia || sessionBusy || !settingsReady}
             className="rounded-xl bg-[#173F32] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {saving ? "Guardando..." : "Guardar y salir"}
@@ -272,7 +275,7 @@ export function ContestEditorView({
           <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
             <button
               onClick={onSaveContest}
-              disabled={!editingContestName.trim() || authBusy || saving || sessionBusy || !settingsReady}
+              disabled={!editingContestName.trim() || authBusy || saving || uploadingMedia || sessionBusy || !settingsReady}
               className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40"
             >
               {saving ? "Guardando..." : "Guardar"}
@@ -355,7 +358,7 @@ export function ContestEditorView({
                 liveLookSaved === 0 ? "Cambios guardados para la próxima sesión." : "Cambios guardados y aplicados en directo."}
             </p>
           </div>
-          <button type="button" onClick={onSaveLook} disabled={saving || sessionBusy || authBusy || !settingsReady || !featured?.firestoreId}
+          <button type="button" onClick={onSaveLook} disabled={saving || uploadingMedia || sessionBusy || authBusy || !settingsReady || !featured?.firestoreId}
             className="rounded-xl bg-[#173F32] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
             {saving ? "Guardando…" : editorTab === "Apertura" ? "Guardar apertura" : "Guardar apariencia"}
           </button>
@@ -377,7 +380,7 @@ export function ContestEditorView({
           tests={tests}
           onAmbienceSettingsChange={onAmbienceSettingsChange}
           mediaAssets={mediaAssets}
-          onOpenMedia={onOpenMedia}
+          onUploadMedia={onUploadMedia}
         />
       )}
 

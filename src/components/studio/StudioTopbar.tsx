@@ -11,7 +11,6 @@ type StudioTopbarProps = {
   onSignIn: () => void;
   onSignOut: () => void;
   onSelectSection: (section: string) => void;
-  onOpenMedia: () => void;
 };
 
 export function StudioTopbar({
@@ -23,7 +22,6 @@ export function StudioTopbar({
   onSignIn,
   onSignOut,
   onSelectSection,
-  onOpenMedia,
 }: StudioTopbarProps) {
   return (
     <>
@@ -101,11 +99,7 @@ export function StudioTopbar({
           return (
             <button
               key={item.label}
-              onClick={() =>
-                item.label === "Recursos multimedia"
-                  ? onOpenMedia()
-                  : onSelectSection(item.label)
-              }
+              onClick={() => onSelectSection(item.label)}
               aria-current={activeSection === item.label ? "page" : undefined}
               className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold ${
                 activeSection === item.label

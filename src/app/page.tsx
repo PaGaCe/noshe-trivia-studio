@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { User } from "firebase/auth";
 import {
   GoogleAuthProvider,
@@ -26,7 +25,6 @@ import {
   writeBatch,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
-import { getDownloadURL, getMetadata, listAll, ref } from "firebase/storage";
 import { AiLabView } from "@/components/studio/AiLabView";
 import { ComingSoonView } from "@/components/studio/ComingSoonView";
 import { ContestEditorView } from "@/components/studio/ContestEditorView";
@@ -55,7 +53,8 @@ import type {
 } from "@/components/studio/types";
 import { DEFAULT_AMBIENCE, DEFAULT_DESIGN, readAmbienceSettings, readDesignSettings } from "@/lib/contest-look";
 import { readContestStatus, readContestSubtitle } from "@/lib/contest-opening";
-import { auth, db, storage } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
+import { listStudioMedia, uploadStudioMedia, type UploadMedia } from "@/lib/studio-media";
 import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
 import {
   isAltoElLapizTest,
@@ -129,12 +128,15 @@ function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrde
     libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
     ...(isOrderingTest(mechanicTitle, mechanicId) ? { orderingItems: readOrderingItems(data.orderingItems) } : {}),
     ...(isCinemaTest(mechanicTitle) ? { cinemaItems: readCinemaItems(data.cinemaItems) } : {}),
-    order: data.order ?? fallbackOrder,
+    order: typeof data.order === "number" && Number.isFinite(data.order) ? data.order : fallbackOrder,
   };
 }
 
+function nextTestOrder(tests: Test[]) {
+  return tests.reduce((next, test, index) => Math.max(next, (test.order ?? index) + 1), tests.length);
+}
+
 export default function HomePage() {
-  const router = useRouter();
   const [activeSection, setActiveSection] = useState("Inicio");
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
@@ -198,7 +200,8 @@ export default function HomePage() {
     useState<OrderingVideo[]>(emptyOrderingItems);
   const [editingCinemaItems, setEditingCinemaItems] =
     useState<CinemaClip[]>(emptyCinemaItems);
-  const [mediaAssets, setMediaAssets] = useState<{ name: string; url: string; contentType: string }[]>([]);
+  const [mediaLibrary, setMediaLibrary] = useState<{ owner: string; assets: MediaAsset[] } | null>(null);
+  const [mediaUploads, setMediaUploads] = useState(0);
   const [aiTopic, setAiTopic] = useState("");
   const [aiMechanic, setAiMechanic] = useState("Preguntas de respuesta libre");
   const [aiDifficulty, setAiDifficulty] = useState("Intermedia");
@@ -214,7 +217,9 @@ export default function HomePage() {
   const [aiTemplate, setAiTemplate] = useState("");
   const [aiTemplateBusy, setAiTemplateBusy] = useState(false);
 
-  const selectedTest = tests.find((test) => test.id === selectedTestId);
+  const selectedTestIndex = tests.findIndex((test) => test.id === selectedTestId);
+  const selectedTest = tests[selectedTestIndex];
+  const mediaAssets = mediaLibrary && mediaLibrary.owner === authUser?.uid ? mediaLibrary.assets : [];
 
   useEffect(() => onAuthStateChanged(auth, setAuthUser), []);
 
@@ -225,21 +230,13 @@ export default function HomePage() {
     let active = true;
     async function loadMediaAssets() {
       try {
-        const entries = await listAll(ref(storage, `users/${user.uid}/media`));
-        const assets = await Promise.all(
-          entries.items.map(async (entry) => {
-            const [url, metadata] = await Promise.all([
-              getDownloadURL(entry),
-              getMetadata(entry),
-            ]);
-            return {
-              name: entry.name,
-              url,
-              contentType: metadata.contentType || "application/octet-stream",
-            };
-          }),
-        );
-        if (active) setMediaAssets(assets);
+        const assets = await listStudioMedia(user.uid);
+        if (active) {
+          setMediaLibrary((current) => {
+            const uploaded = current?.owner === user.uid ? current.assets : [];
+            return { owner: user.uid, assets: [...new Map([...assets, ...uploaded].map((asset) => [asset.url, asset])).values()] };
+          });
+        }
       } catch (error) {
         console.error(error);
       }
@@ -342,8 +339,27 @@ export default function HomePage() {
     }
   }
 
+  const uploadMedia: UploadMedia = async (file, kind, onProgress) => {
+    const user = auth.currentUser;
+    if (!user || user.uid !== authUser?.uid) throw new Error("Inicia sesión con Google para subir archivos.");
+    if (testSaving || contestSaving) throw new Error("Espera a que terminen de guardarse los cambios.");
+
+    setMediaUploads((current) => current + 1);
+    try {
+      const asset = await uploadStudioMedia(user.uid, file, kind, onProgress);
+      if (auth.currentUser?.uid !== user.uid) throw new Error("La sesión de Google ha cambiado.");
+      setMediaLibrary((current) => ({
+        owner: user.uid,
+        assets: [...(current?.owner === user.uid ? current.assets : []), asset],
+      }));
+      return asset;
+    } finally {
+      setMediaUploads((current) => current - 1);
+    }
+  };
+
   async function saveTest(): Promise<boolean> {
-    if (testSaving) return false;
+    if (testSaving || mediaUploads > 0) return false;
 
     setAuthError("");
 
@@ -501,7 +517,7 @@ export default function HomePage() {
     }
 
     const name = newTestName.trim();
-    const order = tests.length;
+    const order = nextTestOrder(tests);
     let firestoreId: string | undefined;
 
     setTestAdding(true);
@@ -556,7 +572,7 @@ export default function HomePage() {
         try {
           await setDoc(
             doc(db, "contests", featured.firestoreId),
-            { testCount: order + 1, updatedAt: serverTimestamp() },
+            { testCount: tests.length + 1, updatedAt: serverTimestamp() },
             { merge: true },
           );
         } catch (error) {
@@ -624,24 +640,23 @@ export default function HomePage() {
     const updated = [...tests];
     [updated[index], updated[newIndex]] = [updated[newIndex], updated[index]];
 
-    setTests(updated);
+    const ordered = updated.map((test, order) => ({ ...test, order }));
+    setTests(ordered);
 
-    if (!authUser || !featured?.firestoreId) return;
+    const contestId = featured?.firestoreId;
+    if (!authUser || !contestId) return;
 
     try {
-      await Promise.all(
-        updated
-          .filter((test) => test.firestoreId)
-          .map((test, testIndex) =>
-            setDoc(
-              doc(db, "contests", featured.firestoreId!, "tests", test.firestoreId!),
-              { order: testIndex, updatedAt: serverTimestamp() },
-              { merge: true },
-            ),
-          ),
-      );
+      const batch = writeBatch(db);
+      for (const test of ordered) {
+        if (test.firestoreId) {
+          batch.update(doc(db, "contests", contestId, "tests", test.firestoreId), { order: test.order, updatedAt: serverTimestamp() });
+        }
+      }
+      await batch.commit();
     } catch (error) {
       console.error(error);
+      setTests((current) => current === ordered ? tests : current);
       setAuthError("No se pudo reordenar las pruebas en Firebase.");
     }
   }
@@ -688,7 +703,7 @@ export default function HomePage() {
         copy = result.copy;
         total = result.testCount;
       } else {
-        copy = { ...structuredClone(test), id: cloneId, order: tests.length };
+        copy = { ...structuredClone(test), id: cloneId, order: nextTestOrder(tests) };
         total = tests.length + 1;
       }
 
@@ -741,7 +756,7 @@ export default function HomePage() {
         const localIdStart = Date.now();
         const savedTests = snapshot.docs
           .map((document, index) => readSavedTest(document, localIdStart + index, index))
-          .sort((first, second) => first.order! - second.order!);
+          .sort((first, second) => first.order! - second.order! || (first.firestoreId || "").localeCompare(second.firestoreId || ""));
 
         setTests(savedTests);
         setContests((previous) =>
@@ -906,7 +921,7 @@ export default function HomePage() {
   }
 
   async function saveContest(appearanceOnly = false): Promise<boolean> {
-    if (contestSaving || sessionBusy || !settingsReady) return false;
+    if (contestSaving || sessionBusy || mediaUploads > 0 || !settingsReady) return false;
 
     setAuthError("");
     if (!appearanceOnly && (!pilotSettings.question.trim() || Object.values(pilotSettings.answers).some((answer) => !answer.trim()))) {
@@ -978,7 +993,7 @@ export default function HomePage() {
   }
 
   async function createSession() {
-    if (liveSession || contestSaving || sessionBusy || !settingsReady) return;
+    if (liveSession || contestSaving || sessionBusy || mediaUploads > 0 || !settingsReady) return;
 
     if (!authUser || !featured?.firestoreId) {
       setAuthError("Inicia sesión y guarda el concurso antes de abrir una sesión.");
@@ -1246,7 +1261,7 @@ export default function HomePage() {
     if (!aiOutput || !featured) return;
 
     const name = `Borrador IA: ${aiTopic.trim().slice(0, 50)}${aiTopic.trim().length > 50 ? "…" : ""}`;
-    const order = tests.length;
+    const order = nextTestOrder(tests);
     const localId = Date.now();
     let firestoreId: string | undefined;
 
@@ -1267,7 +1282,7 @@ export default function HomePage() {
           updatedAt: serverTimestamp(),
         });
         firestoreId = document.id;
-        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: order + 1, updatedAt: serverTimestamp() }, { merge: true });
+        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: tests.length + 1, updatedAt: serverTimestamp() }, { merge: true });
       } catch (error) {
         console.error(error);
         setAiError("No se pudo guardar el borrador como prueba.");
@@ -1309,7 +1324,7 @@ export default function HomePage() {
   async function saveAiMechanicAsTest() {
     if (!aiMechanicIdea || !featured) return;
     const name = `Mecánica IA: ${aiTopic.trim().slice(0, 50)}${aiTopic.trim().length > 50 ? "…" : ""}`;
-    const order = tests.length;
+    const order = nextTestOrder(tests);
     const localId = Date.now();
     let firestoreId: string | undefined;
 
@@ -1330,7 +1345,7 @@ export default function HomePage() {
           updatedAt: serverTimestamp(),
         });
         firestoreId = document.id;
-        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: order + 1, updatedAt: serverTimestamp() }, { merge: true });
+        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: tests.length + 1, updatedAt: serverTimestamp() }, { merge: true });
       } catch (error) {
         console.error(error);
         setAiError("No se pudo guardar la mecánica como prueba.");
@@ -1379,7 +1394,7 @@ export default function HomePage() {
       return;
     }
 
-    const orderStart = tests.length;
+    const orderStart = nextTestOrder(tests);
     const localTests: Test[] = blocks.map((block, index) => {
       const withoutNumber = block.replace(/^\s*\d+[.)]\s*/, "");
       const answerMatch = withoutNumber.match(/\n\s*Respuesta:\s*([\s\S]*?)(?=\n\s*Explicación:|$)/i);
@@ -1425,7 +1440,7 @@ export default function HomePage() {
             updatedAt: serverTimestamp(),
           });
         });
-        batch.set(doc(db, "contests", featured.firestoreId), { testCount: orderStart + localTests.length, updatedAt: serverTimestamp() }, { merge: true });
+        batch.set(doc(db, "contests", featured.firestoreId), { testCount: tests.length + localTests.length, updatedAt: serverTimestamp() }, { merge: true });
         await batch.commit();
       } catch (error) {
         console.error(error);
@@ -1451,7 +1466,7 @@ export default function HomePage() {
 
     setCatalogActionBusy(true);
 
-    const order = tests.length;
+    const order = nextTestOrder(tests);
     const localId = test.id * 10000 + order;
     const mechanicId = readTestMechanicId(test.mechanicId, test.name);
     const presentation = readTestPresentation(test.presentation, test.name, mechanicId);
@@ -1477,7 +1492,7 @@ export default function HomePage() {
           updatedAt: serverTimestamp(),
         });
         firestoreId = document.id;
-        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: order + 1, updatedAt: serverTimestamp() }, { merge: true });
+        await setDoc(doc(db, "contests", featured.firestoreId), { testCount: tests.length + 1, updatedAt: serverTimestamp() }, { merge: true });
       } catch (error) {
         console.error(error);
         setAuthError("No se pudo añadir la prueba de la biblioteca.");
@@ -1511,7 +1526,7 @@ export default function HomePage() {
 
     setCatalogActionBusy(true);
 
-    const orderStart = tests.length;
+    const orderStart = nextTestOrder(tests);
     const newTests = template.tests.map((test, index) => ({
       ...test,
       mechanicTitle: test.mechanicTitle ?? test.name,
@@ -1543,7 +1558,7 @@ export default function HomePage() {
             updatedAt: serverTimestamp(),
           });
         });
-        batch.set(doc(db, "contests", featured.firestoreId), { testCount: orderStart + newTests.length, updatedAt: serverTimestamp() }, { merge: true });
+        batch.set(doc(db, "contests", featured.firestoreId), { testCount: tests.length + newTests.length, updatedAt: serverTimestamp() }, { merge: true });
         await batch.commit();
       } catch (error) {
         console.error(error);
@@ -1565,7 +1580,6 @@ export default function HomePage() {
         <StudioSidebar
           activeSection={activeSection}
           onSelectSection={setActiveSection}
-          onOpenMedia={() => router.push("/media")}
         />
 
         <section className="min-w-0 flex-1">
@@ -1578,7 +1592,6 @@ export default function HomePage() {
             onSignIn={signInWithGoogle}
             onSignOut={signOutFromStudio}
             onSelectSection={setActiveSection}
-            onOpenMedia={() => router.push("/media")}
           />
 
           {authError && (
@@ -1635,6 +1648,8 @@ export default function HomePage() {
                 ambienceSettings={ambienceSettings}
                 participantSettings={participantSettings}
                 mediaAssets={mediaAssets}
+                onUploadMedia={uploadMedia}
+                uploadingMedia={mediaUploads > 0}
                 onBackHome={() => setActiveSection("Inicio")}
                 onEditingContestNameChange={setEditingContestName}
                 onEditingContestSubtitleChange={setEditingContestSubtitle}
@@ -1669,12 +1684,14 @@ export default function HomePage() {
                   if (saved) setActiveSection("Inicio");
                 }}
                 onDeleteContest={deleteContest}
-                onOpenMedia={() => router.push("/media")}
               />
             ) : activeSection === "Editor de prueba" ? (
               <TestEditorView
+                key={selectedTest?.id}
                 selectedTest={selectedTest}
+                testNumber={selectedTestIndex + 1}
                 saving={testSaving}
+                uploadingMedia={mediaUploads > 0}
                 testTab={testTab}
                 editingTestName={editingTestName}
                 editingTestMechanicId={editingTestMechanicId}
@@ -1690,7 +1707,10 @@ export default function HomePage() {
                 presentationMotionEnabled={ambienceSettings.animations}
                 onEditingPresentationChange={setEditingPresentation}
                 editingTestMediaUrl={editingTestMediaUrl}
+                editingTestMediaName={editingTestMediaName}
+                editingTestMediaType={editingTestMediaType}
                 editingWhatNextPreviewUrl={editingWhatNextPreviewUrl}
+                editingWhatNextPreviewName={editingWhatNextPreviewName}
                 editingLogoMysteryImageUrl={editingLogoMysteryImageUrl}
                 editingLogoMysteryImageName={editingLogoMysteryImageName}
                 editingLogoSolutionImageUrl={editingLogoSolutionImageUrl}
@@ -1721,7 +1741,7 @@ export default function HomePage() {
                 onEditingLogoSolutionImageChange={selectLogoSolutionImage}
                 onEditingOrderingItemsChange={updateOrderingItems}
                 onEditingCinemaItemsChange={updateCinemaItems}
-                onOpenMedia={() => router.push("/media")}
+                onUploadMedia={uploadMedia}
                 onBack={() => setActiveSection("Editor de concurso")}
                 onDiscard={() => { if (selectedTest && window.confirm("¿Descartar todos los cambios de esta prueba desde la última vez que la guardaste?")) editTest(selectedTest); }}
                 onSave={saveTestAndExit}

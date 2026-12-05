@@ -71,11 +71,7 @@ export type ParticipantSettings = {
   allowLateJoin: boolean;
 };
 
-export type MediaAsset = {
-  name: string;
-  url: string;
-  contentType: string;
-};
+export type { MediaAsset, UploadMedia } from "@/lib/studio-media";
 
 export type LiveSession = {
   id: string;

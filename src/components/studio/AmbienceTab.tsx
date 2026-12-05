@@ -1,7 +1,8 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { AmbienceSettings, DesignSettings, MediaAsset, Test } from "./types";
+import type { AmbienceSettings, DesignSettings, MediaAsset, Test, UploadMedia } from "./types";
 import { MOTION_SPEEDS, TRANSITIONS } from "@/lib/contest-look";
 import { ContestLookPreview } from "./ContestLookPreview";
+import { MediaField } from "./MediaField";
 
 type AmbienceTabProps = {
   ambienceSettings: AmbienceSettings;
@@ -9,7 +10,7 @@ type AmbienceTabProps = {
   tests: Test[];
   onAmbienceSettingsChange: Dispatch<SetStateAction<AmbienceSettings>>;
   mediaAssets: MediaAsset[];
-  onOpenMedia: () => void;
+  onUploadMedia: UploadMedia;
 };
 
 export function AmbienceTab({
@@ -18,7 +19,7 @@ export function AmbienceTab({
   tests,
   onAmbienceSettingsChange,
   mediaAssets,
-  onOpenMedia,
+  onUploadMedia,
 }: AmbienceTabProps) {
   return (
     <div className="space-y-5">
@@ -90,50 +91,20 @@ export function AmbienceTab({
           </div>
 
           <div className="rounded-2xl bg-white/70 p-6">
-            <h4 className="font-black">Música de fondo</h4>
-            <p className="mt-1 text-xs text-[#829487]">
-              Elige un audio de tu biblioteca multimedia o sube uno nuevo desde
-              Recursos multimedia.
-            </p>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <select
+            <div className="space-y-3">
+              <MediaField label="Música de fondo" emptyLabel="Sin música seleccionada"
                 value={ambienceSettings.musicUrl}
-                onChange={(event) =>
-                  onAmbienceSettingsChange((previous) => {
-                    const asset = mediaAssets.find(
-                      (item) => item.url === event.target.value,
-                    );
-                    return {
+                savedName={ambienceSettings.music}
+                kind="audio" assets={mediaAssets} onUpload={onUploadMedia}
+                onChange={(asset) =>
+                  onAmbienceSettingsChange((previous) => ({
                       ...previous,
                       music: asset?.name || "Sin música seleccionada",
                       musicUrl: asset?.url || "",
                       musicEnabled: Boolean(asset),
-                    };
-                  })
+                  }))
                 }
-                className="min-w-0 flex-1 rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm font-bold"
-              >
-                <option value="">Sin música seleccionada</option>
-                {mediaAssets
-                  .filter((asset) => asset.contentType.startsWith("audio/"))
-                  .map((asset) => (
-                    <option key={asset.url} value={asset.url}>
-                      {asset.name}
-                    </option>
-                  ))}
-              </select>
-              {mediaAssets.every(
-                (asset) => !asset.contentType.startsWith("audio/"),
-              ) && (
-                <button
-                  type="button"
-                  onClick={onOpenMedia}
-                  className="text-xs font-bold text-[#173F32] underline"
-                >
-                  Subir audio
-                </button>
-              )}
+              />
               <button
                 onClick={() =>
                   onAmbienceSettingsChange((previous) => ({

@@ -9,6 +9,7 @@ import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
 import { isAdvancedRound } from "@/lib/advanced-rounds";
 import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
+import { MediaField } from "./MediaField";
 import { useState } from "react";
 import type { PresentationSettings } from "@/lib/domain";
 import {
@@ -71,11 +72,13 @@ import type {
   PriceProduct,
   TestMechanicId,
 } from "@/lib/domain";
-import type { MediaAsset, Test, TestParticipationMode } from "./types";
+import type { MediaAsset, Test, TestParticipationMode, UploadMedia } from "./types";
 
 type TestEditorViewProps = {
   selectedTest?: Test;
+  testNumber: number;
   saving: boolean;
+  uploadingMedia: boolean;
   testTab: string;
   editingTestName: string;
   editingTestMechanicId: TestMechanicId;
@@ -91,7 +94,10 @@ type TestEditorViewProps = {
   presentationMotionEnabled: boolean;
   onEditingPresentationChange: (value: PresentationSettings) => void;
   editingTestMediaUrl: string;
+  editingTestMediaName: string;
+  editingTestMediaType: string;
   editingWhatNextPreviewUrl: string;
+  editingWhatNextPreviewName: string;
   editingLogoMysteryImageUrl: string;
   editingLogoMysteryImageName: string;
   editingLogoSolutionImageUrl: string;
@@ -116,7 +122,7 @@ type TestEditorViewProps = {
   onEditingLogoSolutionImageChange: (asset: MediaAsset | null) => void;
   onEditingOrderingItemsChange: (items: OrderingVideo[]) => void;
   onEditingCinemaItemsChange: (items: CinemaClip[]) => void;
-  onOpenMedia: () => void;
+  onUploadMedia: UploadMedia;
   onBack: () => void;
   onSave: () => void;
   onDiscard: () => void;
@@ -127,31 +133,30 @@ function PriceProductsEditor({
   mediaAssets,
   total,
   onChange,
-  onOpenMedia,
+  onUploadMedia,
+  uploadingMedia,
 }: {
   products: PriceProduct[];
   mediaAssets: MediaAsset[];
   total: number | null;
   onChange: (products: PriceProduct[]) => void;
-  onOpenMedia: () => void;
+  onUploadMedia: UploadMedia;
+  uploadingMedia: boolean;
 }) {
-  const imageAssets = mediaAssets.filter((asset) =>
-    asset.contentType.startsWith("image/"),
-  );
   return (
     <div className="space-y-3">
       <p className="text-xs text-[#829487]">
         Elige imágenes de productos y configura sus precios. Los importes no se mostrarán hasta revelar la solución.
       </p>
       {products.map((product, index) => (
-        <div key={`${product.mediaUrl}-${index}`} className="grid gap-2 rounded-xl border border-[#173F32]/10 bg-white/70 p-3 sm:grid-cols-[1fr_9rem_auto]">
-          <select
-            required
+        <div key={index} className="grid items-start gap-2 rounded-xl border border-[#173F32]/10 bg-white/70 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto]">
+          <MediaField label={`Imagen del producto ${index + 1}`}
             value={product.mediaUrl}
-            onChange={(event) => {
-              const asset = imageAssets.find(
-                (media) => media.url === event.target.value,
-              );
+            savedName={product.mediaName}
+            kind="image"
+            assets={mediaAssets}
+            onUpload={onUploadMedia}
+            onChange={(asset) => {
               onChange(
                 products.map((current, currentIndex) =>
                   currentIndex === index
@@ -164,13 +169,7 @@ function PriceProductsEditor({
                 ),
               );
             }}
-            className="min-w-0 rounded-lg border bg-white p-2 text-sm"
-          >
-            <option value="">Selecciona un producto...</option>
-            {imageAssets.map((asset) => (
-              <option key={asset.url} value={asset.url}>{asset.name}</option>
-            ))}
-          </select>
+          />
           <input
             required
             type="number"
@@ -192,10 +191,11 @@ function PriceProductsEditor({
           />
           <button
             type="button"
+            disabled={uploadingMedia}
             onClick={() =>
               onChange(products.filter((_, currentIndex) => currentIndex !== index))
             }
-            className="rounded-lg px-3 py-2 text-xs font-bold text-[#9B4E3D]"
+            className="rounded-lg px-3 py-2 text-xs font-bold text-[#9B4E3D] disabled:opacity-40"
           >
             Quitar
           </button>
@@ -204,13 +204,14 @@ function PriceProductsEditor({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
+          disabled={uploadingMedia}
           onClick={() =>
             onChange([
               ...products,
               { mediaUrl: "", mediaName: "", price: "" },
             ])
           }
-          className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32]"
+          className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40"
         >
           + Añadir producto
         </button>
@@ -223,22 +224,15 @@ function PriceProductsEditor({
               }).format(total)}
         </p>
       </div>
-      {imageAssets.length === 0 && (
-        <button
-          type="button"
-          onClick={onOpenMedia}
-          className="text-xs font-bold text-[#173F32] underline"
-        >
-          Sube imágenes de productos en la Biblioteca multimedia
-        </button>
-      )}
     </div>
   );
 }
 
 export function TestEditorView({
   selectedTest,
+  testNumber,
   saving,
+  uploadingMedia,
   testTab,
   editingTestName,
   editingTestMechanicId,
@@ -254,7 +248,10 @@ export function TestEditorView({
   presentationMotionEnabled,
   onEditingPresentationChange,
   editingTestMediaUrl,
+  editingTestMediaName,
+  editingTestMediaType,
   editingWhatNextPreviewUrl,
+  editingWhatNextPreviewName,
   editingLogoMysteryImageUrl,
   editingLogoMysteryImageName,
   editingLogoSolutionImageUrl,
@@ -277,7 +274,7 @@ export function TestEditorView({
   onEditingLogoSolutionImageChange,
   onEditingOrderingItemsChange,
   onEditingCinemaItemsChange,
-  onOpenMedia,
+  onUploadMedia,
   onBack,
   onSave,
   onDiscard,
@@ -314,7 +311,6 @@ export function TestEditorView({
   const silhouette = editingTestMechanicId === "silhouette";
   const topTen = editingTestMechanicId === "top_ten";
   const fixedParticipation = fixedRoundParticipation(editingTestMechanicId);
-  const imageAssets = mediaAssets.filter((asset) => asset.contentType.startsWith("image/"));
   const alPieDeLaLetra = isAlPieDeLaLetraTest(mechanicTitle);
   const whatNext = isWhatNextTest(mechanicTitle);
   const chainWords = readWordChainWords(editingTestContent);
@@ -330,28 +326,16 @@ export function TestEditorView({
   const priceProducts = readPriceProducts(editingTestContent);
   const priceTotal = priceProductsTotal(priceProducts);
   const karaokeAudio = readAlPieDeLaLetraKaraoke(editingTestContent);
-  const orderingVideoAssets = mediaAssets.filter((asset) =>
-    asset.contentType.startsWith("video/"),
-  );
-  const availableMediaAssets = riddle ? imageAssets : songGuess || alPieDeLaLetra
-    ? mediaAssets.filter((asset) => asset.contentType.startsWith("audio/"))
-    : milOjos || advertRound
-      ? mediaAssets.filter((asset) => asset.contentType.startsWith("video/"))
-    : geoGuessr || mapRound
-      ? mediaAssets.filter((asset) => asset.contentType.startsWith("image/"))
-    : elPrecioJusto
-      ? mediaAssets.filter((asset) => asset.contentType.startsWith("image/"))
-    : movieEmoji
-    ? mediaAssets.filter((asset) => asset.contentType.startsWith("image/"))
-    : whatNext
-      ? mediaAssets.filter((asset) => asset.contentType.startsWith("video/"))
-    : mediaAssets;
+  const primaryMediaKind = songGuess || alPieDeLaLetra ? "audio"
+    : milOjos || advertRound || whatNext ? "video"
+    : riddle || geoGuessr || mapRound || movieEmoji ? "image" : undefined;
 
   return (
     <div className="space-y-6">
       <button
         onClick={onBack}
-        className="text-sm font-bold text-[#829487] hover:text-[#173F32]"
+        disabled={uploadingMedia}
+        className="text-sm font-bold text-[#829487] hover:text-[#173F32] disabled:opacity-40"
       >
         ← Volver a las pruebas
       </button>
@@ -359,17 +343,17 @@ export function TestEditorView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[#829487]">
-            EDITOR DE PRUEBA
+            {testNumber ? `PRUEBA ${String(testNumber).padStart(2, "0")}` : "EDITOR DE PRUEBA"}
           </p>
           <h2 className="mt-1 text-3xl font-black">
             {selectedTest?.name || "Nueva prueba"}
           </h2>
         </div>
 
-        <button type="button" onClick={onDiscard} disabled={saving} className="rounded-xl border border-[#173F32]/20 px-5 py-3 text-sm font-bold disabled:opacity-40">Descartar cambios</button>
+        <button type="button" onClick={onDiscard} disabled={saving || uploadingMedia} className="rounded-xl border border-[#173F32]/20 px-5 py-3 text-sm font-bold disabled:opacity-40">Descartar cambios</button>
         <button
           onClick={onSave}
-          disabled={saving}
+          disabled={saving || uploadingMedia}
           className="rounded-xl bg-[#173F32] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           {saving ? "Guardando..." : "Guardar cambios"}
@@ -380,6 +364,7 @@ export function TestEditorView({
         {["General", "Contenido", "Presentación"].map((tab) => (
           <button
             key={tab}
+            disabled={uploadingMedia}
             onClick={() => onTestTabChange(tab)}
             className={`rounded-xl px-4 py-3 text-sm font-bold ${
               testTab === tab
@@ -436,7 +421,9 @@ export function TestEditorView({
                 <button type="button" onClick={() => onEditingPresentationChange({ ...editingPresentation, backgroundGradientColor: "" })} className="text-xs font-bold underline">Usar degradado original</button>
               )}
             </div>
-            <label className="block text-sm font-bold">Imagen de fondo<select value={editingPresentation.backgroundImageUrl} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, backgroundImageUrl: event.target.value })} className="mt-2 w-full rounded-xl border p-3"><option value="">Sin imagen</option>{mediaAssets.filter((asset) => asset.contentType.startsWith("image/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}</select></label>
+            <MediaField label="Imagen de fondo" emptyLabel="Sin imagen" value={editingPresentation.backgroundImageUrl}
+              kind="image" assets={mediaAssets} onUpload={onUploadMedia}
+              onChange={(asset) => onEditingPresentationChange({ ...editingPresentation, backgroundImageUrl: asset?.url || "" })} />
             <label className="block text-sm font-bold">Animación del título<select value={editingPresentation.animation} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, animation: event.target.value as PresentationSettings["animation"] })} className="mt-2 w-full rounded-xl border p-3"><option value="tematica">Temática</option><option value="rebote">Rebote</option><option value="intercambio">Palabras en movimiento</option><option value="ninguna">Sin animación</option></select></label>
             <label className="block text-sm font-bold">Fuente del título<select value={editingPresentation.font} onChange={(event) => onEditingPresentationChange({ ...editingPresentation, font: event.target.value as PresentationSettings["font"] })} className="mt-2 w-full rounded-xl border p-3">{PRESENTATION_FONTS.map((option) => <option key={option.id} value={option.id} style={{ fontFamily: option.family }}>{option.label}</option>)}</select></label>
             <p className="text-xs text-[#829487]">Las fuentes disponibles dependen del dispositivo. Comprueba la elegida en la TV.</p>
@@ -444,26 +431,25 @@ export function TestEditorView({
             <label className="block text-sm font-bold">
               Sonido de presentación
               <select
-                value={editingPresentation.soundMode === "file" ? editingPresentation.soundUrl : editingPresentation.soundMode}
+                value={editingPresentation.soundMode}
+                disabled={uploadingMedia}
                 onChange={(event) => {
                   const value = event.target.value;
-                  if (value === "theme" || value === "silent") {
-                    onEditingPresentationChange({ ...editingPresentation, soundMode: value, soundUrl: "" });
-                  } else {
-                    onEditingPresentationChange({ ...editingPresentation, soundMode: "file", soundUrl: value });
+                  if (value === "theme" || value === "silent" || value === "file") {
+                    onEditingPresentationChange({ ...editingPresentation, soundMode: value, soundUrl: value === "file" ? editingPresentation.soundUrl : "" });
                   }
                 }}
                 className="mt-2 w-full rounded-xl border p-3"
               >
                 <option value="theme">Efecto temático</option>
                 <option value="silent">Sin sonido</option>
-                {editingPresentation.soundUrl && !mediaAssets.some((asset) => asset.url === editingPresentation.soundUrl) && (
-                  <option value={editingPresentation.soundUrl}>Audio guardado</option>
-                )}
-                {mediaAssets.filter((asset) => asset.contentType.startsWith("audio/")).map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}
+                <option value="file">Audio propio</option>
               </select>
             </label>
-            <button type="button" onClick={onOpenMedia} className="text-sm font-bold underline">Abrir biblioteca multimedia</button>
+            {editingPresentation.soundMode === "file" && (
+              <MediaField label="Audio de presentación" value={editingPresentation.soundUrl} kind="audio" assets={mediaAssets}
+                onUpload={onUploadMedia} onChange={(asset) => onEditingPresentationChange({ ...editingPresentation, soundUrl: asset?.url || "" })} />
+            )}
           </div>
           <div data-presentation-root>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -769,34 +755,28 @@ export function TestEditorView({
                           className="mt-1 w-full rounded-xl border p-3 text-sm"
                         />
                       </label>
-                      <label className="block text-xs font-bold text-[#37664B]">
-                        Imagen de la opción {option}
-                        <select value={multipleChoiceContent.images?.[option] || ""} onChange={(event) => {
-                          onEditingTestContentChange(writeMultipleChoiceContent({
-                            ...multipleChoiceContent,
-                            images: { A: "", B: "", C: "", D: "", ...multipleChoiceContent.images, [option]: event.target.value },
-                          }));
-                        }} className="mt-1 w-full rounded-xl border p-3 text-sm">
-                          <option value="">Sin imagen</option>
-                          {imageAssets.map((asset) => <option key={asset.url} value={asset.url}>{asset.name}</option>)}
-                        </select>
-                      </label>
+                      <MediaField label={`Imagen de la opción ${option}`} emptyLabel="Sin imagen"
+                        value={multipleChoiceContent.images?.[option] || ""} kind="image" assets={mediaAssets} onUpload={onUploadMedia}
+                        onChange={(asset) => onEditingTestContentChange(writeMultipleChoiceContent({
+                          ...multipleChoiceContent,
+                          images: { A: "", B: "", C: "", D: "", ...multipleChoiceContent.images, [option]: asset?.url || "" },
+                        }))} />
                     </div>
                   ))}
                 </div>
-                <button type="button" onClick={onOpenMedia} className="text-xs font-bold underline">Abrir biblioteca multimedia</button>
               </div>
             ) : alPieDeLaLetra ? (
               <div>
                 <p className="mb-3 text-xs text-[#829487]">
                   Selecciona la canción completa para reproducir después de revelar la frase.
                 </p>
-                <select
+                <MediaField label="Canción completa"
                   value={karaokeAudio.url}
-                  onChange={(event) => {
-                    const asset = mediaAssets.find(
-                      (media) => media.url === event.target.value,
-                    );
+                  savedName={karaokeAudio.name}
+                  kind="audio"
+                  assets={mediaAssets}
+                  onUpload={onUploadMedia}
+                  onChange={(asset) => {
                     onEditingTestContentChange(
                       writeAlPieDeLaLetraKaraoke({
                         url: asset?.url || "",
@@ -805,24 +785,7 @@ export function TestEditorView({
                       }),
                     );
                   }}
-                  className="w-full rounded-xl border bg-white p-3 text-sm"
-                >
-                  <option value="">Selecciona el audio completo...</option>
-                  {mediaAssets
-                    .filter((asset) => asset.contentType.startsWith("audio/"))
-                    .map((asset) => (
-                      <option key={asset.url} value={asset.url}>{asset.name}</option>
-                    ))}
-                </select>
-                {!mediaAssets.some((asset) => asset.contentType.startsWith("audio/")) && (
-                  <button
-                    type="button"
-                    onClick={onOpenMedia}
-                    className="mt-2 text-xs font-bold text-[#173F32] underline"
-                  >
-                    Sube la canción completa en la Biblioteca multimedia
-                  </button>
-                )}
+                />
               </div>
             ) : elPrecioJusto ? (
               <PriceProductsEditor
@@ -832,7 +795,8 @@ export function TestEditorView({
                 onChange={(products) =>
                   onEditingTestContentChange(writePriceProducts(products))
                 }
-                onOpenMedia={onOpenMedia}
+                onUploadMedia={onUploadMedia}
+                uploadingMedia={uploadingMedia}
               />
             ) : pasitoAPasito ? (
               <>
@@ -1305,319 +1269,80 @@ export function TestEditorView({
             <div className="space-y-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4">
               <div>
                 <h3 className="font-black">Cinco fragmentos de vídeo</h3>
-                <p className="mt-1 text-xs text-[#829487]">
-                  Selecciona un clip corto para cada letra. Los vídeos se
-                  mostrarán juntos durante la prueba.
-                </p>
+                <p className="mt-1 text-xs text-[#829487]">Añade un clip y su año para cada letra.</p>
               </div>
               {editingOrderingItems.map((item) => (
-                <label key={item.letter} className="grid gap-2 sm:grid-cols-[5rem_1fr] sm:items-center">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#173F32] text-lg font-black text-white">
-                    {item.letter}
-                  </span>
-                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem]">
-                    <select
-                      value={item.mediaUrl}
-                      onChange={(event) => {
-                        const asset = orderingVideoAssets.find(
-                          (media) => media.url === event.target.value,
-                        );
-                        onEditingOrderingItemsChange(
-                          editingOrderingItems.map((current) =>
-                            current.letter === item.letter
-                              ? {
-                                  ...current,
-                                  mediaUrl: asset?.url || "",
-                                  mediaName: asset?.name || "",
-                                  mediaType: asset?.contentType || "",
-                                }
-                              : current,
-                          ),
-                        );
-                      }}
-                      className="w-full rounded-xl border border-[#173F32]/15 bg-white p-3 text-sm"
-                    >
-                      <option value="">Selecciona el vídeo {item.letter}…</option>
-                      {orderingVideoAssets.map((asset) => (
-                        <option key={asset.url} value={asset.url}>
-                          {asset.name}
-                        </option>
+                <div key={item.letter} className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                  <MediaField label={`Vídeo ${item.letter}`} value={item.mediaUrl} savedName={item.mediaName}
+                    kind="video" assets={mediaAssets} onUpload={onUploadMedia}
+                    onChange={(asset) => onEditingOrderingItemsChange(editingOrderingItems.map((current) =>
+                      current.letter === item.letter
+                        ? { ...current, mediaUrl: asset?.url || "", mediaName: asset?.name || "", mediaType: asset?.contentType || "" }
+                        : current,
+                    ))} />
+                  <label className="block text-sm font-bold">
+                    Año
+                    <input type="text" inputMode="numeric" aria-label={`Año del fragmento ${item.letter}`} value={item.year}
+                      onChange={(event) => onEditingOrderingItemsChange(editingOrderingItems.map((current) =>
+                        current.letter === item.letter ? { ...current, year: event.target.value } : current,
                       ))}
-                    </select>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      aria-label={`Año del fragmento ${item.letter}`}
-                      value={item.year}
-                      onChange={(event) =>
-                        onEditingOrderingItemsChange(
-                          editingOrderingItems.map((current) =>
-                            current.letter === item.letter
-                              ? { ...current, year: event.target.value }
-                              : current,
-                          ),
-                        )
-                      }
-                      placeholder="Año"
-                      className="w-full rounded-xl border border-[#173F32]/15 bg-white p-3 text-sm"
-                    />
-                  </div>
-                </label>
-              ))}
-              {orderingVideoAssets.length === 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/70 p-3 text-xs text-[#829487]">
-                  <span>
-                    Sube primero los cinco vídeos a la Biblioteca multimedia.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onOpenMedia}
-                    className="font-bold text-[#173F32] underline"
-                  >
-                    Abrir biblioteca
-                  </button>
+                      className="mt-1 w-full rounded-xl border border-[#173F32]/15 bg-white p-2.5 text-sm font-normal" />
+                  </label>
                 </div>
+              ))}
+            </div>
+          ) : !imageGuess && (!advanced || mapRound || advertRound) && !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
+            <div className="space-y-3">
+              {whatNext && <p className="text-xs text-[#829487]">El vídeo completo se reproducirá después de que los equipos hayan elegido una opción.</p>}
+              {milOjos && <p className="text-xs text-[#829487]">El vídeo se verá en TV. Los equipos responderán las dos preguntas desde el móvil.</p>}
+              {songGuess && <p className="text-xs text-[#829487]">El fragmento se reproducirá en la TV durante la prueba.</p>}
+              {alPieDeLaLetra && <p className="text-xs text-[#829487]">Elige el fragmento que se detendrá antes de la frase objetivo.</p>}
+              {movieEmoji && <p className="text-xs text-[#829487]">La portada se mostrará en la solución junto con el título.</p>}
+              <MediaField
+                label={songGuess || alPieDeLaLetra ? "Fragmento de audio"
+                  : milOjos ? "Vídeo para observar" : whatNext ? "Vídeo completo"
+                  : movieEmoji ? "Portada de la película (solución)" : riddle ? "Imagen de la adivinanza"
+                  : mapRound ? "Foto del lugar" : advertRound ? "Vídeo del anuncio editado" : "Archivo de la prueba"}
+                value={editingTestMediaUrl} savedName={editingTestMediaName} kind={primaryMediaKind}
+                assets={mediaAssets} onUpload={onUploadMedia} onChange={onEditingTestMediaChange} />
+              {editingTestMediaUrl && editingTestMediaType.startsWith("image/") && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={editingTestMediaUrl} alt={editingTestMediaName || "Imagen de la prueba"} className="max-h-44 max-w-full rounded-xl object-contain" />
               )}
             </div>
-          ) : (!advanced || mapRound || advertRound) && !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
-            <div>
-            <label className="mb-2 block text-sm font-bold">
-              {songGuess || alPieDeLaLetra
-                ? "Fragmento de audio"
-                : milOjos
-                  ? "Vídeo para observar"
-                : whatNext
-                  ? "Vídeo completo"
-                : movieEmoji
-                  ? "Portada de la película (solución)"
-                  : riddle ? "Imagen de la adivinanza" : mapRound ? "Foto del lugar" : advertRound ? "Vídeo del anuncio editado" : "Recurso multimedia"}
-            </label>
-            {whatNext && (
-              <p className="mb-3 text-xs text-[#829487]">
-                El vídeo completo se reproducirá después de que los equipos
-                hayan elegido una opción.
-              </p>
-            )}
-            {milOjos && (
-              <p className="mb-3 text-xs text-[#829487]">
-                El vídeo se mostrará en la TV durante la prueba. Los móviles
-                servirán para responder las dos preguntas.
-              </p>
-            )}
-            {songGuess && (
-              <p className="mb-3 text-xs text-[#829487]">
-                Selecciona un audio subido a la biblioteca. Solo se reproducirá
-                en la TV durante la prueba.
-              </p>
-            )}
-            {alPieDeLaLetra && (
-              <p className="mb-3 text-xs text-[#829487]">
-                Selecciona aquí el fragmento que se detendrá antes de la frase objetivo.
-              </p>
-            )}
-            {movieEmoji && (
-              <p className="mb-3 text-xs text-[#829487]">
-                La portada se mostrará únicamente durante la solución, junto
-                con el título. Durante la prueba solo aparecerán los emoticonos.
-              </p>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => onEditingTestMediaChange(null)}
-                className={`flex items-center gap-3 rounded-2xl border bg-white p-3 text-left transition hover:border-[#E8BE50] ${
-                  editingTestMediaUrl === ""
-                    ? "border-[#173F32] ring-2 ring-[#E8BE50]/60"
-                    : "border-[#173F32]/15"
-                }`}
-              >
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#F1EBDD] text-2xl">
-                  ✕
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-bold">
-                    {songGuess || alPieDeLaLetra
-                      ? "Sin audio"
-                      : movieEmoji
-                        ? "Sin portada"
-                        : "Sin recurso"}
-                  </span>
-                  <span className="mt-1 block text-xs text-[#829487]">
-                    {songGuess || alPieDeLaLetra
-                      ? "Selecciona un fragmento de canción"
-                      : movieEmoji
-                        ? "Se revelará solo el título"
-                        : "Solo texto"}
-                  </span>
-                </span>
-              </button>
-              {availableMediaAssets.map((asset) => {
-                const isSelected = editingTestMediaUrl === asset.url;
-                const isImage = asset.contentType.startsWith("image/");
-                const isAudio = asset.contentType.startsWith("audio/");
-
-                return (
-                  <button
-                    type="button"
-                    key={asset.url}
-                    onClick={() => onEditingTestMediaChange(asset)}
-                    className={`relative flex items-center gap-3 rounded-2xl border bg-white p-3 text-left transition hover:border-[#E8BE50] ${
-                      isSelected
-                        ? "border-[#173F32] ring-2 ring-[#E8BE50]/60"
-                        : "border-[#173F32]/15"
-                    }`}
-                  >
-                    <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F1EBDD] text-2xl">
-                      {isImage ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={asset.url}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span aria-hidden="true">
-                          {isAudio ? "🎵" : "🎬"}
-                        </span>
-                      )}
-                    </span>
-                    <span className="min-w-0 pr-5">
-                      <span
-                        className="block truncate font-bold"
-                        title={asset.name}
-                      >
-                        {asset.name}
-                      </span>
-                      <span className="mt-1 block text-xs text-[#829487]">
-                        {isImage ? "Imagen" : isAudio ? "Audio" : "Vídeo"}
-                      </span>
-                    </span>
-                    {isSelected && (
-                      <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#173F32] text-xs font-black text-white">
-                        ✓
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {availableMediaAssets.length === 0 && (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-[#F1EBDD] px-3 py-2 text-xs text-[#829487]">
-                <span>
-                  {songGuess || alPieDeLaLetra
-                    ? "Sube primero el fragmento de audio a la Biblioteca multimedia."
-                    : movieEmoji
-                    ? "Sube una imagen de portada a la Biblioteca multimedia para poder seleccionarla aquí."
-                    : "Sube recursos desde la Biblioteca multimedia para poder seleccionarlos aquí."}
-                </span>
-                <button
-                  type="button"
-                  onClick={onOpenMedia}
-                  className="shrink-0 font-bold text-[#173F32] underline"
-                >
-                  Abrir biblioteca
-                </button>
-              </div>
-            )}
-          </div>
           ) : null}
           {cinemaTest && (
             <div className="space-y-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4">
               <div>
                 <h3 className="font-black">Siete fragmentos de película</h3>
-                <p className="mt-1 text-xs text-[#829487]">
-                  Cada vídeo dura 20 segundos. Añade el título correcto para que el presentador pueda revisar las respuestas y calcular la puntuación neta.
-                </p>
+                <p className="mt-1 text-xs text-[#829487]">Añade el título correcto de cada fragmento para que el presentador pueda revisar las respuestas.</p>
               </div>
               {editingCinemaItems.map((item) => (
-                <div key={item.letter} className="grid gap-2 sm:grid-cols-[3.5rem_1fr_1fr] sm:items-center">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#173F32] text-lg font-black text-white">
-                    {item.letter}
-                  </span>
-                  <select
-                    value={item.mediaUrl}
-                    onChange={(event) => {
-                      const asset = orderingVideoAssets.find(
-                        (media) => media.url === event.target.value,
-                      );
-                      onEditingCinemaItemsChange(
-                        editingCinemaItems.map((current) =>
-                          current.letter === item.letter
-                            ? {
-                                ...current,
-                                mediaUrl: asset?.url || "",
-                                mediaName: asset?.name || "",
-                                mediaType: asset?.contentType || "",
-                              }
-                            : current,
-                        ),
-                      );
-                    }}
-                    className="w-full rounded-xl border border-[#173F32]/15 bg-white p-3 text-sm"
-                  >
-                    <option value="">Selecciona vídeo {item.letter}…</option>
-                    {orderingVideoAssets.map((asset) => (
-                      <option key={asset.url} value={asset.url}>{asset.name}</option>
-                    ))}
-                  </select>
-                  <input
-                    value={item.movieTitle}
-                    onChange={(event) =>
-                      onEditingCinemaItemsChange(
-                        editingCinemaItems.map((current) =>
-                          current.letter === item.letter
-                            ? { ...current, movieTitle: event.target.value }
-                            : current,
-                        ),
-                      )
-                    }
-                    placeholder={`Película ${item.letter}`}
-                    className="w-full rounded-xl border border-[#173F32]/15 bg-white p-3 text-sm"
-                  />
+                <div key={item.letter} className="grid items-start gap-2 sm:grid-cols-2">
+                  <MediaField label={`Vídeo ${item.letter}`} value={item.mediaUrl} savedName={item.mediaName}
+                    kind="video" assets={mediaAssets} onUpload={onUploadMedia}
+                    onChange={(asset) => onEditingCinemaItemsChange(editingCinemaItems.map((current) =>
+                      current.letter === item.letter
+                        ? { ...current, mediaUrl: asset?.url || "", mediaName: asset?.name || "", mediaType: asset?.contentType || "" }
+                        : current,
+                    ))} />
+                  <label className="block text-sm font-bold">
+                    Película {item.letter}
+                    <input value={item.movieTitle}
+                      onChange={(event) => onEditingCinemaItemsChange(editingCinemaItems.map((current) =>
+                        current.letter === item.letter ? { ...current, movieTitle: event.target.value } : current,
+                      ))}
+                      className="mt-1 w-full rounded-xl border border-[#173F32]/15 bg-white p-2.5 text-sm font-normal" />
+                  </label>
                 </div>
               ))}
-              {orderingVideoAssets.length === 0 && (
-                <button
-                  type="button"
-                  onClick={onOpenMedia}
-                  className="text-sm font-bold text-[#173F32] underline"
-                >
-                  Sube los vídeos a la Biblioteca multimedia
-                </button>
-              )}
             </div>
           )}
           {whatNext && (
-            <div className="rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4">
-              <label className="block text-sm font-black">
-                Fragmento inicial
-              </label>
-              <p className="mt-1 text-xs text-[#829487]">
-                Selecciona el clip breve que se mostrará antes de abrir las opciones.
-              </p>
-              <select
-                value={editingWhatNextPreviewUrl}
-                onChange={(event) =>
-                  onEditingWhatNextPreviewChange(
-                    availableMediaAssets.find(
-                      (asset) => asset.url === event.target.value,
-                    ) || null,
-                  )
-                }
-                className="mt-3 w-full rounded-xl border border-[#173F32]/15 bg-white p-3 text-sm"
-              >
-                <option value="">Selecciona el fragmento…</option>
-                {availableMediaAssets.map((asset) => (
-                  <option key={asset.url} value={asset.url}>
-                    {asset.name}
-                  </option>
-                ))}
-              </select>
-              {availableMediaAssets.length === 0 && (
-                <p className="mt-2 text-xs text-[#829487]">
-                  Sube primero los dos vídeos a la Biblioteca multimedia.
-                </p>
-              )}
+            <div className="space-y-2 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4">
+              <p className="text-xs text-[#829487]">Este clip breve se mostrará antes de abrir las opciones.</p>
+              <MediaField label="Fragmento inicial" value={editingWhatNextPreviewUrl} savedName={editingWhatNextPreviewName}
+                kind="video" assets={mediaAssets} onUpload={onUploadMedia} onChange={onEditingWhatNextPreviewChange} />
             </div>
           )}
           {isImageGuessTest(mechanicTitle, editingTestMechanicId) && (
@@ -1639,49 +1364,19 @@ export function TestEditorView({
                   name: editingLogoSolutionImageName,
                   onChange: onEditingLogoSolutionImageChange,
                 },
-              ].map((image) => {
-                const imageAssets = mediaAssets.filter((asset) =>
-                  asset.contentType.startsWith("image/"),
-                );
-                return (
-                  <div key={image.label}>
-                    <label className="block text-sm font-black">{image.label}</label>
-                    <p className="mt-1 text-xs text-[#829487]">{image.hint}</p>
-                    <select
-                      value={image.value}
-                      onChange={(event) =>
-                        image.onChange(
-                          imageAssets.find((asset) => asset.url === event.target.value) || null,
-                        )
-                      }
-                      className="mt-3 w-full rounded-xl border border-[#173F32]/15 bg-white p-3 text-sm"
-                    >
-                      <option value="">Selecciona una imagen…</option>
-                      {imageAssets.map((asset) => (
-                        <option key={asset.url} value={asset.url}>{asset.name}</option>
-                      ))}
-                    </select>
-                    {image.value && (
-                      <div className="mt-3 overflow-hidden rounded-xl bg-white p-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={image.value}
-                          alt={image.name || image.label}
-                          className="h-36 w-full rounded-lg object-contain"
-                        />
-                      </div>
-                    )}
-                    {imageAssets.length === 0 && (
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#9B4E3D]">
-                        <span>Sube primero las imágenes a la Biblioteca multimedia.</span>
-                        <button type="button" onClick={onOpenMedia} className="font-bold underline">
-                          Abrir biblioteca
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              ].map((image) => (
+                <div key={image.label} className="space-y-2">
+                  <p className="text-xs text-[#829487]">{image.hint}</p>
+                  <MediaField label={image.label} value={image.value} savedName={image.name}
+                    kind="image" assets={mediaAssets} onUpload={onUploadMedia} onChange={image.onChange} />
+                  {image.value && (
+                    <div className="overflow-hidden rounded-xl bg-white p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={image.value} alt={image.name || image.label} className="h-36 w-full rounded-lg object-contain" />
+                    </div>
+                  )}
+                </div>
+              ))}
               <p className="text-xs font-bold text-[#6F5A20] md:col-span-2">
                 Esta prueba se responde por equipos. Al contestar todos, la pantalla pasa a mostrar sus respuestas y después revela la solución.
               </p>

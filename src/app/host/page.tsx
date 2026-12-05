@@ -700,7 +700,7 @@ export default function HostPage() {
       orderingPlaybackUpdateRef.current = null;
       autoAnswersStartedRef.current = "";
       const orderedTests = testSnapshot.docs
-          .map((testDocument) => {
+          .map((testDocument, fallbackOrder) => {
             const data = testDocument.data();
             const name = data.name || "Prueba sin nombre";
             const mechanicTitle = readMechanicTitle(data.mechanicTitle, name, data.libraryId);
@@ -712,7 +712,7 @@ export default function HostPage() {
               type: data.type || "",
               mechanicId,
               presentation: readTestPresentation(data.presentation, mechanicTitle, mechanicId),
-              order: data.order ?? 0,
+              order: typeof data.order === "number" && Number.isFinite(data.order) ? data.order : fallbackOrder,
               mediaUrl: data.mediaUrl || "",
               mediaName: data.mediaName || "",
               mediaType: data.mediaType || "",

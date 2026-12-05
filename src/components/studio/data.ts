@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   FolderOpen,
   Home,
-  Image,
   LayoutTemplate,
   Library,
   Sparkles,
@@ -536,5 +535,4 @@ export const navigation: { label: string; icon: LucideIcon }[] = [
   { label: "Biblioteca de pruebas", icon: Library },
   { label: "Laboratorio IA", icon: Sparkles },
   { label: "Plantillas", icon: LayoutTemplate },
-  { label: "Recursos multimedia", icon: Image },
 ];

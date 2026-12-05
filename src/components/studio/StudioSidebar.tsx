@@ -4,13 +4,11 @@ import { navigation } from "./data";
 type StudioSidebarProps = {
   activeSection: string;
   onSelectSection: (section: string) => void;
-  onOpenMedia: () => void;
 };
 
 export function StudioSidebar({
   activeSection,
   onSelectSection,
-  onOpenMedia,
 }: StudioSidebarProps) {
   return (
     <aside className="hidden w-[255px] shrink-0 flex-col bg-[#173F32] px-5 py-7 text-[#F6EEDC] md:flex">
@@ -43,11 +41,7 @@ export function StudioSidebar({
           return (
             <button
               key={item.label}
-              onClick={() =>
-                item.label === "Recursos multimedia"
-                  ? onOpenMedia()
-                  : onSelectSection(item.label)
-              }
+              onClick={() => onSelectSection(item.label)}
               className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${
                 active
                   ? "bg-[#F6EEDC] text-[#173F32]"

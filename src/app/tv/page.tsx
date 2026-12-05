@@ -614,8 +614,11 @@ export default function TvPage() {
     >
       {status === "live" && intermission && <IntermissionPresentation animate={animationsEnabled} />}
       {status === "live" && test && !isMobilePilot && testProgress && (
-        <p className="absolute left-4 top-4 z-20 rounded-full border border-[#F6EEDC]/60 px-3 py-1.5 text-sm font-black md:left-7 md:top-7 md:px-4 md:py-2 md:text-base" style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
-          Prueba {testProgress.number} de {testProgress.total}
+        <p role="status" data-test-progress
+          className="fixed top-3 left-3 z-[70] flex items-baseline gap-2 rounded-xl border border-[#F6EEDC]/70 px-3 py-1.5 text-sm font-black shadow-lg shadow-black/25 md:top-5 md:left-5 md:px-4 md:py-2"
+          style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
+          <span className="text-xs uppercase tracking-wider md:text-sm">Prueba</span>
+          <span className="text-xl leading-none tabular-nums md:text-3xl">{testProgress.number} <span className="text-xs md:text-base">de {testProgress.total}</span></span>
         </p>
       )}
       {status === "live" && phase === "introduction" && test && (
