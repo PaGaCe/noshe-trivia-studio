@@ -319,7 +319,7 @@ export function ContestEditorView({
       {editorTab === "Prueba piloto" && <PilotTab value={pilotSettings} onChange={onPilotSettingsChange} />}
       {settingsReady && editorTab === "Apertura" && (
         <ContestOpeningPreview title={editingContestName} subtitle={editingContestSubtitle} testCount={tests.length}
-          design={designSettings} ambience={ambienceSettings} />
+          design={designSettings} ambience={ambienceSettings} onDesignChange={onDesignSettingsChange} />
       )}
       {editorTab === "Pruebas" && (
         <TestsTab
@@ -345,10 +345,10 @@ export function ContestEditorView({
         />
       )}
 
-      {(editorTab === "Diseño" || editorTab === "Ambientación") && (
+      {(editorTab === "Diseño" || editorTab === "Ambientación" || editorTab === "Apertura") && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#DCE9DF] px-4 py-3">
           <div className="min-w-0">
-            <p className="text-sm font-bold">{editorTab === "Diseño" ? "Diseño del concurso" : "Animación y sonido"}</p>
+            <p className="text-sm font-bold">{editorTab === "Apertura" ? "Apertura del concurso" : editorTab === "Diseño" ? "Diseño del concurso" : "Animación y sonido"}</p>
             <p role="status" className="text-xs text-[#50665A]">
               {!settingsReady ? "Cargando los ajustes del concurso…" :
                 liveLookSaved === undefined ? "Al guardar, los cambios se aplican también a las sesiones abiertas." :
@@ -356,7 +356,9 @@ export function ContestEditorView({
             </p>
           </div>
           <button type="button" onClick={onSaveLook} disabled={saving || sessionBusy || authBusy || !settingsReady || !featured?.firestoreId}
-            className="rounded-xl bg-[#173F32] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{saving ? "Guardando…" : "Guardar apariencia"}</button>
+            className="rounded-xl bg-[#173F32] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+            {saving ? "Guardando…" : editorTab === "Apertura" ? "Guardar apertura" : "Guardar apariencia"}
+          </button>
         </div>
       )}
       {settingsReady && editorTab === "Diseño" && (

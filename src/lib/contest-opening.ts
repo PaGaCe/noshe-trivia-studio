@@ -17,6 +17,15 @@ export function readContestSubtitle(subtitle: unknown, legacyDescription?: unkno
 
 export type OpeningScreen = "lobby" | "welcome" | "rules";
 
+export const OPENING_TEST_COUNT = "{pruebas}";
+export const DEFAULT_OPENING_RULES = [
+  "Formad equipos",
+  OPENING_TEST_COUNT,
+  "Cero trampas",
+  "El presentador anota los puntos",
+  "Piloto sin puntos · responde el anfitrión",
+].join("\n");
+
 export function readOpeningScreen(value: unknown, legacyWelcome?: unknown): OpeningScreen {
   if (value === "lobby" || value === "welcome" || value === "rules") return value;
   return legacyWelcome === true ? "welcome" : "lobby";

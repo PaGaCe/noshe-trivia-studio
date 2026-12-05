@@ -1,3 +1,17 @@
+@font-face {
+  font-family: "Noshe Funtastic";
+  src: local("Funtastic"), local("Funtastic Regular"), local("Funtastic Bold");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DynaPuff";
+  src: url("/fonts/dynapuff-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 .noshe-opening {
   position: absolute;
   inset: 0;
@@ -66,11 +80,9 @@
 .noshe-opening__heading {
   position: relative;
   z-index: 1;
-  max-inline-size: 100%;
+  inline-size: min(100%, 145cqh);
   text-align: center;
 }
-.noshe-opening__heading h1,
-.noshe-opening__heading h3,
 .noshe-opening__instructions h1,
 .noshe-opening__instructions h3 {
   font-family: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
@@ -82,26 +94,29 @@
 }
 .noshe-opening__heading h1,
 .noshe-opening__heading h3 {
-  font-size: min(var(--opening-title-size), 14cqh);
   color: var(--opening-title);
-  rotate: -3deg;
-  paint-order: stroke fill;
-  -webkit-text-stroke: .065em var(--look-primary);
-  text-shadow: 0 .075em #0d2125;
   animation: noshe-opening-title calc(var(--noshe-bounce-time) * 1.8) cubic-bezier(.2,.8,.25,1.18) both;
 }
 .noshe-opening__heading p {
-  margin: 3cqh auto 0;
-  font-size: min(4.6cqw, 5.4cqh);
-  line-height: 1.05;
-  font-weight: 900;
+  inline-size: min(76%, 95cqh);
+  margin: -1.6cqh auto 0;
   color: var(--opening-subtitle);
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  text-shadow: .04em .065em #0d2125;
-  paint-order: stroke fill;
-  -webkit-text-stroke: .055em #0d2125;
   animation: noshe-opening-rise calc(var(--noshe-transition-time) * 1.4) calc(var(--noshe-transition-time) * .75) both;
+}
+.noshe-opening__arc {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+  font-family: "Noshe Funtastic", "DynaPuff", ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+  font-weight: 700;
+  filter: drop-shadow(0 .42cqh .12cqh #0d2125);
+}
+.noshe-opening__arc text {
+  fill: currentColor;
+  stroke: #0d2125;
+  stroke-width: .035em;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
 }
 .noshe-opening__band {
   position: relative;
@@ -135,7 +150,7 @@
 }
 .noshe-opening__instructions h1,
 .noshe-opening__instructions h3 {
-  color: var(--opening-title);
+  color: var(--opening-accent);
   font-size: min(7.7cqw, 13cqh);
   margin-block-end: 4cqh;
   animation: noshe-opening-rise var(--noshe-bounce-time) both;
@@ -143,6 +158,9 @@
 .noshe-opening__instructions ul {
   display: grid;
   gap: 1.7cqh;
+  max-block-size: calc(83cqh - min(7.7cqw, 13cqh));
+  overflow-y: auto;
+  padding: 0 .22em .28em 0;
 }
 .noshe-opening__instructions li {
   display: flex;
@@ -159,7 +177,7 @@
   animation: noshe-rule-enter calc(var(--noshe-transition-time) * 1.2) calc(var(--noshe-transition-time) * .55 + var(--delay)) both;
 }
 .noshe-opening__instructions li:last-child { background: var(--look-accent); color: var(--look-on-accent); }
-.noshe-opening__instructions li span {
+.noshe-opening__rule-icon {
   display: grid;
   place-items: center;
   flex: 0 0 1.45em;
@@ -168,7 +186,8 @@
   color: var(--look-on-primary);
   background: var(--look-primary);
 }
-.noshe-opening__instructions li svg { inline-size: .92em; block-size: .92em; }
+.noshe-opening__rule-icon svg { inline-size: .92em; block-size: .92em; }
+.noshe-opening__rule-text { min-inline-size: 0; overflow-wrap: anywhere; }
 .noshe-opening__host {
   position: relative;
   height: 100%;
@@ -180,17 +199,18 @@
 @container (max-aspect-ratio: 1/1) {
   .noshe-opening__welcome { justify-content: start; padding-block-start: 20cqh; }
   .noshe-opening__band { max-block-size: 45cqh; }
-  .noshe-opening__heading p { font-size: 5.8cqw; }
+  .noshe-opening__heading p { inline-size: 88%; }
   .noshe-opening__rules { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); align-content: center; padding: 8cqh 8cqw 3cqh; }
   .noshe-opening__instructions h1, .noshe-opening__instructions h3 { font-size: 12cqw; }
+  .noshe-opening__instructions ul { max-block-size: calc(57cqh - 12cqw); }
   .noshe-opening__instructions li { font-size: clamp(14px, 4.6cqw, 38px); }
   .noshe-opening__host { max-height: 36cqh; }
 }
 
 @keyframes noshe-opening-title {
-  from { opacity: 0; scale: .58; translate: 0 12cqh; rotate: -9deg; }
-  72% { opacity: 1; scale: 1.04; translate: 0 0; rotate: -2deg; }
-  to { scale: 1; rotate: -3deg; }
+  from { opacity: 0; scale: .58; translate: 0 12cqh; rotate: -6deg; }
+  72% { opacity: 1; scale: 1.04; translate: 0 0; rotate: 1deg; }
+  to { opacity: 1; scale: 1; translate: 0 0; rotate: 0deg; }
 }
 @keyframes noshe-opening-rise { from { opacity: 0; translate: 0 14cqh; scale: .9; } to { opacity: 1; translate: 0 0; scale: 1; } }
 @keyframes noshe-rule-enter { from { opacity: 0; translate: -7cqw 0; } to { opacity: 1; translate: 0 0; } }

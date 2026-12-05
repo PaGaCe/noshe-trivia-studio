@@ -1,13 +1,14 @@
 import Image from "next/image";
-import { CircleSlash, ListOrdered, Smartphone, Trophy, Users } from "lucide-react";
+import { Check, CircleSlash, ListOrdered, Smartphone, Trophy, Users } from "lucide-react";
 import type { CSSProperties } from "react";
-import { lookColors, motionTiming, readableAccent, type AmbienceSettings, type DesignSettings } from "@/lib/contest-look";
-import type { OpeningScreen } from "@/lib/contest-opening";
+import { lookColors, motionTiming, openingTitleColor, readableAccent, type AmbienceSettings, type DesignSettings } from "@/lib/contest-look";
+import { DEFAULT_OPENING_RULES, OPENING_TEST_COUNT, type OpeningScreen } from "@/lib/contest-opening";
 import { readPresentationSettings } from "@/lib/domain";
 import orangeMusician from "../../public/images/bienvenida-tv/banda-naranja.webp";
 import greenMusician from "../../public/images/bienvenida-tv/banda-verde.webp";
 import purpleMusician from "../../public/images/bienvenida-tv/banda-violeta.webp";
 import { PresentationPlayback } from "./PresentationPlayback";
+import { OpeningArc } from "./OpeningArc";
 
 type Props = {
   screen: Exclude<OpeningScreen, "lobby">;
@@ -25,17 +26,17 @@ const confetti = [
   [75, 52, -56], [94, 60, 42], [86, 78, -70], [70, 88, 55], [47, 91, -39],
 ] as const;
 const openingBand = [orangeMusician, greenMusician, purpleMusician];
+const ruleIcons = new Map(DEFAULT_OPENING_RULES.split("\n").map((rule, index) =>
+  [rule, [Users, ListOrdered, CircleSlash, Trophy, Smartphone][index]] as const));
 
 export function ContestOpening({ screen, title, subtitle, testCount, design, ambience, preview }: Props) {
   const Heading = preview ? "h3" : "h1";
   const name = title.trim() || "¡Noshe de Trivia!";
-  const rules = [
-    { Icon: Users, text: "Formad equipos" },
-    { Icon: ListOrdered, text: testCount === 1 ? "1 prueba" : `${testCount} pruebas` },
-    { Icon: CircleSlash, text: "Cero trampas" },
-    { Icon: Trophy, text: "El presentador anota los puntos" },
-    { Icon: Smartphone, text: "Piloto sin puntos · responde el anfitrión" },
-  ];
+  const ruleCount = testCount === 1 ? "1 prueba" : `${testCount} pruebas`;
+  const rules = design.openingRules.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => ({
+    Icon: ruleIcons.get(line) ?? Check,
+    text: line.replaceAll(OPENING_TEST_COUNT, ruleCount),
+  }));
   return (
     <section aria-label={screen === "welcome" ? "Bienvenida al concurso" : "Normas del concurso"}
       className="noshe-opening"
@@ -44,8 +45,8 @@ export function ContestOpening({ screen, title, subtitle, testCount, design, amb
       style={{ ...lookColors(design), ...motionTiming(ambience),
         "--opening-ink": readableAccent(design.backgroundColor, design.primaryColor),
         "--opening-subtitle": design.subtitleColor,
-        "--opening-title-size": name.length > 72 ? "8cqw" : name.length > 38 ? "10cqw" : "13cqw",
-        "--opening-title": readableAccent(design.accentColor, design.primaryColor),
+        "--opening-title": openingTitleColor(design),
+        "--opening-accent": readableAccent(design.accentColor, design.primaryColor),
       } as CSSProperties}>
       <div className="noshe-opening__confetti" aria-hidden="true">
         {confetti.map(([x, y, angle], index) => <i key={x + "/" + y}
@@ -54,8 +55,8 @@ export function ContestOpening({ screen, title, subtitle, testCount, design, amb
       {screen === "welcome" ? (
         <div className="noshe-opening__welcome">
           <div className="noshe-opening__heading">
-            <Heading>{name}</Heading>
-            {subtitle.trim() && <p>{subtitle}</p>}
+            <Heading><OpeningArc text={name} /></Heading>
+            {subtitle.trim() && <p><OpeningArc text={subtitle} subtitle /></p>}
           </div>
           <div className="noshe-opening__band">
             {openingBand.map((musician) => (
@@ -71,8 +72,9 @@ export function ContestOpening({ screen, title, subtitle, testCount, design, amb
             <Heading>Cómo se juega</Heading>
             <ul>
               {rules.map(({ Icon, text }, index) => (
-                <li key={text} style={{ "--delay": index * 100 + "ms" } as CSSProperties}>
-                  <span><Icon aria-hidden="true" /></span>{text}
+                <li key={index} style={{ "--delay": Math.min(index, 6) * 100 + "ms" } as CSSProperties}>
+                  <span className="noshe-opening__rule-icon"><Icon aria-hidden="true" /></span>
+                  <span className="noshe-opening__rule-text">{text}</span>
                 </li>
               ))}
             </ul>

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { LivePhase, PresentationSettings } from "./domain";
+import { DEFAULT_OPENING_RULES } from "./contest-opening";
 
 export const PHASE_LAYOUTS = ["Bienvenida", "Contenido destacado", "Revelación", "Minimalista"] as const;
 export const CARD_STYLES = ["Redondeado", "Cápsula", "Cartel"] as const;
@@ -12,6 +13,8 @@ export type LookPhase = Exclude<LivePhase, "answers">;
 export type DesignSettings = {
   primaryColor: string;
   accentColor: string;
+  openingTitleColor: string;
+  openingRules: string;
   subtitleColor: string;
   backgroundColor: string;
   cardStyle: typeof CARD_STYLES[number];
@@ -33,6 +36,8 @@ export type AmbienceSettings = {
 export const DEFAULT_DESIGN: DesignSettings = {
   primaryColor: "#173F32",
   accentColor: "#E8BE50",
+  openingTitleColor: "",
+  openingRules: DEFAULT_OPENING_RULES,
   subtitleColor: "#FFAAC4",
   backgroundColor: "#F6EEDC",
   cardStyle: "Redondeado",
@@ -56,6 +61,8 @@ export function readDesignSettings(value: unknown): DesignSettings {
   return {
     primaryColor: color(data.primaryColor, DEFAULT_DESIGN.primaryColor),
     accentColor: color(data.accentColor, DEFAULT_DESIGN.accentColor),
+    openingTitleColor: color(data.openingTitleColor, DEFAULT_DESIGN.openingTitleColor),
+    openingRules: typeof data.openingRules === "string" ? data.openingRules : DEFAULT_OPENING_RULES,
     subtitleColor: color(data.subtitleColor, DEFAULT_DESIGN.subtitleColor),
     backgroundColor: color(data.backgroundColor, DEFAULT_DESIGN.backgroundColor),
     cardStyle: option(CARD_STYLES, data.cardStyle, DEFAULT_DESIGN.cardStyle),
@@ -93,6 +100,9 @@ function luminance(hex: string) {
 export function readableAccent(accent: string, background: string) {
   const tones = [luminance(accent), luminance(background)];
   return (Math.max(...tones) + .05) / (Math.min(...tones) + .05) >= 4.5 ? accent : contrastInk(background);
+}
+export function openingTitleColor(design: DesignSettings) {
+  return design.openingTitleColor || readableAccent(design.accentColor, design.primaryColor);
 }
 export function contrastInk(background: string) {
   const light = luminance(background);
