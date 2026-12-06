@@ -125,6 +125,7 @@ export default function JoinPage() {
   const loadedTestIdRef = useRef("");
   const lastPasitoClueRef = useRef(-1);
   const lastPhaseRef = useRef("");
+  const lastTurnRef = useRef("");
   const [activeTest, setActiveTest] = useState<{
     name: string;
     mechanicTitle: string;
@@ -171,10 +172,7 @@ export default function JoinPage() {
   const [sessionParticipationMode, setSessionParticipationMode] =
     useState("team");
   const [testParticipationMode, setTestParticipationMode] = useState("");
-  const participationMode =
-    activeTestId === MOBILE_PILOT_TEST_ID
-      ? "team"
-      : testParticipationMode || sessionParticipationMode;
+  const participationMode = testParticipationMode || (activeTestId === MOBILE_PILOT_TEST_ID ? "team" : sessionParticipationMode);
   const isTeamCaptain = Boolean(
     auth.currentUser && teamCaptainUid === auth.currentUser.uid,
   );
@@ -202,6 +200,13 @@ export default function JoinPage() {
   const silhouetteActive = activeTest?.mechanicId === "silhouette";
   const performanceRound = isPerformanceRound(activeTest?.mechanicId);
   const performanceTurn = activeTest?.performance?.turn;
+  const hotPotato = activeTest?.mechanicId === "hot_potato";
+  const turnResponseId = performanceTurn?.id || (hotPotato && activeTest.advanced.status === "running" ? String(activeTest.advanced.passed ?? 0) : "");
+  const canAnswerTurn = performanceRound
+    ? Boolean(performanceTurn && performanceTurn.teamId === joinedTeamId && performanceTurn.performerUid !== auth.currentUser?.uid)
+    : hotPotato ? Boolean(turnResponseId && activeTest.advanced.teamId === joinedTeamId) : true;
+  const canSendMobile = participationMode !== "oral" && canAnswerTurn &&
+    (participationMode !== "team" || Boolean(joinedTeamId && isTeamCaptain));
   const whatNextActive = activeTest?.isWhatNext === true;
   const milOjosActive = activeTest?.isMilOjos === true;
   const advancedRound = isAdvancedRound(activeTest?.mechanicId);
@@ -336,7 +341,7 @@ export default function JoinPage() {
         setIntermission(Boolean(data?.intermissionNextTestId));
         if (data?.activePhase === "introduction" || data?.activePhase === "test" || data?.activePhase === "answers" || data?.activePhase === "solution") {
           setActivePhase(data.activePhase);
-          if (data.activePhase === "test" && lastPhaseRef.current !== "test") {
+          if (data.activePhase === "test" && lastPhaseRef.current !== "test" && !data.activeTestData?.resumedReview) {
             setAnswer("");
             setMilOjosAnswers({ first: "", second: "" });
             setAnswerSent(false);
@@ -371,6 +376,14 @@ export default function JoinPage() {
 
         const test = data.activeTestData;
         const mechanicTitle = typeof test.mechanicTitle === "string" ? test.mechanicTitle : test.name || "";
+        const performance = readPerformanceRound(test.performance);
+        const turnId = performance?.turn?.id || (test.mechanicId === "hot_potato" && test.advanced?.status === "running" ? String(test.advanced.passed ?? 0) : "");
+        if (lastTurnRef.current !== turnId) {
+          lastTurnRef.current = turnId;
+          setAnswer("");
+          setAnswerSent(false);
+          setError("");
+        }
         setTestParticipationMode(readParticipationMode(test.participationMode));
         const altoPrompt = readAltoElLapizPrompt(
           `${typeof test.altoLetter === "string" ? test.altoLetter : "A"}\n${typeof test.altoTheme === "string" ? test.altoTheme : ""}`,
@@ -421,7 +434,7 @@ export default function JoinPage() {
           whatNextOptions: readWhatNextOptions(test.content || ""),
           isMilOjos: isMilOjosTest(mechanicTitle || ""),
           milOjosQuestions: readMilOjosQuestions(test.content || ""),
-          performance: readPerformanceRound(test.performance),
+          performance,
           advanced: test.advanced ?? {},
         });
         if (loadedTestIdRef.current !== nextTestId) {
@@ -541,7 +554,11 @@ export default function JoinPage() {
 
   async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || activePhase !== "test" || participationMode === "oral") return;
+    if (busy || activePhase !== "test" || !canSendMobile) return;
+    if (performanceTurn?.endsAt && Date.now() >= performanceTurn.endsAt) {
+      setError("Se acabó el turno.");
+      return;
+    }
     if (whatNextActive && activeTest?.whatNextStage !== "question") {
       setError("Espera a que el presentador muestre las opciones.");
       return;
@@ -641,43 +658,17 @@ export default function JoinPage() {
         ...(clueRound
           ? { clueIndex: activeTest?.pasitoClueIndex ?? 0 }
           : {}),
+        ...(turnResponseId ? { turnId: turnResponseId } : {}),
       };
       if (multipleEntries) {
         await addDoc(
           collection(db, "sessions", sessionId, "answers"),
           answerData,
         );
-      } else if (altoElLapizActive) {
-        await setDoc(
-          doc(
-            db,
-            "sessions",
-            sessionId,
-            "answers",
-            `${activeTestId}_${auth.currentUser.uid}`,
-          ),
-          answerData,
-        );
-      } else if (clueRound && joinedTeamId) {
-        await setDoc(
-          doc(
-            db,
-            "sessions",
-            sessionId,
-            "answers",
-            `${activeTestId}_p${activeTest?.pasitoClueIndex ?? 0}_${joinedTeamId}`,
-          ),
-          answerData,
-        );
-      } else if (participationMode === "team" && joinedTeamId) {
-        await setDoc(
-          doc(db, "sessions", sessionId, "answers", `${activeTestId}_${joinedTeamId}`),
-          answerData,
-        );
-      } else if (mathRound || activeTest?.mechanicId === "riddle") {
-        await setDoc(doc(db, "sessions", sessionId, "answers", `${activeTestId}_${auth.currentUser.uid}`), answerData);
       } else {
-        await addDoc(collection(db, "sessions", sessionId, "answers"), answerData);
+        const owner = participationMode === "team" ? joinedTeamId : auth.currentUser.uid;
+        const scope = turnResponseId ? `_t${turnResponseId}` : clueRound ? `_p${activeTest?.pasitoClueIndex ?? 0}` : "";
+        await setDoc(doc(db, "sessions", sessionId, "answers", `${activeTestId}${scope}_${owner}`), answerData);
       }
       if (multipleEntries) {
         setAnswer("");
@@ -771,12 +762,11 @@ export default function JoinPage() {
       }
 
       const sessionData = sessionDocument.data();
-      const teamMode = sessionData.settings?.participationMode === "team";
       if (sessionData.status === "live" && sessionData.settings?.allowLateJoin === false) {
         setError("El presentador ha cerrado las incorporaciones a esta sesión.");
         return;
       }
-      if (teamMode && teamName.trim() && sessionData.settings?.allowTeamCreation === false) {
+      if (teamName.trim() && sessionData.settings?.allowTeamCreation === false) {
         setError("El presentador ha desactivado la creación de equipos nuevos.");
         return;
       }
@@ -784,7 +774,7 @@ export default function JoinPage() {
       let teamId: string | null = null;
       let teamCreatorId = "";
       let teamCaptain = { uid: "", name: "" };
-      if (teamMode && selectedTeamId) {
+      if (selectedTeamId) {
         teamId = selectedTeamId;
         const selectedTeam = availableTeams.find((team) => team.id === selectedTeamId);
         teamCreatorId = selectedTeam?.createdBy || "";
@@ -792,7 +782,7 @@ export default function JoinPage() {
           uid: selectedTeam?.captainUid || "",
           name: selectedTeam?.captainName || "",
         };
-      } else if (teamMode && teamName.trim()) {
+      } else if (teamName.trim()) {
         const team = await addDoc(
           collection(db, "sessions", sessionDocument.id, "teams"),
           {
@@ -815,14 +805,14 @@ export default function JoinPage() {
           sessionId: sessionDocument.id,
           authUid: credential.user.uid,
           displayName: displayName.trim(),
-          teamId: teamMode ? teamId : null,
+          teamId,
           connected: true,
           joinedAt: serverTimestamp(),
         },
       );
 
       setSessionId(sessionDocument.id);
-      setJoinedTeamId(teamMode ? teamId : null);
+      setJoinedTeamId(teamId);
       setIsJoinedTeamCreator(Boolean(teamId && teamCreatorId === credential.user.uid));
       setTeamCaptainUid(teamCaptain.uid);
       setTeamCaptainName(teamCaptain.name);
@@ -931,8 +921,8 @@ export default function JoinPage() {
             />
           </label>
 
-          {sessionParticipationMode === "team" && <label className="mt-4 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
-            Elige o crea tu equipo
+          {(sessionParticipationMode === "team" || allowTeamCreation || availableTeams.length > 0) && <label className="mt-4 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
+            {sessionParticipationMode === "team" ? "Elige o crea tu equipo" : "Equipo (opcional)"}
             {availableTeams.length > 0 && (
               <select
                 value={selectedTeamId}
@@ -1097,7 +1087,7 @@ export default function JoinPage() {
                 )}
               </>
             )}
-            {activePhase === "test" && mobilePilotActive && (
+            {activePhase === "test" && mobilePilotActive && participationMode !== "oral" && (
               <div className="mt-5 rounded-2xl bg-white/70 p-4">
                 <h3 className="text-center text-lg font-black">{activeTest.name}</h3>
                 <div className="mt-4 grid grid-cols-2 gap-3">
@@ -1107,14 +1097,14 @@ export default function JoinPage() {
                       type="button"
                       aria-pressed={answer === option}
                       onClick={() => setAnswer(option)}
-                      disabled={answerSent || !isTeamCaptain}
+                      disabled={answerSent || !canSendMobile || responseTimeExpired}
                       className={`rounded-xl px-5 py-4 text-2xl font-black text-white disabled:opacity-40 ${answer === option ? "bg-[#E77D62]" : "bg-[#173F32]"}`}
                     >
                       <span className="block">{option}</span><span className="mt-1 block break-words text-sm">{activeTest.pilotOptions[option] !== option ? activeTest.pilotOptions[option] : ""}</span>
                     </button>
                   ))}
                 </div>
-                {!isTeamCaptain && (
+                {participationMode === "team" && !isTeamCaptain && (
                   <p className="mt-3 text-center text-xs font-bold text-[#9B4E3D]">
                     Solo el anfitrión designado puede responder desde su móvil.
                   </p>
@@ -1134,8 +1124,7 @@ export default function JoinPage() {
                 </span>
               </div>
             )}
-            {(multipleEntries || mathRound) &&
-              activePhase === "test" &&
+            {activePhase === "test" &&
               currentTime > 0 &&
               activeTest?.answerDeadline > 0 && (
                 <p
@@ -1157,7 +1146,9 @@ export default function JoinPage() {
               !topTenActive &&
               !milOjosActive &&
               !altoElLapizActive && (
-            activePhase === "answers" && mobilePilotActive ? (
+            activePhase === "answers" && mobilePilotActive && participationMode !== "team" ? (
+              <p className="mt-4 text-sm font-bold">{participationMode === "oral" ? "La piloto se ha respondido en voz alta." : "Las respuestas se muestran en la TV."}</p>
+            ) : activePhase === "answers" && mobilePilotActive ? (
               <div className="mt-5 space-y-3">
                 <h3 className="text-center text-lg font-black">Respuestas de los equipos</h3>
                 {visibleTeamAnswers.map((entry, index) => (
@@ -1171,7 +1162,7 @@ export default function JoinPage() {
               </div>
             ) : activePhase === "solution" && activeTest.isMobilePilot ? (
               <div className="mt-5 space-y-4">
-                <h3 className="text-center text-lg font-black">Así respondió cada equipo</h3>
+                {activeTest.pilotResponses.length > 0 && <h3 className="text-center text-lg font-black">Respuestas recibidas</h3>}
                 <div className="grid gap-2 sm:grid-cols-2">
                   {activeTest.pilotResponses.map((response) => (
                     <article key={response.teamId} className="flex items-center justify-between gap-3 rounded-xl bg-white/70 p-3">
@@ -1180,7 +1171,6 @@ export default function JoinPage() {
                     </article>
                   ))}
                 </div>
-                {activeTest.pilotResponses.length === 0 && <p className="text-center text-sm">No se recibieron respuestas de equipos.</p>}
                 <div className="rounded-xl bg-[#173F32] p-4 text-center text-white">
                   <p className="text-xs font-bold">Respuesta correcta</p>
                   <p className="mt-1 text-4xl font-black">{activeTest.pilotCorrectOption || "B"}</p>
@@ -1285,28 +1275,29 @@ export default function JoinPage() {
               </ol>
             )}
             {advancedRound && activePhase === "test" && (
-              <AdvancedRoundPlayer key={activeTestId + "/" + (joinedTeamId ?? "") + "/" + isTeamCaptain} sessionId={sessionId} testId={activeTestId}
-                kind={activeTest.mechanicId} content={activeTest.content} teamId={joinedTeamId ?? ""} userId={auth.currentUser?.uid || ""}
-                displayName={displayName} captain={Boolean(isTeamCaptain)} expired={responseTimeExpired} state={activeTest.advanced} />
+              <AdvancedRoundPlayer key={activeTestId + "/" + (joinedTeamId ?? "") + "/" + isTeamCaptain + "/" + participationMode} sessionId={sessionId} testId={activeTestId}
+                kind={activeTest.mechanicId} content={activeTest.content} teamId={joinedTeamId} userId={auth.currentUser?.uid || ""}
+                displayName={displayName} captain={Boolean(isTeamCaptain)} mode={participationMode} expired={responseTimeExpired} state={activeTest.advanced} />
             )}
             {advancedRound && activePhase === "solution" && (
               <div className="mt-4 rounded-xl bg-white/70 p-4 text-center text-sm font-bold">
-                {activeTest.advanced.results?.find(({ teamId }) => teamId === joinedTeamId)?.detail || "La solución se muestra en la TV."}
+                {activeTest.advanced.results?.find(({ teamId }) => teamId === (participationMode === "individual" && !hotPotato ? auth.currentUser?.uid : joinedTeamId))?.detail || "La solución se muestra en la TV."}
               </div>
             )}
             {activePhase === "test" &&
-              !advancedRound &&
+              (!advancedRound || hotPotato) &&
               participationMode !== "oral" &&
+              canAnswerTurn &&
               (!whatNextActive || activeTest.whatNextStage === "question") && (
               <form onSubmit={submitAnswer} className="mt-5">
                 {altoElLapizActive && (
                   <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
-                    Cada participante envía una única respuesta. No hay límite de tiempo.
+                    Cada {participationMode === "team" ? "equipo" : "participante"} envía una única respuesta.
                   </p>
                 )}
                 {laListaActive && (
                   <p className="mb-3 rounded-xl bg-white/70 p-3 text-center text-xs font-bold">
-                    Añade una palabra cada vez. Al llegar a 0:00 se cerrará la ronda.
+                    Añade una palabra cada vez.
                   </p>
                 )}
                 {topTenActive && (
@@ -1348,7 +1339,7 @@ export default function JoinPage() {
                   </p>
                 )}
                 {choiceRound ? (
-                  <RoundChoices content={readMultipleChoiceContent(activeTest.content)} selected={answer} disabled={answerSent || !isTeamCaptain || responseTimeExpired} onSelect={setAnswer} />
+                  <RoundChoices content={readMultipleChoiceContent(activeTest.content)} selected={answer} disabled={answerSent || !canSendMobile || responseTimeExpired} onSelect={setAnswer} />
                 ) : laUnionActive ? (
                   <>
                     <p className="mb-3 text-sm font-bold">
@@ -1416,7 +1407,7 @@ export default function JoinPage() {
                       type="text"
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
-                      disabled={answerSent || (multipleEntries && (responseTimeExpired || !isTeamCaptain))}
+                      disabled={answerSent || (multipleEntries && (responseTimeExpired || !canSendMobile))}
                       maxLength={topTenActive ? 100 : undefined}
                       placeholder={topTenActive ? "Escribe un nombre…" : laListaActive ? "Añade una palabra de la temática..." : `Palabra que empiece por ${activeTest.altoLetter}...`}
                       className="mt-2 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
@@ -1494,7 +1485,7 @@ export default function JoinPage() {
                 </label>}
                 <button
                   type="submit"
-                  disabled={busy || (answerSent && !multipleEntries) || !isAnswerReady || responseTimeExpired || (orderingActive && orderingPlaybackIndex < orderingLetters.length) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                  disabled={busy || (answerSent && !multipleEntries) || !isAnswerReady || responseTimeExpired || !canSendMobile || (orderingActive && orderingPlaybackIndex < orderingLetters.length)}
                   className="mt-3 w-full rounded-xl bg-[var(--look-primary)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary)] disabled:opacity-40"
                 >
                   {multipleEntries
@@ -1532,7 +1523,7 @@ export default function JoinPage() {
               </form>
             )}
             {activePhase === "test" && performanceTurn && (
-              <PerformancePlayer key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} taboo={activeTest.mechanicId === "taboo"} />
+              <PerformancePlayer key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} taboo={activeTest.mechanicId === "taboo"} oral={participationMode === "oral"} />
             )}
             {activePhase === "test" && participationMode === "oral" && !performanceTurn && !advancedRound && (
               <p className="mt-5 rounded-xl bg-white/50 p-3 text-xs font-bold text-[#4C472B]">

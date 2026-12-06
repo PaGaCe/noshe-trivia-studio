@@ -3,10 +3,11 @@ import {
   readMultipleChoiceContent,
   readTimestampMillis,
   type LivePhase,
+  type ParticipationMode,
   type TestMechanicId,
 } from "./domain";
 
-import { advancedContentError, isAdvancedRound, projectAdvancedRound } from "./advanced-rounds";
+import { advancedContentError, AUCTION_CHALLENGE_MS, CODE_MS, isAdvancedRound, projectAdvancedRound } from "./advanced-rounds";
 
 export const DRAWING_TURN_MS = 60_000;
 export const MATH_ROUND_MS = 150_000;
@@ -24,11 +25,36 @@ export function isPerformanceRound(mechanicId?: TestMechanicId) {
   return mechanicId === "drawing" || mechanicId === "mime" || mechanicId === "taboo";
 }
 
-export function fixedRoundParticipation(mechanicId: TestMechanicId) {
+export function defaultRoundParticipation(mechanicId: TestMechanicId): ParticipationMode | "" {
   if (isPerformanceRound(mechanicId) || mechanicId === "hot_potato") return "oral";
   if (isAdvancedRound(mechanicId)) return "team";
   if (mechanicId === "multiple_choice" || mechanicId === "silhouette" || mechanicId === "top_ten") return "team";
   return "";
+}
+
+export function roundParticipation(mechanicId: TestMechanicId, stored?: string | null): ParticipationMode | "" {
+  if (stored === "team" || stored === "individual" || stored === "oral") return stored;
+  return stored === "inherit" ? "" : defaultRoundParticipation(mechanicId);
+}
+
+export function defaultRoundDuration(mechanicId: TestMechanicId) {
+  if (isPerformanceRound(mechanicId)) return DRAWING_TURN_MS;
+  if (mechanicId === "number") return MATH_ROUND_MS;
+  if (mechanicId === "secret_code") return CODE_MS;
+  if (mechanicId === "auction") return AUCTION_CHALLENGE_MS;
+  return 0;
+}
+
+export function parseRoundDuration(value: string) {
+  const minutes = readExactNumber(value);
+  if (minutes === null || minutes < 0) return null;
+  const millis = Math.round(minutes * 60_000);
+  return Number.isSafeInteger(millis) && millis < 253_402_300_799_999 - Date.now() &&
+    (minutes === 0 || millis >= 1000) ? millis : null;
+}
+
+export function roundDuration(mechanicId: TestMechanicId, stored: string) {
+  return parseRoundDuration(stored) ?? defaultRoundDuration(mechanicId);
 }
 
 export function readExactNumber(value: string) {
@@ -206,7 +232,7 @@ export function readPerformanceRound(value: unknown): PerformanceRound | null {
   return {
     teamIds,
     completed: data.completed,
-    turn: turn.id && endsAt ? {
+    turn: turn.id ? {
       id: readString(turn.id),
       teamId: readString(turn.teamId),
       teamName: readString(turn.teamName),

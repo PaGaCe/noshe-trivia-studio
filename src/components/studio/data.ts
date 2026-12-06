@@ -79,7 +79,7 @@ export const testParticipationOptions: {
   },
 ];
 
-export function participationModeLabel(mode: ParticipationMode | "") {
+export function participationModeLabel(mode: ParticipationMode | "inherit" | "") {
   return (
     testParticipationOptions.find((option) => option.value === mode)?.label ||
     "Según el concurso"

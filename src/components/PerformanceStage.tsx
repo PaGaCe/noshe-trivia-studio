@@ -15,17 +15,19 @@ type DrawingTool = "pen" | "eraser";
 type DrawingStroke = { path: string; tool: DrawingTool };
 
 function useRemaining(endsAt: number) {
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (!endsAt) return;
     const initial = window.setTimeout(() => setNow(Date.now()), 0);
     const tick = window.setInterval(() => setNow(Date.now()), 200);
     return () => { window.clearTimeout(initial); window.clearInterval(tick); };
   }, [endsAt]);
-  return now ? Math.min(60, Math.max(0, Math.ceil((endsAt - now) / 1000))) : 60;
+  return endsAt ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : Infinity;
 }
 
 export function TurnCountdown({ endsAt }: { endsAt: number }) {
   const seconds = useRemaining(endsAt);
+  if (!endsAt) return null;
   return <p role="timer" className="text-xl font-black tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</p>;
 }
 
@@ -67,10 +69,10 @@ export function DrawingBoard({ sessionId, turn, tool }: { sessionId: string; tur
     const path = strokePath(points.current);
     points.current = pointer.current === null ? [] : points.current.slice(-1);
     setLiveStroke(null);
-    if (Date.now() >= turn.endsAt) return;
+    if (turn.endsAt && Date.now() >= turn.endsAt) return;
     const chunk = doc(collection(db, "sessions", sessionId, "performanceDrawings", turnId, "strokes"));
     void setDoc(chunk, { path, tool: currentTool.current, createdAt: serverTimestamp() }).catch(() => {
-      if (Date.now() < turn.endsAt) setError("No se pudo enviar un trazo. Comprueba la conexión.");
+      if (!turn.endsAt || Date.now() < turn.endsAt) setError("No se pudo enviar un trazo. Comprueba la conexión.");
     });
   }
 
@@ -103,7 +105,7 @@ export function DrawingBoard({ sessionId, turn, tool }: { sessionId: string; tur
           className={`mx-auto block w-full rounded-2xl ${tool ? "touch-none select-none" : ""}`}
           style={{ backgroundColor: BOARD_COLOR }}
           onPointerDown={(event) => {
-            if (!tool || event.button !== 0 || Date.now() >= turn.endsAt || pointer.current !== null) return;
+            if (!tool || event.button !== 0 || (turn.endsAt && Date.now() >= turn.endsAt) || pointer.current !== null) return;
             pointer.current = event.pointerId;
             currentTool.current = tool;
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -112,7 +114,7 @@ export function DrawingBoard({ sessionId, turn, tool }: { sessionId: string; tur
             setLiveStroke({ path: strokePath(points.current), tool });
           }}
           onPointerMove={(event) => {
-            if (pointer.current !== event.pointerId || Date.now() >= turn.endsAt) return;
+            if (pointer.current !== event.pointerId || (turn.endsAt && Date.now() >= turn.endsAt)) return;
             points.current.push(pointAt(event));
             setLiveStroke({ path: strokePath(points.current), tool: currentTool.current });
             if (points.current.length >= POINTS_PER_CHUNK) flush();
@@ -186,7 +188,7 @@ function DrawingWorkspace({ sessionId, turn, prompt }: { sessionId: string; turn
   );
 }
 
-export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo }: { sessionId: string; turn: PerformanceTurn; userId: string; drawing: boolean; taboo?: boolean }) {
+export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo, oral }: { sessionId: string; turn: PerformanceTurn; userId: string; drawing: boolean; taboo?: boolean; oral: boolean }) {
   const [prompt, setPrompt] = useState("");
   const [failed, setFailed] = useState(false);
   const seconds = useRemaining(turn.endsAt);
@@ -221,7 +223,7 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo }: {
             </div>
           ) : <p className="font-black">{drawing ? "Dibuja" : taboo ? "Describe" : "Representa con mímica"}: {prompt || (failed ? "No se pudo cargar la consigna." : "Cargando…")}</p>}
         </>
-      ) : <p>{turn.performerName} {drawing ? "dibuja en la pantalla" : taboo ? "explica una palabra" : "hace la mímica"}. Su equipo responde en voz alta.</p>}
+      ) : <p>{turn.performerName} {drawing ? "dibuja en la pantalla" : taboo ? "explica una palabra" : "hace la mímica"}. {oral ? "Su equipo responde en voz alta." : "Su equipo puede responder desde el móvil."}</p>}
     </div>
   );
 }

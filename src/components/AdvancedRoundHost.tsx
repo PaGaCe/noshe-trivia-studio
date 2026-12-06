@@ -1,6 +1,6 @@
 import { collection, doc, getDocsFromServer, increment, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where } from "firebase/firestore";
-import { useCallback, useEffect, useState } from "react";
-import { AUCTION_CHALLENGE_MS, firstCodeTeam, rankAdvancedRound, roundBids, type AdvancedState, type RoundResponse, type RoundTeam } from "@/lib/advanced-rounds";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { firstCodeTeam, rankAdvancedRound, roundBids, type AdvancedState, type RoundResponse, type RoundTeam } from "@/lib/advanced-rounds";
 import { readTimestampMillis, type LivePhase, type TestMechanicId } from "@/lib/domain";
 import { db } from "@/lib/firebase";
 import { TurnCountdown } from "./PerformanceStage";
@@ -10,6 +10,8 @@ const button = "rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white d
 type Props = {
   sessionId: string; testId: string; kind: TestMechanicId; phase: LivePhase; state: AdvancedState;
   solution: string; points: number; teams: RoundTeam[]; answers: RoundResponse[]; deadline: number;
+  mode: string; duration: number | null;
+  participants: readonly { id: string; displayName: string; teamId: string | null }[];
   changePhase: (phase: LivePhase) => Promise<void>;
 };
 
@@ -17,16 +19,23 @@ async function serverAnswers(sessionId: string, testId: string): Promise<RoundRe
   const snapshot = await getDocsFromServer(query(collection(db, "sessions", sessionId, "answers"), where("testId", "==", testId)));
   return snapshot.docs.map((response) => {
     const data = response.data();
-    return { teamId: typeof data.teamId === "string" ? data.teamId : null, value: typeof data.value === "string" ? data.value : "", submittedAt: readTimestampMillis(data.submittedAt) };
+    return { teamId: typeof data.teamId === "string" ? data.teamId : null, authUid: data.authUid, value: typeof data.value === "string" ? data.value : "", submittedAt: readTimestampMillis(data.submittedAt) };
   });
 }
 
-export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solution, points, teams, answers, deadline, changePhase }: Props) {
+export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solution, points, teams, answers, deadline, duration, mode, participants, changePhase }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [potatoDeadline, setPotatoDeadline] = useState(0);
+  const [bidTeamId, setBidTeamId] = useState("");
+  const [bidText, setBidText] = useState("");
+  const individual = mode === "individual" && kind !== "hot_potato";
+  const contestants = useMemo(() => individual ? participants.map(({ id, displayName }) => ({ id, name: displayName || "Participante" })) : teams,
+    [individual, participants, teams]);
+  const identify = useCallback((entries: RoundResponse[]) => individual
+    ? entries.map((answer) => ({ ...answer, teamId: answer.authUid || null })) : entries, [individual]);
   const stateStatus = state.status;
-  const codeSolved = kind === "secret_code" && Boolean(firstCodeTeam(solution, answers));
+  const codeSolved = kind === "secret_code" && Boolean(firstCodeTeam(solution, identify(answers)));
 
   useEffect(() => {
     if (kind !== "hot_potato" || phase !== "test" || stateStatus !== "running") return;
@@ -48,12 +57,13 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
         if (kind === "hot_potato" && action === "start" && current.status === "ready") {
           const teamIds = teams.map(({ id }) => id);
           if (teamIds.length < 2) throw new Error("Se necesitan al menos dos equipos.");
-          transaction.set(potatoRef, { endsAt: Timestamp.fromMillis(Date.now() + 25_000 + Math.floor(Math.random() * 25_001)) });
+          const time = duration ?? (25_000 + Math.floor(Math.random() * 25_001));
+          transaction.set(potatoRef, { endsAt: time ? Timestamp.fromMillis(Date.now() + time) : null });
           transaction.update(sessionRef, { "activeTestData.advanced": { status: "running", teamIds, turn: 0, passed: 0, teamId: teamIds[0] } });
         } else if (kind === "hot_potato" && current.status === "running" && (action === "pass" || action === "expire")) {
           const end = readTimestampMillis((await transaction.get(potatoRef)).data()?.endsAt);
-          if (!end || !current.teamIds?.length) throw new Error("El temporizador no está disponible.");
-          if (Date.now() >= end) {
+          if (!current.teamIds?.length) throw new Error("No hay equipos en la ronda.");
+          if ((end && Date.now() >= end) || (!end && action === "expire")) {
             transaction.update(sessionRef, { "activeTestData.advanced": { ...current, status: "done" } });
           } else if (action === "pass" && current.passed === state.passed) {
             const turn = ((current.turn ?? 0) + 1) % current.teamIds.length;
@@ -62,9 +72,9 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
         } else if (kind === "auction" && action === "close" && current.status === "ready") {
           transaction.update(sessionRef, { "activeTestData.advanced.status": "closed" });
         } else if (kind === "auction" && action === "challenge" && current.status === "awarded") {
-          transaction.update(sessionRef, { "activeTestData.advanced": { ...current, status: "challenge", hits: 0, endsAt: Date.now() + AUCTION_CHALLENGE_MS } });
+          transaction.update(sessionRef, { "activeTestData.advanced": { ...current, status: "challenge", hits: 0, endsAt: duration ? Date.now() + duration : 0 } });
         } else if (kind === "auction" && current.status === "challenge") {
-          if (action === "lost" || !current.endsAt || Date.now() >= current.endsAt) {
+          if (action === "lost" || (current.endsAt && Date.now() >= current.endsAt)) {
             transaction.update(sessionRef, { "activeTestData.advanced": { ...current, status: "done", outcome: "lost" } });
           } else if (action === "count" && current.hits === state.hits) {
             const hits = (current.hits ?? 0) + 1;
@@ -74,17 +84,41 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
         }
       });
       if (kind === "auction" && action === "close") {
-        const bids = roundBids(teams, await serverAnswers(sessionId, testId));
+        const mobileBids = mode === "oral" ? [] : roundBids(contestants, identify(await serverAnswers(sessionId, testId)));
         await runTransaction(db, async (transaction) => {
           const session = (await transaction.get(sessionRef)).data();
           if (session?.activeTestId !== testId || session.activePhase !== "test" || session.activeTestData?.advanced?.status !== "closed") return;
+          const bids = mode === "oral"
+            ? [...(session.activeTestData.advanced.oralBids ?? [])].sort((a, b) => b.bid - a.bid)
+            : mobileBids;
           transaction.update(sessionRef, { "activeTestData.advanced": { status: bids.length ? "awarded" : "done", bids, teamId: bids[0]?.teamId ?? "" } });
         });
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "No se pudo actualizar la prueba.");
     } finally { setBusy(false); }
-  }, [kind, sessionId, state.hits, state.passed, teams, testId]);
+  }, [contestants, duration, identify, kind, mode, sessionId, state.hits, state.passed, teams, testId]);
+
+  async function recordBid(event: React.FormEvent) {
+    event.preventDefault();
+    const team = teams.find(({ id }) => id === bidTeamId);
+    if (!team || !/^(?:[1-9]|[12][0-9]|30)$/.test(bidText)) return;
+    const sessionRef = doc(db, "sessions", sessionId);
+    setBusy(true);
+    setError("");
+    try {
+      await runTransaction(db, async (transaction) => {
+        const session = (await transaction.get(sessionRef)).data();
+        const current: AdvancedState = session?.activeTestData?.advanced ?? {};
+        if (session?.activePhase !== "test" || session.activeTestId !== testId || current.status !== "ready") return;
+        const bids = (current.oralBids ?? []).filter(({ teamId }) => teamId !== team.id);
+        transaction.update(sessionRef, { "activeTestData.advanced.oralBids": [...bids, { teamId: team.id, name: team.name, bid: Number(bidText) }] });
+      });
+      setBidText("");
+    } catch {
+      setError("No se pudo registrar la puja.");
+    } finally { setBusy(false); }
+  }
 
   useEffect(() => {
     if (kind !== "hot_potato" || phase !== "test" || stateStatus !== "running" || !potatoDeadline) return;
@@ -100,7 +134,7 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
   }, [advance, auctionDeadline, kind, phase, stateStatus]);
 
   useEffect(() => {
-    if (kind !== "secret_code" || phase !== "test" || !deadline) return;
+    if (kind !== "secret_code" || phase !== "test" || (!deadline && !codeSolved)) return;
     const timeout = window.setTimeout(() => void changePhase("solution"), codeSolved ? 0 : Math.max(0, deadline - Date.now()) + 40);
     return () => window.clearTimeout(timeout);
   }, [changePhase, codeSolved, deadline, kind, phase]);
@@ -117,10 +151,11 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
         const session = sessionSnapshot.data();
         if (session?.activePhase !== "solution" || session.activeTestId !== testId) return;
         const current: AdvancedState = session.activeTestData?.advanced ?? {};
-        const results = current.results ?? rankAdvancedRound(kind, solution, points, teams, responses, current);
+        const results = current.results ?? rankAdvancedRound(kind, solution, points, contestants, identify(responses), current);
         if (applyPoints && !awardSnapshot.exists()) {
           for (const result of results) {
-            if (result.points) transaction.update(doc(sessionRef, "teams", result.teamId), { score: increment(result.points) });
+            const scoreTeamId = individual ? participants.find(({ id }) => id === result.teamId)?.teamId : result.teamId;
+            if (result.points && scoreTeamId) transaction.update(doc(sessionRef, "teams", scoreTeamId), { score: increment(result.points) });
           }
           transaction.set(award, { testId, results, assignedBy: session.hostId, createdAt: serverTimestamp() });
         }
@@ -129,7 +164,7 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "No se pudieron publicar los resultados.");
     } finally { setBusy(false); }
-  }, [kind, points, sessionId, solution, teams, testId]);
+  }, [contestants, identify, individual, kind, participants, points, sessionId, solution, testId]);
 
   const hasResults = Array.isArray(state.results);
   useEffect(() => {
@@ -138,16 +173,28 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
     return () => window.clearTimeout(timeout);
   }, [phase, hasResults, publish]);
 
-  const teamName = teams.find((team) => team.id === state.teamId)?.name ?? "Equipo";
+  const teamName = contestants.find((team) => team.id === state.teamId)?.name ?? (individual ? "Participante" : "Equipo");
   return (
     <div className="mt-3 space-y-3 rounded-xl bg-[#DCE9DF] p-3 text-sm text-[#173F32]">
       {phase === "test" && kind === "auction" && <>
         {(stateStatus === "ready" || stateStatus === "closed") && <>
-          <p className="font-bold">{answers.length} pujas recibidas de {teams.length} equipos</p>
+          <p className="font-bold">{mode === "oral" ? state.oralBids?.length ?? 0 : answers.length} pujas recibidas</p>
+          {mode === "oral" && stateStatus === "ready" && <form onSubmit={recordBid} className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 font-bold">Equipo
+              <select value={bidTeamId} onChange={(event) => setBidTeamId(event.target.value)} className="rounded-lg bg-white p-2">
+                <option value="">Elige un equipo</option>
+                {teams.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 font-bold">Puja
+              <input value={bidText} onChange={(event) => setBidText(event.target.value)} type="number" min={1} max={30} className="w-20 rounded-lg bg-white p-2" />
+            </label>
+            <button type="submit" className={button} disabled={busy || !bidTeamId || !bidText}>Registrar puja oral</button>
+          </form>}
           <button type="button" className={button} disabled={busy} onClick={() => void advance("close")}>{stateStatus === "closed" ? "Reintentar adjudicación" : "Cerrar pujas y adjudicar"}</button>
         </>}
         {(stateStatus === "awarded" || stateStatus === "challenge") && <p className="font-bold">{teamName} · {state.bids?.[0]?.bid} respuestas válidas</p>}
-        {stateStatus === "awarded" && <button type="button" className={button} disabled={busy} onClick={() => void advance("challenge")}>Iniciar los 30 segundos</button>}
+        {stateStatus === "awarded" && <button type="button" className={button} disabled={busy} onClick={() => void advance("challenge")}>Iniciar reto</button>}
         {stateStatus === "challenge" && <>
           <TurnCountdown endsAt={state.endsAt ?? 0} />
           <div className="flex flex-wrap gap-2">
@@ -163,6 +210,7 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
         {stateStatus === "running" && <>
           <p className="font-bold">Tiene la patata {teamName}</p>
           <button type="button" className={button} disabled={busy} onClick={() => void advance("pass")}>Respuesta válida · Pasar la patata</button>
+          {duration === 0 && <button type="button" className={button} disabled={busy} onClick={() => void advance("expire")}>Terminar ronda</button>}
         </>}
         {stateStatus === "done" && <p className="font-bold">¡Le ha explotado a {teamName}! Abre Solución.</p>}
       </>}

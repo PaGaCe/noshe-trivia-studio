@@ -1,19 +1,20 @@
 import { doc, runTransaction, Timestamp } from "firebase/firestore";
 import { useState } from "react";
 import { db } from "@/lib/firebase";
-import { DRAWING_TURN_MS, readPerformanceRound, type PerformanceRound } from "@/lib/rounds";
+import { readPerformanceRound, type PerformanceRound } from "@/lib/rounds";
 import { TurnCountdown } from "./PerformanceStage";
 
 type Props = {
   sessionId: string;
   testId: string;
   round: PerformanceRound;
+  duration: number;
   prompts: string[];
   teams: { id: string; name: string }[];
   participants: { id: string; teamId: string | null; displayName: string; connected: boolean }[];
 };
 
-export function PerformanceControls({ sessionId, testId, round, prompts, teams, participants }: Props) {
+export function PerformanceControls({ sessionId, testId, round, duration, prompts, teams, participants }: Props) {
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,7 +46,7 @@ export function PerformanceControls({ sessionId, testId, round, prompts, teams, 
         if (confirmed.turn || !team || !performer || !prompt || confirmed.teamIds[confirmed.completed] !== team.id) {
           throw new Error("Selecciona a la persona que actuará y comprueba la consigna del equipo.");
         }
-        const endsAt = Timestamp.fromMillis(Date.now() + DRAWING_TURN_MS);
+        const endsAt = duration ? Timestamp.fromMillis(Date.now() + duration) : null;
         transaction.set(doc(sessionRef, "performancePrompts", turnId), { text: prompt });
         transaction.update(sessionRef, {
           "activeTestData.performance.turn": {
@@ -81,7 +82,7 @@ export function PerformanceControls({ sessionId, testId, round, prompts, teams, 
             </select>
           </label>
           {!members.length && <p>Espera a que se conecte un participante del equipo.</p>}
-          <button type="button" disabled={busy || !performer} onClick={() => void changeTurn("start")} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Empezar turno de 1 minuto</button>
+          <button type="button" disabled={busy || !performer} onClick={() => void changeTurn("start")} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Empezar turno</button>
         </>
       ) : <p className="font-bold">Turnos completados: {round.completed}/{round.teamIds.length}.</p>}
       {error && <p role="alert" className="font-bold text-[#9B4E3D]">{error}</p>}

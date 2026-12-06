@@ -5,7 +5,7 @@ export const CODE_MS = 90_000;
 export const AUCTION_CHALLENGE_MS = 30_000;
 
 export type RoundTeam = { id: string; name: string };
-export type RoundResponse = { teamId: string | null; value: string; submittedAt: number };
+export type RoundResponse = { teamId: string | null; authUid?: string; value: string; submittedAt: number };
 export type MapPoint = { lat: number; lng: number };
 export type RoundResult = { teamId: string; name: string; points: number; detail: string; point?: MapPoint };
 export type AdvancedState = {
@@ -20,6 +20,7 @@ export type AdvancedState = {
   outcome?: "won" | "lost";
   results?: RoundResult[];
   scored?: boolean;
+  oralBids?: { teamId: string; name: string; bid: number }[];
 };
 
 type AdvancedContent = { mechanicId: TestMechanicId; content: string; solution: string; mediaUrl: string; mediaType: string };
@@ -83,11 +84,12 @@ export function distanceLabel(meters: number) {
 }
 
 export function roundBids(teams: RoundTeam[], responses: RoundResponse[]) {
-  return responses.flatMap((response) => {
+  const bids = responses.flatMap((response) => {
     const team = teams.find((item) => item.id === response.teamId);
     return team && /^(?:[1-9]|[12][0-9]|30)$/.test(response.value)
       ? [{ teamId: team.id, name: team.name, bid: Number(response.value), submittedAt: response.submittedAt }] : [];
-  }).sort((a, b) => b.bid - a.bid || a.submittedAt - b.submittedAt || a.teamId.localeCompare(b.teamId))
+  }).sort((a, b) => b.bid - a.bid || a.submittedAt - b.submittedAt || a.teamId.localeCompare(b.teamId));
+  return bids.filter((bid, index) => bids.findIndex(({ teamId }) => teamId === bid.teamId) === index)
     .map(({ teamId, name, bid }) => ({ teamId, name, bid }));
 }
 
@@ -175,7 +177,7 @@ export function projectAdvancedRound(test: AdvancedContent, phase: LivePhase) {
   const play = phase === "test";
   const reveal = phase === "solution";
   let content = play || reveal ? test.content : "";
-  if (test.mechanicId === "connections") content = play || reveal ? JSON.stringify(connectionBoard(test.solution).map(({ word }) => word)) : "";
+  if (test.mechanicId === "connections") content = phase !== "introduction" ? JSON.stringify(connectionBoard(test.solution).map(({ word }) => word)) : "";
   return {
     content: test.mechanicId === "geo_pin" && !reveal ? "" : content,
     ...(reveal ? { solution: test.solution } : {}),
@@ -191,4 +193,9 @@ export function readConnectionBoard(content: string): string[] {
   } catch {
     return [];
   }
+}
+
+export function formatConnectionAnswer(board: string[], answer: string) {
+  if (board.length !== 16 || !/^([0-9a-f]{4}-){3}[0-9a-f]{4}$/.test(answer)) return "Agrupación incompleta";
+  return answer.split("-").map((group) => Array.from(group, (digit) => board[parseInt(digit, 16)]).join(", ")).join(" · ");
 }

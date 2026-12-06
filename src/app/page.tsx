@@ -55,7 +55,7 @@ import { DEFAULT_AMBIENCE, DEFAULT_DESIGN, readAmbienceSettings, readDesignSetti
 import { readContestStatus, readContestSubtitle } from "@/lib/contest-opening";
 import { auth, db } from "@/lib/firebase";
 import { listStudioMedia, uploadStudioMedia, type UploadMedia } from "@/lib/studio-media";
-import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
+import { defaultRoundDuration, parseRoundDuration, roundParticipation } from "@/lib/rounds";
 import {
   isAltoElLapizTest,
   isCinemaTest,
@@ -123,7 +123,7 @@ function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrde
     logoMysteryImageName: data.logoMysteryImageName || "",
     logoSolutionImageUrl: data.logoSolutionImageUrl || "",
     logoSolutionImageName: data.logoSolutionImageName || "",
-    participationMode: readTestParticipationMode(data.participationMode) || undefined,
+    participationMode: data.participationMode === "inherit" ? "inherit" : readTestParticipationMode(data.participationMode) || undefined,
     presentation: readTestPresentation(data.presentation, mechanicTitle, mechanicId),
     libraryId: typeof data.libraryId === "number" ? data.libraryId : undefined,
     ...(isOrderingTest(mechanicTitle, mechanicId) ? { orderingItems: readOrderingItems(data.orderingItems) } : {}),
@@ -368,16 +368,15 @@ export default function HomePage() {
       return false;
     }
 
-    const durationText = editingTestMechanicId === "number" ? "2.5" : isPerformanceRound(editingTestMechanicId) ? "" : editingTestDuration.trim();
-    const duration = Number(durationText);
+    const durationText = editingTestDuration.trim().replace(",", ".");
     const points = Number(editingTestPoints);
 
     if (!editingTestName.trim()) {
       setAuthError("La prueba necesita un nombre.");
       return false;
     }
-    if (durationText && (!Number.isFinite(duration) || duration < 1)) {
-      setAuthError("La duración debe estar vacía o ser de al menos 1 minuto.");
+    if (durationText && parseRoundDuration(durationText) === null) {
+      setAuthError("La duración debe estar vacía, ser 0 o equivaler al menos a 1 segundo.");
       return false;
     }
     if (!editingTestPoints || !Number.isSafeInteger(points) || points < 1) {
@@ -403,7 +402,7 @@ export default function HomePage() {
       type: editingTestType.trim(),
       mechanicId: editingTestMechanicId,
       description: editingTestDescription.trim(),
-      duration: durationText,
+      duration: durationText || (defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
       points,
       content: editingTestContent,
       solution: editingTestSolution,
@@ -438,7 +437,7 @@ export default function HomePage() {
       logoMysteryImageName: editingLogoMysteryImageName,
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
-      participationMode: fixedRoundParticipation(editingTestMechanicId) || editingTestParticipationMode || undefined,
+      participationMode: editingTestParticipationMode || "inherit",
       presentation: editingPresentation,
       ...(isOrderingTest(mechanicTitle, editingTestMechanicId)
         ? { orderingItems: editingOrderingItems }
@@ -859,7 +858,8 @@ export default function HomePage() {
             test.type,
     );
     setEditingTestDescription(test.description);
-    setEditingTestDuration(test.duration);
+    const defaultDuration = defaultRoundDuration(mechanicId);
+    setEditingTestDuration(test.duration || (defaultDuration ? String(defaultDuration / 60_000) : ""));
     setEditingTestPoints(String(test.points));
     setEditingTestContent(
       isImageGuessTest(mechanicTitle, mechanicId) && !test.content.trim()
@@ -867,7 +867,7 @@ export default function HomePage() {
         : test.content,
     );
     setEditingTestSolution(test.solution);
-    setEditingTestParticipationMode(test.participationMode || "");
+    setEditingTestParticipationMode(roundParticipation(mechanicId, test.participationMode));
     setEditingPresentation(readTestPresentation(test.presentation, mechanicTitle, mechanicId));
     setEditingTestMediaUrl(test.mediaUrl || "");
     setEditingTestMediaName(test.mediaName || "");
@@ -924,6 +924,10 @@ export default function HomePage() {
     if (contestSaving || sessionBusy || mediaUploads > 0 || !settingsReady) return false;
 
     setAuthError("");
+    if (!appearanceOnly && pilotSettings.duration.trim() && parseRoundDuration(pilotSettings.duration) === null) {
+      setAuthError("La duración de la piloto debe estar vacía, ser 0 o equivaler al menos a 1 segundo.");
+      return false;
+    }
     if (!appearanceOnly && (!pilotSettings.question.trim() || Object.values(pilotSettings.answers).some((answer) => !answer.trim()))) {
       setAuthError("Completa la pregunta y las cuatro opciones de la prueba piloto antes de guardar.");
       return false;

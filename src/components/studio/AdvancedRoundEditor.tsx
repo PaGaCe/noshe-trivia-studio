@@ -41,7 +41,7 @@ export function AdvancedRoundEditor({ kind, content, solution, setContent, setSo
     <label className="block text-sm font-bold">Código correcto en orden
       <input inputMode="numeric" maxLength={4} value={solution} onChange={(event) => setSolution(event.target.value.replace(/\D/g, ""))} placeholder="0042" className={field} />
     </label>
-    <p className="text-xs">Los equipos tienen 90 segundos y cinco intentos.</p>
+    <p className="text-xs">Hay cinco intentos. El tiempo y la modalidad se configuran en General.</p>
   </div>;
   if (kind === "geo_pin") return <div className="space-y-3">
     <label className="block text-sm font-bold">Nombre del lugar (opcional, se muestra al resolver)
@@ -65,7 +65,7 @@ export function AdvancedRoundEditor({ kind, content, solution, setContent, setSo
         placeholder={kind === "taboo" ? "Paraguas | lluvia | mojarse | tormenta" : "Países que empiezan por M"} />
     </label>
     <p className="text-xs">{kind === "taboo" ? "Una tarjeta por equipo. Escribe la palabra que se debe adivinar y las palabras prohibidas, separadas por |."
-      : kind === "auction" ? "Los equipos pujan desde el móvil. El que gane tendrá 30 segundos para cumplir su puja. Si falla, pierde los puntos de la prueba."
-        : "Las respuestas se dan en voz alta. El presentador valida y pasa la patata. El temporizador oculto dura entre 25 y 50 segundos."}</p>
+      : kind === "auction" ? "Quien gane la puja debe cumplirla en el tiempo configurado. Si falla, pierde los puntos de la prueba."
+        : "El presentador valida cada respuesta y pasa la patata. La duración del temporizador oculto se configura en General."}</p>
   </div>;
 }

@@ -46,7 +46,7 @@ export type Test = {
   logoMysteryImageName?: string;
   logoSolutionImageUrl?: string;
   logoSolutionImageName?: string;
-  participationMode?: ParticipationMode;
+  participationMode?: ParticipationMode | "inherit";
   presentation?: PresentationSettings;
   orderingItems?: OrderingVideo[];
   cinemaItems?: CinemaClip[];

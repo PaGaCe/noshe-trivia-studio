@@ -46,7 +46,7 @@ service cloud.firestore {
     function isCurrentPerformer(sessionId, turnId) {
       let turn = currentPerformanceTurn(sessionId);
       return signedIn() && turn is map && turn.id == turnId
-        && turn.performerUid == request.auth.uid && request.time < turn.endsAt
+        && turn.performerUid == request.auth.uid && (turn.endsAt == null || request.time < turn.endsAt)
         && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
         && get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId == turn.teamId;
     }
@@ -58,7 +58,7 @@ service cloud.firestore {
         && answer.roundKind == kind && answer.submittedAt == request.time && answer.reviewed == false
         && answer.participantName is string && answer.participantName.size() <= 160
         && (
-          (kind == 'secret_code' && active.answerDeadline is timestamp && answer.attempt in ['0', '1', '2', '3', '4']
+          (kind == 'secret_code' && answer.attempt in ['0', '1', '2', '3', '4']
             && answerId == singleAnswerId + '_code_' + answer.attempt && answer.value.matches('[0-9]{4}'))
           || (answerId == singleAnswerId && !answer.keys().hasAny(['attempt']) && (
             (kind == 'auction' && active.advanced.status == 'ready' && answer.value.matches('([1-9]|[12][0-9]|30)'))
@@ -76,8 +76,28 @@ service cloud.firestore {
         && active.get('mechanicId', '') in ['auction', 'connections', 'secret_code', 'hidden_ad', 'geo_pin']
         && resource.data.testId == session.activeTestId
         && resource.data.roundKind == active.mechanicId
-        && resource.data.teamId is string
-        && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(resource.data.teamId)).data.captainUid == request.auth.uid;
+        && (
+          (activeParticipationMode(sessionId) == 'individual' && resource.data.authUid == request.auth.uid)
+          || (activeParticipationMode(sessionId) == 'team' && resource.data.teamId is string
+            && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(resource.data.teamId)).data.captainUid == request.auth.uid)
+        );
+    }
+
+    function turnAnswerIsValid(sessionId, answerId, kind, ownerId) {
+      let active = sessionDocument(sessionId).get('activeTestData', {});
+      let answer = request.resource.data;
+      let turn = active.get('performance', {}).get('turn', null);
+      let potato = active.get('advanced', {});
+      return answer.value.size() <= 500 && answer.get('turnId', '') != ''
+        && answerId == answer.testId + '_t' + answer.turnId + '_' + ownerId
+        && (
+          (kind == 'hot_potato' && potato.status == 'running' && answer.teamId == potato.teamId
+            && answer.turnId == string(potato.get('passed', 0))
+            && (get(/databases/$(database)/documents/sessions/$(sessionId)/scores/$( 'potato-' + answer.testId )).data.endsAt == null
+              || request.time < get(/databases/$(database)/documents/sessions/$(sessionId)/scores/$( 'potato-' + answer.testId )).data.endsAt))
+          || (kind != 'hot_potato' && turn is map && answer.turnId == turn.id && answer.teamId == turn.teamId
+            && request.auth.uid != turn.performerUid && (turn.endsAt == null || request.time < turn.endsAt))
+        );
     }
 
     function roundAnswerIsValid(sessionId, answerId) {
@@ -86,21 +106,42 @@ service cloud.firestore {
       let answer = request.resource.data;
       let deadline = active.get('answerDeadline', null);
       let teamMode = activeParticipationMode(sessionId) == 'team';
-      let singleAnswerId = answer.testId + '_' + (teamMode ? answer.teamId : request.auth.uid);
+      let ownerId = teamMode ? answer.teamId : request.auth.uid;
+      let singleAnswerId = answer.testId + '_' + ownerId;
       return answer.value is string && answer.value.size() > 0
         && (deadline == null || request.time < deadline)
         && (
-          (kind in ['auction', 'connections', 'secret_code', 'hidden_ad', 'geo_pin'] && teamMode && answer.teamId is string
+          (kind in ['auction', 'connections', 'secret_code', 'hidden_ad', 'geo_pin']
             && advancedAnswerIsValid(sessionId, answerId, kind, singleAnswerId))
-          || (kind == 'multiple_choice' && teamMode && answer.teamId is string
-            && answerId == singleAnswerId && answer.value in ['A', 'B', 'C', 'D'])
-          || (kind == 'number' && deadline is timestamp && answerId == singleAnswerId
+          || (kind == 'multiple_choice' && answerId == singleAnswerId && answer.value in ['A', 'B', 'C', 'D'])
+          || (kind == 'number' && answerId == singleAnswerId
             && answer.value.size() <= 32 && answer.value.matches('[+-]?([0-9]+([.,][0-9]+)?|[.,][0-9]+)'))
           || (kind == 'riddle' && answerId == singleAnswerId && answer.value.size() <= 500)
-          || (kind == 'top_ten' && teamMode && answer.teamId is string && answer.value.size() <= 100)
-          || (kind == 'silhouette' && teamMode && answer.teamId is string && answer.value.size() <= 500
+          || (kind == 'top_ten' && answer.value.size() <= 100)
+          || (kind == 'silhouette' && answer.value.size() <= 500
             && answer.clueIndex == active.pasitoClueIndex
-            && answerId == answer.testId + '_p' + active.pasitoClueId + '_' + answer.teamId)
+            && answerId == answer.testId + '_p' + active.pasitoClueId + '_' + ownerId)
+          || (kind in ['drawing', 'mime', 'taboo', 'hot_potato'] && turnAnswerIsValid(sessionId, answerId, kind, ownerId))
+        );
+    }
+
+    function classicAnswerIsValid(sessionId, answerId) {
+      let active = sessionDocument(sessionId).get('activeTestData', {});
+      let answer = request.resource.data;
+      let deadline = active.get('answerDeadline', null);
+      let ownerId = activeParticipationMode(sessionId) == 'team' ? answer.teamId : request.auth.uid;
+      return answer.value is string && answer.value.size() > 0
+        && (deadline == null || request.time < deadline)
+        && (
+          (active.get('isMobilePilot', false) == true && answer.value in ['A', 'B', 'C', 'D']
+            && answerId == answer.testId + '_' + ownerId)
+          || (active.get('isMobilePilot', false) != true && active.get('isLaLista', false) == true)
+          || (active.get('isPasitoAPasito', false) == true
+            && answer.clueIndex == active.get('pasitoClueIndex', 0)
+            && answerId == answer.testId + '_p' + active.get('pasitoClueId', '0') + '_' + ownerId)
+          || (active.get('isMobilePilot', false) != true && active.get('isLaLista', false) != true
+            && active.get('isPasitoAPasito', false) != true
+            && answerId == answer.testId + '_' + ownerId)
         );
     }
 
@@ -192,6 +233,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
         && request.resource.data.teamId
           == get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId
+        && activeParticipationMode(sessionId) in ['team', 'individual']
         && (
           activeParticipationMode(sessionId) != 'team'
           || (
@@ -203,50 +245,7 @@ service cloud.firestore {
         && (
           sessionDocument(sessionId).get('activeTestData', {}).get('mechanicId', '') in ['multiple_choice', 'number', 'riddle', 'top_ten', 'silhouette', 'drawing', 'mime', 'taboo', 'auction', 'hot_potato', 'connections', 'secret_code', 'hidden_ad', 'geo_pin']
             ? roundAnswerIsValid(sessionId, answerId)
-            : (
-          (
-            sessionDocument(sessionId).get('activeTestData', {}).get('isMobilePilot', false) == true
-            && request.resource.data.teamId != null
-            && request.resource.data.value in ['A', 'B', 'C', 'D']
-            && answerId == request.resource.data.testId + '_' + request.resource.data.teamId
-            && exists(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId))
-            && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId)).data.captainUid == request.auth.uid
-          )
-          || (
-            sessionDocument(sessionId).get('activeTestData', {}).get('isMobilePilot', false) != true
-            && sessionDocument(sessionId).get('activeTestData', {}).get('isAltoElLapiz', false) == true
-            && request.resource.data.value is string
-            && answerId == request.resource.data.testId + '_' + request.auth.uid
-          )
-          || (
-            sessionDocument(sessionId).get('activeTestData', {}).get('isLaLista', false) == true
-            && request.resource.data.value is string
-            && request.resource.data.teamId != null
-            && exists(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId))
-            && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId)).data.captainUid == request.auth.uid
-            && request.time < sessionDocument(sessionId).get('activeTestData', {}).get('answerDeadline', request.time)
-          )
-          || (
-            sessionDocument(sessionId).get('activeTestData', {}).get('isPasitoAPasito', false) == true
-            && request.resource.data.value is string
-            && request.resource.data.teamId != null
-            && request.resource.data.clueIndex == sessionDocument(sessionId).get('activeTestData', {}).get('pasitoClueIndex', 0)
-            && answerId == request.resource.data.testId + '_p' + sessionDocument(sessionId).get('activeTestData', {}).get('pasitoClueId', '0') + '_' + request.resource.data.teamId
-          )
-          || (
-            sessionDocument(sessionId).get('activeTestData', {}).get('isMobilePilot', false) != true
-            && sessionDocument(sessionId).get('activeTestData', {}).get('isAltoElLapiz', false) != true
-            && sessionDocument(sessionId).get('activeTestData', {}).get('isLaLista', false) != true
-            && sessionDocument(sessionId).get('activeTestData', {}).get('isPasitoAPasito', false) != true
-            && (
-              (
-                activeParticipationMode(sessionId) != 'team'
-                || (request.resource.data.teamId != null
-                  && answerId == request.resource.data.testId + '_' + request.resource.data.teamId)
-              )
-            )
-          )
-          )
+            : classicAnswerIsValid(sessionId, answerId)
         );
       allow update, delete: if signedIn()
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;

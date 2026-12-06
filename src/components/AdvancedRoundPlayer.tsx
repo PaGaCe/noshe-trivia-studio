@@ -8,9 +8,9 @@ import { TriviaMap } from "./TriviaMap";
 
 const button = "rounded-xl bg-[var(--look-primary,#173F32)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary,white)] disabled:opacity-40";
 
-export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, userId, displayName, captain, expired, state }: {
-  sessionId: string; testId: string; kind: TestMechanicId; content: string; teamId: string; userId: string;
-  displayName: string; captain: boolean; expired: boolean; state: AdvancedState;
+export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, userId, displayName, captain, mode, expired, state }: {
+  sessionId: string; testId: string; kind: TestMechanicId; content: string; teamId: string | null; userId: string;
+  displayName: string; captain: boolean; mode: string; expired: boolean; state: AdvancedState;
 }) {
   const [submitted, setSubmitted] = useState<{ value: string; attempt: string }[]>([]);
   const [ready, setReady] = useState(false);
@@ -24,21 +24,25 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
   const auction = kind === "auction";
   const map = kind === "geo_pin";
   const connections = kind === "connections";
+  const individual = mode === "individual";
+  const oral = mode === "oral";
+  const canAnswer = !oral && (individual ? Boolean(userId) : Boolean(captain && teamId));
+  const responseId = individual ? userId : teamId;
   const active = kind !== "hot_potato" && (!auction || state.status === "ready");
   const nextAttempt = CODE_ATTEMPTS.find((slot) => !submitted.some(({ attempt }) => attempt === slot));
   const finished = code ? nextAttempt === undefined : submitted.length > 0;
-  const disabled = !captain || !ready || !active || expired || finished || busy;
+  const disabled = !canAnswer || !ready || !active || expired || finished || busy;
   const finalPoint = submitted[0] && map ? readMapPoint(submitted[0].value) : null;
 
   useEffect(() => {
-    if (!captain || !userId || !teamId || !active) return;
+    if (!canAnswer || !responseId || !active) return;
     return onSnapshot(query(collection(db, "sessions", sessionId, "answers"),
-      where("testId", "==", testId), where("teamId", "==", teamId), where("roundKind", "==", kind)),
+      where("testId", "==", testId), where(individual ? "authUid" : "teamId", "==", responseId), where("roundKind", "==", kind)),
     (snapshot) => {
       setSubmitted(snapshot.docs.map((response) => ({ value: String(response.data().value ?? ""), attempt: String(response.data().attempt ?? "") })));
       setReady(true);
-    }, () => setError("No se pudieron cargar las respuestas de tu equipo."));
-  }, [active, captain, kind, sessionId, teamId, testId, userId]);
+    }, () => setError("No se pudieron cargar las respuestas."));
+  }, [active, canAnswer, individual, kind, responseId, sessionId, testId]);
 
   function select(index: number) {
     setSelected((previous) => previous.includes(index) ? previous.filter((item) => item !== index) : previous.length < 4 ? [...previous, index] : previous);
@@ -53,7 +57,7 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
     setBusy(true);
     setError("");
     try {
-      const key = testId + "_" + teamId + (code ? "_code_" + nextAttempt : "");
+      const key = testId + "_" + responseId + (code ? "_code_" + nextAttempt : "");
       await setDoc(doc(db, "sessions", sessionId, "answers", key), {
         testId, teamId, authUid: userId, participantName: displayName,
         roundKind: kind, value, submittedAt: serverTimestamp(), reviewed: false,
@@ -68,17 +72,20 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
   if (kind === "hot_potato") return <div className="mt-4 rounded-2xl bg-[#F6EEDC] p-4 text-center">
     <strong>{content}</strong>
     <p className="mt-2 text-sm">{state.status === "done" ? state.teamId === teamId ? "¡Os ha explotado la patata!" : "La patata ha explotado." :
-      state.status === "running" && state.teamId === teamId ? "¡Tenéis la patata! Decid una respuesta en voz alta." : "Mira la TV para seguir el turno."}</p>
+      state.status === "running" && state.teamId === teamId ? "¡Tenéis la patata!" : "Mira la TV para seguir el turno."}</p>
   </div>;
+  if (oral) return <p className="mt-4 rounded-xl bg-white/70 p-3 text-sm font-bold">
+    {auction && active ? "Dile tu puja al presentador." : "Responded en voz alta. El presentador dirige la prueba."}
+  </p>;
 
   const board = connections ? readConnectionBoard(content) : [];
   return <form onSubmit={send} className="mt-4 space-y-3">
     {auction && <>
       <p className="rounded-xl bg-white/70 p-3 text-sm font-bold">{content}</p>
-      {active ? <label className="block text-sm font-bold">¿Cuántas respuestas podéis dar en 30 segundos?
+      {active ? <label className="block text-sm font-bold">¿Cuántas respuestas puedes dar durante el reto?
         <input type="number" min={1} max={30} step={1} inputMode="numeric" disabled={disabled} value={answer}
           onChange={(event) => setAnswer(event.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3" />
-      </label> : <p className="font-bold">{state.teamId === teamId ? "¡Os han adjudicado la puja! Responded en voz alta." : "Pujas cerradas. Sigue la ronda en la TV."}</p>}
+      </label> : <p className="font-bold">{state.teamId === responseId ? "¡Puja adjudicada! Responde en voz alta durante el reto." : "Pujas cerradas. Sigue la ronda en la TV."}</p>}
     </>}
     {map && <>
       <p className="text-sm font-bold">Mira la foto en la TV. Acerca el mapa y marca el lugar.</p>
@@ -109,7 +116,7 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
     {kind === "hidden_ad" && <label className="block text-sm font-bold">¿Qué se anunciaba en el vídeo de la TV?
       <input disabled={disabled} maxLength={160} value={answer} onChange={(event) => setAnswer(event.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3" />
     </label>}
-    {!captain ? <p className="text-sm">El anfitrión de tu equipo envía la respuesta.</p> : active && <>
+    {!canAnswer ? <p className="text-sm">El anfitrión de tu equipo envía la respuesta.</p> : active && <>
       <button type="submit" className={button + " flex w-full items-center justify-center gap-2"} disabled={disabled || (map ? !point : connections ? groups.length !== 4 : code ? answer.length !== 4 : !answer.trim())}>
         {map && <MapPin size={16} />}{finished ? code ? "Intentos agotados" : "Respuesta enviada" : expired ? "Tiempo terminado" : busy ? "Enviando…" : map ? "Confirmar ubicación" : auction ? "Confirmar puja" : code ? "Probar código" : "Enviar respuesta"}
       </button>

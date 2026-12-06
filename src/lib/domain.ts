@@ -150,7 +150,10 @@ export const MOBILE_PILOT_OPTIONS = ["A", "B", "C", "D"] as const;
 
 export type MobilePilotOption = (typeof MOBILE_PILOT_OPTIONS)[number];
 
-export type PilotSettings = { question: string; answers: MultipleChoiceAnswers; correctOption: MobilePilotOption };
+export type PilotSettings = {
+  question: string; answers: MultipleChoiceAnswers; correctOption: MobilePilotOption;
+  duration: string; participationMode: ParticipationMode;
+};
 export function readPilotSettings(value: unknown): PilotSettings {
   const data = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const answers = readMultipleChoiceAnswers(data.answers);
@@ -158,6 +161,8 @@ export function readPilotSettings(value: unknown): PilotSettings {
     question: typeof data.question === "string" && data.question.trim() ? data.question : MOBILE_PILOT_QUESTION,
     answers: { A: answers.A || "A", B: answers.B || "B", C: answers.C || "C", D: answers.D || "D" },
     correctOption: isMobilePilotOption(data.correctOption) ? data.correctOption : "B",
+    duration: typeof data.duration === "string" ? data.duration : "",
+    participationMode: data.participationMode === "individual" || data.participationMode === "oral" ? data.participationMode : "team",
   };
 }
 

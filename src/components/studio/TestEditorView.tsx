@@ -7,7 +7,7 @@ import { getPresentationScene, isPresentationScene } from "@/lib/presentation-sc
 import { initialTests, readMechanicTitle } from "./data";
 import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
 import { isAdvancedRound } from "@/lib/advanced-rounds";
-import { fixedRoundParticipation, isPerformanceRound } from "@/lib/rounds";
+import { isPerformanceRound } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
 import { MediaField } from "./MediaField";
 import { useState } from "react";
@@ -310,7 +310,6 @@ export function TestEditorView({
   const mathRound = editingTestMechanicId === "number";
   const silhouette = editingTestMechanicId === "silhouette";
   const topTen = editingTestMechanicId === "top_ten";
-  const fixedParticipation = fixedRoundParticipation(editingTestMechanicId);
   const alPieDeLaLetra = isAlPieDeLaLetraTest(mechanicTitle);
   const whatNext = isWhatNextTest(mechanicTitle);
   const chainWords = readWordChainWords(editingTestContent);
@@ -531,38 +530,18 @@ export function TestEditorView({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-bold">
-              {laLista
-                ? "Duración de la ronda (minutos, opcional)"
-                : "Duración (minutos, opcional)"}
+            <label className="block text-sm font-bold">
+              {performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (minutos)
+              <input type="number" min="0" step="any" value={editingTestDuration}
+                placeholder={editingTestMechanicId === "hot_potato" ? "Aleatoria de 25 a 50 segundos" : "Sin límite de tiempo"}
+                onChange={(event) => onEditingTestDurationChange(event.target.value)}
+                className="mt-2 w-full rounded-xl border p-3 text-sm" />
             </label>
-            {performance || mathRound || ["secret_code", "auction", "hot_potato"].includes(editingTestMechanicId) ? (
-              <p className="rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
-                {performance ? "1 minuto por equipo." : mathRound ? "2 minutos y 30 segundos, sin calculadora." :
-                  editingTestMechanicId === "secret_code" ? "90 segundos." : editingTestMechanicId === "auction" ? "30 segundos desde que se inicia el reto." : "Cuenta atrás oculta de 25 a 50 segundos."}
-              </p>
-            ) : altoElLapiz ? (
-              <p className="rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
-                Sin límite de tiempo: cada participante envía una respuesta.
-              </p>
-            ) : (
-              <input
-                type="number"
-                min="1"
-                step="any"
-                value={editingTestDuration}
-                placeholder="Sin límite de tiempo"
-                onChange={(event) =>
-                  onEditingTestDurationChange(event.target.value)
-                }
-                className="w-full rounded-xl border p-3 text-sm"
-              />
-            )}
-            {!altoElLapiz && !performance && !mathRound && !["secret_code", "auction", "hot_potato"].includes(editingTestMechanicId) && (
-              <p className="mt-1 text-xs text-[#829487]">
-                Si lo dejas vacío, la prueba no tendrá cuenta atrás.
-              </p>
-            )}
+            <p className="mt-1 text-xs text-[#50665A]">
+              {editingTestMechanicId === "hot_potato"
+                ? "Vacío para un tiempo aleatorio. Escribe 0 para terminar la ronda manualmente."
+                : "Admite decimales. Por ejemplo, 0,5 equivale a 30 segundos. Vacío o 0 para jugar sin límite."}
+            </p>
           </div>
 
           <div>
@@ -591,75 +570,37 @@ export function TestEditorView({
               Esta prueba puede usar su propia modalidad. Si eliges «Según el
               concurso», se aplicará la configuración general de Participantes.
             </p>
-            {fixedParticipation ? (
-              <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-bold text-[#37664B]">
-                {fixedParticipation === "oral"
-                  ? "Por turnos. Una persona actúa y su equipo responde en voz alta."
-                  : "Por equipos. El anfitrión del equipo envía las respuestas desde el móvil."}
-              </p>
-            ) : isImageGuessTest(mechanicTitle, editingTestMechanicId) || orderingTest || altoElLapiz || laLista || whatNext || anagram || cinemaTest || milOjos || pasitoAPasito || elPrecioJusto || laUnion ? (
-              <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
-                {orderingTest
-                  ? "👥 Por equipos — cada equipo ordena las cinco letras antes de revelar la combinación correcta."
-                  : altoElLapiz
-                    ? "👤 Individual — cada concursante envía una respuesta. El presentador valida y puntúa."
-                  : laLista
-                    ? "👥 Por equipos — solo el anfitrión envía palabras durante un minuto."
-                  : pasitoAPasito
-                    ? "👥 Por equipos — el anfitrión responde por el equipo en cada pista."
-                  : elPrecioJusto
-                    ? "👥 Por equipos — una estimación por equipo, enviada por el anfitrión. Los empates comparten la victoria."
-                  : laUnion
-                    ? "👥 Por equipos — cada equipo relaciona los números con las letras desde el móvil."
-                  : milOjos
-                    ? "👥 Por equipos — una respuesta por equipo a cada pregunta del vídeo."
-                  : whatNext
-                      ? "👥 Por equipos — cada equipo elige una opción desde el móvil."
-                        : cinemaTest
-                          ? "👥 Por equipos — cada equipo identifica los siete títulos desde el móvil."
-                          : anagram
-                            ? "👥 Por equipos — el presentador revisa las palabras y asigna los puntos."
-                            : "👥 Por equipos — cada grupo responde antes de revelar la imagen y la solución."}
-              </p>
-            ) : (
-              <>
-                {wordChain && (
-                  <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-sm font-black text-[#37664B]">
-                    💬 Cada respuesta debe ser una sola palabra.
-                  </p>
-                )}
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {testParticipationOptions.map((option) => (
-                    <button
-                      key={option.value || "inherit"}
-                      type="button"
-                      onClick={() =>
-                        onEditingTestParticipationModeChange(option.value)
-                      }
-                      className={`rounded-xl border p-3 text-left transition ${
-                        editingTestParticipationMode === option.value
-                          ? "border-[#173F32] bg-[#173F32] text-white"
-                          : "border-[#173F32]/10 bg-white/70 hover:bg-white"
-                      }`}
-                    >
-                      <span className="text-xl">{option.icon}</span>
-                      <span className="mt-2 block text-sm font-black">
-                        {option.label}
-                      </span>
-                      <span
-                        className={`mt-1 block text-xs leading-relaxed ${
-                          editingTestParticipationMode === option.value
-                            ? "text-[#D7E1D8]"
-                            : "text-[#829487]"
-                        }`}
-                      >
-                        {option.description}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {testParticipationOptions.map((option) => (
+                <button
+                  key={option.value || "inherit"}
+                  type="button"
+                  aria-pressed={editingTestParticipationMode === option.value}
+                  onClick={() =>
+                    onEditingTestParticipationModeChange(option.value)
+                  }
+                  className={`rounded-xl border p-3 text-left transition ${
+                    editingTestParticipationMode === option.value
+                      ? "border-[#173F32] bg-[#173F32] text-white"
+                      : "border-[#173F32]/10 bg-white/70 hover:bg-white"
+                  }`}
+                >
+                  <span className="text-xl">{option.icon}</span>
+                  <span className="mt-2 block text-sm font-black">
+                    {option.label}
+                  </span>
+                  <span
+                    className={`mt-1 block text-xs leading-relaxed ${
+                      editingTestParticipationMode === option.value
+                        ? "text-[#D7E1D8]"
+                        : "text-[#829487]"
+                    }`}
+                  >
+                    {option.description}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

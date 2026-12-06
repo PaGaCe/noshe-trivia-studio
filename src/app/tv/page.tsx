@@ -28,7 +28,7 @@ import { auth, db } from "@/lib/firebase";
 import { isPerformanceRound, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
 import { contrastInk, readableAccent, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, motionTiming, phaseLayout, phasePanelStyle, presentationBackdrop, presentationBackgroundImage, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundScreen } from "@/components/AdvancedRoundScreen";
-import { isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
+import { formatConnectionAnswer, isAdvancedRound, readConnectionBoard, type AdvancedState } from "@/lib/advanced-rounds";
 import { DrawingBoard, TurnCountdown } from "@/components/PerformanceStage";
 import { RoundChoices } from "@/components/RoundChoices";
 import {
@@ -138,6 +138,7 @@ export default function TvPage() {
     altoLetter: AltoElLapizLetter;
     altoTheme: string;
     answerDeadline: number;
+    participationMode: string;
     isWhatNext: boolean;
     whatNextStage: "preview" | "question" | "fullVideo";
     whatNextPreviewUrl: string;
@@ -247,6 +248,7 @@ export default function TvPage() {
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
           answerDeadline: readTimestampMillis(activeTest.answerDeadline),
+          participationMode: activeTest.participationMode || data.settings?.participationMode || "team",
           performance: readPerformanceRound(activeTest.performance),
           advanced: activeTest.advanced ?? {},
           topTenResults: readTopTenResults(activeTest.topTenResults),
@@ -499,6 +501,7 @@ export default function TvPage() {
   const laUnionTest = test?.isLaUnion === true;
   const laUnionBoard = laUnionTest && (phase === "test" || phase === "solution");
   const laUnionAnswers = laUnionTest && phase === "answers";
+  const individualAnswers = test?.participationMode === "individual";
   const priceWinnerTeamIds =
     test?.priceTotal === null || test?.priceTotal === undefined
       ? []
@@ -542,7 +545,7 @@ export default function TvPage() {
       : phase === "test"
         ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.mechanicTitle || "") : "")
         : test?.description;
-  const phaseMediaUrl = orderingTest || whatNextTest || (test?.mechanicId === "geo_pin" && phase === "solution")
+  const phaseMediaUrl = phase === "answers" || orderingTest || whatNextTest || (test?.mechanicId === "geo_pin" && phase === "solution")
     ? ""
     : milOjosTest
       ? phase === "test"
@@ -574,8 +577,8 @@ export default function TvPage() {
       : test?.mediaName;
   const displayedAnswers = answers
     .filter((answer) => answer.testId === activeTestId)
-    .filter((answer) => answer.teamId)
-    .filter((answer, index, list) => list.findIndex((entry) => entry.teamId === answer.teamId) === index)
+    .filter((answer) => individualAnswers || answer.teamId)
+    .filter((answer, index, list) => individualAnswers || list.findIndex((entry) => entry.teamId === answer.teamId) === index)
     .slice(0, answerRevealIndex);
   const orderingAnswers = answers
     .filter((answer) => answer.testId === activeTestId && answer.teamId)
@@ -1035,25 +1038,30 @@ export default function TvPage() {
                   </span>
                 ))}
               </div>
-              <p className="relative z-10 mt-6 text-center text-lg font-bold">Elegid una opción desde el móvil de vuestro equipo.</p>
+              <p className="relative z-10 mt-6 text-center text-lg font-bold">
+                {test.participationMode === "oral" ? "Elegid una opción en voz alta." :
+                  individualAnswers ? "Elegid una opción desde vuestro móvil." : "Elegid una opción desde el móvil de vuestro equipo."}
+              </p>
             </div>
           ) : isMobilePilot && phase === "answers" ? (
             <div className={`mx-auto mt-10 max-w-4xl rounded-[2rem] px-8 py-8 text-left`} style={panelStyle}>
-              <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los equipos</h2>
+              <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de la piloto</h2>
               <ol className="mt-7 space-y-3">
                 {displayedAnswers.map((answer, index) => (
                   <li key={answer.id} className={`flex items-center gap-4 rounded-2xl bg-black/10 px-5 py-4 text-2xl font-black md:text-3xl`}>
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg">{index + 1}</span>
-                    <span className="min-w-0 flex-1 truncate">{teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}</span>
+                    <span className="min-w-0 flex-1 truncate">{individualAnswers ? answer.participantName || "Participante" : teams.find((team) => team.id === answer.teamId)?.name || "Equipo"}</span>
                     <span className="text-right">{answer.value}</span>
                   </li>
                 ))}
               </ol>
-              {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">Preparando las respuestas…</p>}
+              {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">
+                {test.participationMode === "oral" ? "La piloto se ha respondido en voz alta." : "Aún no se muestran respuestas."}
+              </p>}
             </div>
           ) : isMobilePilot && phase === "solution" ? (
             <div className={`mx-auto mt-10 max-w-4xl rounded-[2rem] px-8 py-8`} style={panelStyle}>
-              <h2 className="text-center text-3xl font-black md:text-5xl">Así respondió cada equipo</h2>
+              {test.pilotResponses.length > 0 && <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas recibidas</h2>}
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 {test.pilotResponses.map((response) => (
                   <article key={response.teamId} className="flex items-center justify-between gap-4 rounded-2xl bg-black/10 p-4 text-xl font-black">
@@ -1062,7 +1070,6 @@ export default function TvPage() {
                   </article>
                 ))}
               </div>
-              {test.pilotResponses.length === 0 && <p className="mt-5 text-center">No se recibieron respuestas de equipos.</p>}
               <div className="mt-8 border-t border-current/15 pt-6">
                 <p className="text-center text-lg font-bold">La respuesta correcta era</p>
                 <p className="mt-3 text-center text-7xl font-black" style={{ color: panelHighlight }}>
@@ -1071,7 +1078,7 @@ export default function TvPage() {
                 </p>
               </div>
             </div>
-          ) : phase === "answers" && alPieDeLaLetraTest ? (
+          ) : phase === "answers" && alPieDeLaLetraTest && !individualAnswers ? (
             <div className={`mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Frases propuestas</h2>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -1097,7 +1104,7 @@ export default function TvPage() {
               .filter((answer) => answer.testId === activeTestId)
               .map(({ id, teamId, participantName, value }) => ({
                 id,
-                name: teamId ? teams.find((team) => team.id === teamId)?.name || "Equipo" : participantName || "Participante",
+                name: teamId && !individualAnswers ? teams.find((team) => team.id === teamId)?.name || "Equipo" : participantName || "Participante",
                 value,
               }))}
             />
@@ -1114,7 +1121,7 @@ export default function TvPage() {
                 </article>
               ))}
             </div>
-          ) : phase === "answers" && elPrecioJustoTest ? (
+          ) : phase === "answers" && elPrecioJustoTest && !individualAnswers ? (
             <div className={`mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Estimaciones recibidas</h2>
               <div className="mt-7 grid gap-3 sm:grid-cols-2">
@@ -1158,7 +1165,7 @@ export default function TvPage() {
                 )}
               </div>
             </div>
-          ) : phase === "answers" && orderingTest ? (
+          ) : phase === "answers" && orderingTest && !individualAnswers ? (
             <div className={`mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">
                 Orden de cada equipo
@@ -1196,7 +1203,7 @@ export default function TvPage() {
                 </article>
               ))}
             </div>
-          ) : phase === "answers" && milOjosTest ? (
+          ) : phase === "answers" && milOjosTest && !individualAnswers ? (
             <div className={`mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas recibidas</h2>
               <div className="mt-7 grid gap-4 md:grid-cols-2">
@@ -1249,7 +1256,7 @@ export default function TvPage() {
                 )}
               </div>
             </div>
-          ) : phase === "answers" && (whatNextTest || laListaTest) ? (
+          ) : phase === "answers" && (whatNextTest || laListaTest) && !individualAnswers ? (
             <div className={`mx-auto mt-10 max-w-5xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">
                 Respuestas de los equipos
@@ -1275,7 +1282,7 @@ export default function TvPage() {
                 ))}
               </div>
             </div>
-          ) : phase === "answers" && imageGuess ? (
+          ) : phase === "answers" && imageGuess && !individualAnswers ? (
             <div className={`mx-auto mt-10 max-w-4xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Respuestas de los equipos</h2>
               <ol className="mt-7 space-y-3">
@@ -1289,6 +1296,30 @@ export default function TvPage() {
               </ol>
               {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">Preparando las respuestas…</p>}
             </div>
+          ) : phase === "answers" ? (
+            <section aria-label="Respuestas recibidas" className="mx-auto mt-7 max-w-5xl space-y-3 rounded-3xl p-5 md:p-8" style={panelStyle}>
+              {test.mechanicId === "auction" && test.participationMode === "oral" ? (
+                (test.advanced.bids ?? test.advanced.oralBids ?? []).map(({ teamId, name, bid }) => (
+                  <p key={teamId} className="rounded-xl bg-black/10 p-3 text-xl font-bold">{name} · {bid}</p>
+                ))
+              ) : answers.filter((answer) => answer.testId === activeTestId).map((answer) => {
+                const name = !individualAnswers && answer.teamId
+                  ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo"
+                  : answer.participantName || "Participante";
+                const videoAnswers = milOjosTest ? readMilOjosResponse(answer.value) : null;
+                const value = videoAnswers ? [videoAnswers.first, videoAnswers.second].filter(Boolean).join(" · ")
+                  : test.mechanicId === "connections" ? formatConnectionAnswer(readConnectionBoard(test.content), answer.value) : answer.value;
+                return (
+                  <article key={answer.id} className="rounded-xl bg-black/10 px-4 py-3 text-left">
+                    <p className="font-bold wrap-anywhere">{name}</p>
+                    <p className="mt-1 text-xl font-black wrap-anywhere md:text-3xl">{value}</p>
+                  </article>
+                );
+              })}
+              {!answers.some((answer) => answer.testId === activeTestId) && !(test.advanced.bids?.length || test.advanced.oralBids?.length) && (
+                <p className="text-xl font-bold">{test.participationMode === "oral" ? "Respuestas en voz alta. El presentador asigna los puntos." : "Aún no hay respuestas."}</p>
+              )}
+            </section>
           ) : wordChainTest && (phase === "test" || phase === "solution") ? (
             <div key={phase} className={`mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={panelStyle}>
               <WordChainPresentation
