@@ -33,6 +33,8 @@ import { DrawingBoard, TurnCountdown } from "@/components/PerformanceStage";
 import { RoundChoices } from "@/components/RoundChoices";
 import {
   WHAT_NEXT_OPTIONS,
+  CINEMA_LETTERS,
+  isCinemaTest,
   isAltoElLapizTest,
   isAlPieDeLaLetraTest,
   defaultImageGuessPrompt,
@@ -57,6 +59,8 @@ import {
   readMilOjosQuestions,
   readMilOjosResponse,
   readMilOjosSolutions,
+  readCinemaItems,
+  readCinemaResponse,
   readGeoGuessrAnswers,
   readPriceImages,
   closestPriceGuessTeamIds,
@@ -73,6 +77,7 @@ import {
 } from "@/lib/domain";
 import type {
   AltoElLapizLetter,
+  CinemaClip,
   MobilePilotOption,
   MobilePilotResponse,
   OrderingVideo,
@@ -101,6 +106,7 @@ export default function TvPage() {
   const [intermission, setIntermission] = useState(false);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
+  const [cinemaPlaybackIndex, setCinemaPlaybackIndex] = useState(0);
   const [showScores, setShowScores] = useState(true);
   const [design, setDesign] = useState(DEFAULT_DESIGN);
   const [ambience, setAmbience] = useState(DEFAULT_AMBIENCE);
@@ -133,6 +139,7 @@ export default function TvPage() {
     logoSolutionImageUrl: string;
     logoSolutionImageName: string;
     orderingItems: OrderingVideo[];
+    cinemaItems: CinemaClip[];
     isAltoElLapiz: boolean;
     isLaLista: boolean;
     altoLetter: AltoElLapizLetter;
@@ -208,6 +215,7 @@ export default function TvPage() {
           orderingLetters.length,
           Math.max(0, Number(data.orderingPlaybackIndex) || 0),
         ));
+        setCinemaPlaybackIndex(Math.min(CINEMA_LETTERS.length, Math.max(0, Number(data.cinemaPlaybackIndex) || 0)));
         setShowScores(data.settings?.showScoresOnTv !== false);
         setDesign(readDesignSettings(data.settings?.design));
         setAmbience(readAmbienceSettings(data.settings?.ambience));
@@ -240,6 +248,7 @@ export default function TvPage() {
           logoSolutionImageUrl: activeTest.logoSolutionImageUrl || "",
           logoSolutionImageName: activeTest.logoSolutionImageName || "",
           orderingItems: readOrderingItems(activeTest.orderingItems),
+          cinemaItems: readCinemaItems(activeTest.cinemaItems),
           isAltoElLapiz:
             activeTest.isAltoElLapiz === true ||
             isAltoElLapizTest(mechanicTitle || ""),
@@ -343,7 +352,7 @@ export default function TvPage() {
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
     if (backgroundMusicRef.current) backgroundMusicRef.current.volume = mediaVolume;
-  }, [mediaVolume, test?.mediaUrl, orderingPlaybackIndex, activeTestId, phase]);
+  }, [mediaVolume, test?.mediaUrl, orderingPlaybackIndex, cinemaPlaybackIndex, activeTestId, phase]);
 
   useEffect(() => {
     if (
@@ -486,6 +495,9 @@ export default function TvPage() {
   const wordChainTest = isWordChainTest(test?.mechanicTitle || "");
   const orderingTest = isOrderingTest(test?.mechanicTitle || "", test?.mechanicId);
   const orderingClip = phase === "test" && orderingTest ? test?.orderingItems[orderingPlaybackIndex] : undefined;
+  const cinemaTest = isCinemaTest(test?.mechanicTitle || "");
+  const cinemaClip = phase === "test" && cinemaTest ? test?.cinemaItems[cinemaPlaybackIndex] : undefined;
+  const playingClip = orderingClip || cinemaClip;
   const altoElLapizTest =
     test?.isAltoElLapiz === true || isAltoElLapizTest(test?.mechanicTitle || "");
   const laListaTest = test?.isLaLista === true || isLaListaTest(test?.mechanicTitle || "");
@@ -545,7 +557,7 @@ export default function TvPage() {
       : phase === "test"
         ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.mechanicTitle || "") : "")
         : test?.description;
-  const phaseMediaUrl = phase === "answers" || orderingTest || whatNextTest || (test?.mechanicId === "geo_pin" && phase === "solution")
+  const phaseMediaUrl = phase === "answers" || orderingTest || cinemaTest || whatNextTest || (test?.mechanicId === "geo_pin" && phase === "solution")
     ? ""
     : milOjosTest
       ? phase === "test"
@@ -605,11 +617,13 @@ export default function TvPage() {
   const panelHighlight = readableAccent(design.accentColor, panelStyle.backgroundColor === "transparent" ? stageBackground : String(panelStyle.backgroundColor));
   const introInk = useTitleCard ? String(panelStyle.color) : mainTextColor;
   const leaderboardVisible = showScores && design.scoreboard !== "Oculto" && teams.length > 0;
+  const roundScreen = status === "live" && Boolean(test) && phase !== "introduction";
+  const fullLeaderboard = design.scoreboard === "Clasificación completa";
   const isLobby = status === "waiting" && openingScreen === "lobby";
   const joinAccess = showJoinQr && accessCode && typeof window !== "undefined"
     ? { code: accessCode, url: `${window.location.origin}/join?session=${accessCode}` }
     : undefined;
-  const leaderboardCount = design.scoreboard === "Clasificación completa" ? teams.length : 3;
+  const leaderboardCount = fullLeaderboard ? teams.length : 3;
   const phaseTransitionClass = transitionClass(ambience);
   const animateIntroduction = animationsEnabled && test?.presentation?.animation !== "ninguna";
   const introductionKey = `${sessionId}-${activeTestId}-${introductionReplay}`;
@@ -620,9 +634,9 @@ export default function TvPage() {
       role="timer"
       aria-label={`Tiempo restante: ${Math.floor(answerSecondsRemaining / 60)} minutos y ${answerSecondsRemaining % 60} segundos`}
       className={`w-fit rounded-full font-black tabular-nums ${
-        orderingClip ? "absolute top-3 right-3 px-3 py-1 text-base md:text-xl"
-          : laUnionBoard ? "px-4 py-1 text-xl md:text-3xl" : "mx-auto mt-5 px-6 py-3 text-3xl md:text-5xl"
-      } ${answerSecondsRemaining <= 10 ? "bg-[#E77D62] text-white" : ""}`}
+        playingClip ? "absolute top-3 right-3 px-3 py-1 text-base md:text-xl"
+          : "px-4 py-1 text-xl md:text-3xl"
+      } ${answerSecondsRemaining <= 10 ? "bg-[#9B4E3D] text-white" : ""}`}
       style={answerSecondsRemaining <= 10
         ? undefined
         : { backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
@@ -631,25 +645,57 @@ export default function TvPage() {
       {String(answerSecondsRemaining % 60).padStart(2, "0")}
     </div>
   );
+  const progressBadge = status === "live" && test && !isMobilePilot && testProgress && (
+    <p role="status" data-test-progress
+      className={`${roundScreen ? "" : "fixed top-3 left-3 z-[70] md:top-5 md:left-5"} flex w-fit shrink-0 items-baseline gap-2 rounded-xl border border-[#F6EEDC]/70 px-3 py-1.5 text-sm font-black shadow-lg shadow-black/25`}
+      style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
+      <span className="text-xs uppercase tracking-wider">Prueba</span>
+      <span className="text-xl leading-none tabular-nums">{testProgress.number} <span className="text-xs">de {testProgress.total}</span></span>
+    </p>
+  );
+  const scoreboard = leaderboardVisible && !titleOnlyIntroduction && status !== "waiting" && (
+    <aside aria-label={fullLeaderboard ? "Clasificación completa" : "Marcador"}
+      tabIndex={roundScreen && fullLeaderboard ? 0 : undefined}
+      className={`min-w-0 text-left backdrop-blur ${roundScreen
+        ? `ml-auto px-3 py-1.5 ${fullLeaderboard ? "max-h-[22dvh] overflow-y-auto" : ""}`
+        : "absolute right-6 top-6 z-10 max-h-[82vh] max-w-[36vw] overflow-y-auto p-4"}`}
+      style={{ backgroundColor: softPanelColor, borderRadius: "var(--look-radius)" }}>
+      <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
+        {fullLeaderboard ? "Clasificación completa" : "Marcador"}
+      </p>
+      <ol className={roundScreen ? "flex flex-wrap gap-x-4 gap-y-1" : "mt-2 space-y-1"}>
+        {teams.slice(0, leaderboardCount).map((team, index) => (
+          <li key={team.id} className={`flex min-w-0 justify-between gap-2 text-sm font-bold ${roundScreen ? "max-w-52" : ""}`}>
+            <span className={roundScreen && !fullLeaderboard ? "truncate" : "min-w-0 wrap-anywhere"}>{index + 1}. {team.name}</span>
+            <span className="shrink-0" style={{ color: readableAccent(design.accentColor, stageBackground) }}>{team.score}</span>
+          </li>
+        ))}
+      </ol>
+    </aside>
+  );
+  const pointsBadge = test && !isMobilePilot && !titleOnlyIntroduction && !laUnionAnswers && (
+    <p className={`w-fit rounded-full px-4 py-1.5 text-sm font-black ${roundScreen ? "" : "mx-auto mt-4"}`}
+      style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
+      {topTenRound || cinemaTest ? "Hasta 3 puntos" : `${test.points} ${test.points === 1 ? "punto" : "puntos"}`}
+    </p>
+  );
 
   return (
     <main
       data-presentation-root
       data-contest-motion={animationsEnabled ? "on" : "off"}
       data-layout={activeLayout}
-      className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-8 py-12 text-center"
+      data-tv-round={roundScreen ? phase : undefined}
+      className={`relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden text-center ${roundScreen ? "gap-3 px-4 py-3 md:px-8" : "px-8 py-12"}`}
       style={{ ...lookColors(design), ...motionTiming(ambience), backgroundColor: stageBackground, color: mainTextColor,
         backgroundImage: presentationBackgroundImage(activePresentation), backgroundSize: "cover", backgroundPosition: "center" }}
     >
       {status === "live" && intermission && <IntermissionPresentation animate={animationsEnabled} />}
-      {status === "live" && test && !isMobilePilot && testProgress && (
-        <p role="status" data-test-progress
-          className="fixed top-3 left-3 z-[70] flex items-baseline gap-2 rounded-xl border border-[#F6EEDC]/70 px-3 py-1.5 text-sm font-black shadow-lg shadow-black/25 md:top-5 md:left-5 md:px-4 md:py-2"
-          style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
-          <span className="text-xs uppercase tracking-wider md:text-sm">Prueba</span>
-          <span className="text-xl leading-none tabular-nums md:text-3xl">{testProgress.number} <span className="text-xs md:text-base">de {testProgress.total}</span></span>
-        </p>
-      )}
+      {roundScreen && (progressBadge || scoreboard) ? (
+        <div className="flex w-full max-w-screen-2xl flex-wrap items-start gap-2">
+          {progressBadge}{scoreboard}
+        </div>
+      ) : <>{progressBadge}{scoreboard}</>}
       {status === "live" && phase === "introduction" && test && (
         <PresentationScenery
           key={introductionKey}
@@ -703,24 +749,6 @@ export default function TvPage() {
           </section>
         </div>
       )}
-      {leaderboardVisible && !titleOnlyIntroduction && status !== "waiting" && (
-        <div
-          className="absolute right-6 top-6 z-10 max-h-[82vh] overflow-y-auto p-4 text-left backdrop-blur"
-          style={{ backgroundColor: softPanelColor, borderRadius: "var(--look-radius)" }}
-        >
-          <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
-            {design.scoreboard === "Clasificación completa" ? "Clasificación completa" : "Marcador"}
-          </p>
-          <div className="mt-2 space-y-1">
-            {teams.slice(0, leaderboardCount).map((team, index) => (
-              <p key={team.id} className="flex min-w-48 justify-between gap-5 text-sm font-bold">
-                <span>{index + 1}. {team.name}</span>
-                <span style={{ color: readableAccent(design.accentColor, stageBackground) }}>{team.score}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-      )}
       {status === "waiting" && openingScreen !== "lobby" && (
         <ContestOpening key={openingScreen + welcomeReplay} screen={openingScreen} title={contestName}
           subtitle={contestSubtitle} testCount={contestTestCount} design={design} ambience={ambience} />
@@ -736,10 +764,10 @@ export default function TvPage() {
       )}
 
       {status === "live" && test && (
-        <div className={`relative w-full ${orderingClip ? "" : laUnionBoard || laUnionAnswers ? "max-w-6xl" : "max-w-5xl"}`}>
+        <div className={`relative w-full ${roundScreen ? "my-auto" : ""} ${playingClip ? "" : laUnionBoard || laUnionAnswers ? "max-w-6xl" : "max-w-5xl"}`}>
           {backgroundMusicUrl && backgroundMusicEnabled && !motherEyesIntroduction && (
             <div className={`mx-auto flex max-w-md items-center gap-3 rounded-xl px-4 text-left backdrop-blur ${
-              orderingClip ? "fixed inset-x-4 bottom-1 z-10 py-1" : "mb-6 py-3"
+              playingClip ? "fixed inset-x-4 bottom-1 z-10 py-1" : "mb-3 py-1"
             }`} style={{ backgroundColor: softPanelColor }}>
               <span className="text-xl" aria-hidden="true">🎵</span>
               <audio
@@ -753,39 +781,43 @@ export default function TvPage() {
               />
             </div>
           )}
-          {orderingClip ? (
+          {playingClip ? (
             <div className="relative mx-auto aspect-video w-full max-w-[calc(80dvh*16/9)] overflow-hidden rounded-xl bg-black shadow-2xl">
-              {orderingClip.mediaUrl ? (
+              <h1 className="sr-only">{test.name}</h1>
+              {playingClip.mediaUrl ? (
                 <video
-                  key={`${activeTestId}-${orderingClip.letter}`}
+                  key={`${activeTestId}-${playingClip.letter}`}
                   ref={(element) => { mediaRef.current = element; }}
-                  src={orderingClip.mediaUrl}
+                  src={playingClip.mediaUrl}
                   autoPlay
                   controls
                   playsInline
                   muted={mediaMuted}
-                  aria-label={`Fragmento de vídeo ${orderingClip.letter}`}
+                  aria-label={`Fragmento de vídeo ${playingClip.letter}`}
                   className="size-full object-contain"
                 />
               ) : (
                 <p className="grid size-full place-items-center px-4 text-xl font-bold text-white">
-                  Falta configurar el vídeo {orderingClip.letter}
+                  Falta configurar el vídeo {playingClip.letter}
                 </p>
               )}
               <p className="pointer-events-none absolute top-3 left-3 rounded-lg bg-black/80 px-3 py-1.5 text-sm font-bold text-white md:text-lg">
-                Fragmento {orderingClip.letter} · {orderingPlaybackIndex + 1} de {test.orderingItems.length}
+                Fragmento {playingClip.letter} · {cinemaClip ? cinemaPlaybackIndex + 1 : orderingPlaybackIndex + 1} de {cinemaClip ? CINEMA_LETTERS.length : test.orderingItems.length}
               </p>
               {answerTimer}
             </div>
           ) : (
-          <div key={activeTestId + "/" + phase} className={phaseTransitionClass}>
-          {laUnionBoard || laUnionAnswers ? (
+          <div key={activeTestId + "/" + phase} className={`${phaseTransitionClass} ${roundScreen ? "tv-round-content" : ""}`}>
+          {roundScreen ? (
             <header className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-              <div>
-                {phase !== "test" && <p className="text-sm font-black uppercase tracking-widest">{phaseLabel}</p>}
-                <h1 className="text-[clamp(1.75rem,4vw,4.25rem)] leading-tight font-black wrap-anywhere">{test.name}</h1>
-              </div>
+              {!(isMobilePilot && phase === "test") && (
+                <div className="min-w-0">
+                  {phase !== "test" && <p className="text-xs font-black uppercase tracking-widest">{phaseLabel}</p>}
+                  <h1 className="text-[clamp(1.75rem,4vw,3.75rem)] leading-tight font-black wrap-anywhere">{test.name}</h1>
+                </div>
+              )}
               {answerTimer}
+              {pointsBadge}
             </header>
           ) : (
           <>
@@ -812,23 +844,25 @@ export default function TvPage() {
           />
           </div>
           {test.type && !titleOnlyIntroduction && !laUnionTest && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
-          {answerTimer}
+          {pointsBadge}
           </>
           )}
-          {!isMobilePilot && !titleOnlyIntroduction && !laUnionAnswers && (
-            <p
-              className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
-              style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
-            >
-              {topTenRound ? "Hasta 3 puntos" : `${test.points} ${test.points === 1 ? "punto" : "puntos"}`}
-            </p>
+          {cinemaTest && phase === "test" && (
+            <div className="mx-auto max-w-3xl rounded-3xl p-5" style={panelStyle}>
+              <p className="text-xl font-black md:text-3xl">
+                {test.participationMode === "oral" ? "Decid el título de las siete películas en voz alta." : "Enviad los títulos de las siete películas desde el móvil."}
+              </p>
+              <ul className="mt-4 flex flex-wrap justify-center gap-2" aria-label="Fragmentos de la A a la G">
+                {CINEMA_LETTERS.map((letter) => <li key={letter} className="rounded-lg bg-black/10 px-4 py-2 text-xl font-black">{letter}</li>)}
+              </ul>
+            </div>
           )}
           {advancedRound && (phase === "test" || phase === "solution") && (
             <AdvancedRoundScreen key={phase} kind={test.mechanicId} content={test.content} solution={test.solution}
               state={test.advanced} reveal={phase === "solution"} teams={teams} style={panelStyle} />
           )}
           {choiceRound && (phase === "test" || phase === "solution") && (
-            <div className="mx-auto mt-8 max-w-5xl p-4 md:p-6" style={panelStyle}><RoundChoices content={readMultipleChoiceContent(test.content)} correct={phase === "solution" ? test.solution : undefined} /></div>
+            <div className="tv-round-choices mx-auto mt-8 max-w-5xl p-4 md:p-6" style={panelStyle}><RoundChoices content={readMultipleChoiceContent(test.content)} correct={phase === "solution" ? test.solution : undefined} /></div>
           )}
           {(mathRound || riddleRound) && (phase === "solution" || (phase === "test" && Boolean(test.content))) && (
             <div className="mx-auto mt-8 max-w-4xl p-6 md:p-10" style={panelStyle}>
@@ -938,7 +972,7 @@ export default function TvPage() {
                     controls
                     playsInline
                     muted={mediaMuted}
-                    className="mx-auto max-h-[62vh] w-full rounded-2xl bg-black object-contain"
+                    className="mx-auto max-h-[57dvh] w-full rounded-2xl bg-black object-contain"
                   />
                 </div>
               )}
@@ -985,6 +1019,9 @@ export default function TvPage() {
                 </div>
               </div>
           )}
+          {phaseMediaUrl && phaseContent && phase === "test" && (
+            <p className="mx-auto max-w-4xl text-lg font-black whitespace-pre-wrap wrap-anywhere md:text-2xl">{phaseContent}</p>
+          )}
           {phaseMediaUrl && (
             <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] p-3 shadow-2xl" style={{ ...panelStyle, ...(silhouetteRound && phase === "test" && test.clueIndex === 0 ? { backgroundColor: design.accentColor } : {}) }}>
               {imageGuess || test.mediaType.startsWith("image/") ? (
@@ -1026,7 +1063,7 @@ export default function TvPage() {
                 height={500}
                 className="pointer-events-none absolute -bottom-4 -right-5 z-0 h-28 w-auto object-contain opacity-75 mix-blend-multiply md:h-44"
               />
-              <p className="relative z-10 text-center text-2xl font-black md:text-4xl">{test.name}</p>
+              <h1 className="relative z-10 text-center text-2xl font-black md:text-4xl">{test.name}</h1>
               <div className="relative z-10 mt-7 grid grid-cols-2 gap-4">
                 {MOBILE_PILOT_OPTIONS.map((option) => (
                   <span
@@ -1296,6 +1333,15 @@ export default function TvPage() {
               </ol>
               {displayedAnswers.length === 0 && <p className="mt-6 text-center text-xl">Preparando las respuestas…</p>}
             </div>
+          ) : cinemaTest && phase === "solution" ? (
+            <dl className="mx-auto grid max-w-4xl gap-2 rounded-3xl p-4 text-left sm:grid-cols-2" style={panelStyle}>
+              {test.cinemaItems.map(({ letter, movieTitle }) => (
+                <div key={letter} className="flex items-center gap-3 rounded-xl bg-black/10 p-3 text-xl font-black">
+                  <dt className="shrink-0 rounded-lg bg-black/10 px-3 py-1">{letter}</dt>
+                  <dd className="min-w-0 wrap-anywhere">{movieTitle || "—"}</dd>
+                </div>
+              ))}
+            </dl>
           ) : phase === "answers" ? (
             <section aria-label="Respuestas recibidas" className="mx-auto mt-7 max-w-5xl space-y-3 rounded-3xl p-5 md:p-8" style={panelStyle}>
               {test.mechanicId === "auction" && test.participationMode === "oral" ? (
@@ -1307,6 +1353,19 @@ export default function TvPage() {
                   ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo"
                   : answer.participantName || "Participante";
                 const videoAnswers = milOjosTest ? readMilOjosResponse(answer.value) : null;
+                const cinemaResponse = cinemaTest ? readCinemaResponse(answer.value) : {};
+                if (Object.keys(cinemaResponse).length) return (
+                  <article key={answer.id} className="rounded-xl bg-black/10 p-3 text-left">
+                    <h2 className="text-lg font-black wrap-anywhere">{name}</h2>
+                    <dl className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      {CINEMA_LETTERS.map((letter) => (
+                        <div className="flex gap-2 rounded-lg bg-black/10 p-2" key={letter}>
+                          <dt className="font-black">{letter}</dt><dd className="min-w-0 wrap-anywhere">{cinemaResponse[letter] || "—"}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </article>
+                );
                 const value = videoAnswers ? [videoAnswers.first, videoAnswers.second].filter(Boolean).join(" · ")
                   : test.mechanicId === "connections" ? formatConnectionAnswer(readConnectionBoard(test.content), answer.value) : answer.value;
                 return (
@@ -1359,7 +1418,7 @@ export default function TvPage() {
                 <p className="mt-3 text-3xl font-black md:text-5xl">{geoGuessrAnswers.neighborhood || "—"}</p>
               </article>
             </div>
-          ) : phaseContent && !titleOnlyIntroduction ? (
+          ) : phaseContent && !titleOnlyIntroduction && !(phase === "test" && (phaseMediaUrl || cinemaTest)) ? (
             <div key={phase} className={`mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={panelStyle}>
               {phaseContent}
             </div>

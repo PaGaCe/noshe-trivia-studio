@@ -91,5 +91,5 @@ export function ThemedTitleScene({ title, scene, animate, accentColor }: Props) 
       content = <span className="noshe-scene__words">{words.map(word)}</span>;
   }
 
-  return <span className={`noshe-scene noshe-scene--${scene}${animate ? " noshe-scene--animate" : ""}`} style={style} aria-label={title}><span aria-hidden="true">{content}</span></span>;
+  return <span className={`noshe-scene noshe-scene--${scene}${animate ? " noshe-scene--animate" : ""}`} style={style}>{content}</span>;
 }

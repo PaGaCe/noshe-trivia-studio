@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { signInAnonymously } from "firebase/auth";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { LetterOrderInput } from "@/components/LetterOrderInput";
@@ -26,8 +26,10 @@ import { PerformancePlayer } from "@/components/PerformanceStage";
 import { RoundChoices } from "@/components/RoundChoices";
 import {
   WHAT_NEXT_OPTIONS,
+  CINEMA_LETTERS,
+  isCinemaTest,
+  isCompleteCinemaResponse,
   isAltoElLapizTest,
-  isAnagramTest,
   defaultImageGuessPrompt,
   isCompleteLetterSequence,
   isImageGuessTest,
@@ -50,6 +52,7 @@ import {
   MOBILE_PILOT_TEST_ID,
   orderingLetters,
   readMobilePilotResponses,
+  readCinemaItems,
   readMultipleChoiceContent,
   readMilOjosQuestions,
   readAltoElLapizPrompt,
@@ -62,9 +65,12 @@ import {
   singleWord,
   writeLaUnionPairs,
   writeMilOjosResponse,
+  writeCinemaResponse,
 } from "@/lib/domain";
 import type {
   AltoElLapizLetter,
+  CinemaClip,
+  CinemaResponse,
   MobilePilotOption,
   MobilePilotResponse,
   MilOjosQuestions,
@@ -89,13 +95,27 @@ function startsWithLetter(value: string, letter: string) {
   return normalize(value).startsWith(normalize(letter));
 }
 
+function saveSessionCode(code: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("session", code);
+  url.searchParams.delete("equipo");
+  window.history.replaceState(window.history.state, "", url);
+}
+
+function answerReceipt(key: string, save = false) {
+  try {
+    if (save) window.sessionStorage.setItem(`noshe:answer:${key}`, "1");
+    return window.sessionStorage.getItem(`noshe:answer:${key}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export default function JoinPage() {
-  const [sessionCode, setSessionCode] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : new URLSearchParams(window.location.search).get("session") || "",
-  );
+  const [sessionCode, setSessionCode] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [checkedCode, setCheckedCode] = useState("");
+  const checkingSession = sessionCode.length === 6 && sessionCode !== checkedCode;
   const [teamName, setTeamName] = useState("");
   const [availableTeams, setAvailableTeams] = useState<{
     id: string;
@@ -113,6 +133,7 @@ export default function JoinPage() {
   const [intermission, setIntermission] = useState(false);
   const [joined, setJoined] = useState(false);
   const [joinedTeamId, setJoinedTeamId] = useState<string | null>(null);
+  const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [isJoinedTeamCreator, setIsJoinedTeamCreator] = useState(false);
   const [teamCaptainUid, setTeamCaptainUid] = useState("");
   const [teamCaptainName, setTeamCaptainName] = useState("");
@@ -121,11 +142,13 @@ export default function JoinPage() {
   const [activeTestId, setActiveTestId] = useState("");
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
+  const [cinemaPlaybackIndex, setCinemaPlaybackIndex] = useState(0);
   const [revealedAnswers, setRevealedAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; submittedAt: number }[]>([]);
   const loadedTestIdRef = useRef("");
   const lastPasitoClueRef = useRef(-1);
   const lastPhaseRef = useRef("");
   const lastTurnRef = useRef("");
+  const lastAnswerKey = useRef("");
   const [activeTest, setActiveTest] = useState<{
     name: string;
     mechanicTitle: string;
@@ -159,6 +182,7 @@ export default function JoinPage() {
     whatNextOptions: WhatNextOptions;
     isMilOjos: boolean;
     milOjosQuestions: MilOjosQuestions;
+    cinemaItems: CinemaClip[];
     performance: PerformanceRound | null;
     advanced: AdvancedState;
   } | null>(null);
@@ -177,6 +201,7 @@ export default function JoinPage() {
     auth.currentUser && teamCaptainUid === auth.currentUser.uid,
   );
   const joinedTeamName =
+    teams.find((team) => team.id === joinedTeamId)?.name ||
     availableTeams.find((team) => team.id === joinedTeamId)?.name ||
     teamName.trim() ||
     "Equipo";
@@ -209,6 +234,8 @@ export default function JoinPage() {
     (participationMode !== "team" || Boolean(joinedTeamId && isTeamCaptain));
   const whatNextActive = activeTest?.isWhatNext === true;
   const milOjosActive = activeTest?.isMilOjos === true;
+  const cinemaActive = isCinemaTest(activeTest?.mechanicTitle || "");
+  const cinemaPlaying = cinemaActive && cinemaPlaybackIndex < CINEMA_LETTERS.length;
   const advancedRound = isAdvancedRound(activeTest?.mechanicId);
   const geoGuessrActive = !advancedRound && isGeoGuessrTest(activeTest?.mechanicTitle || "");
   const geoGuessrAnswers = readGeoGuessrAnswers(activeTest?.solution || "");
@@ -217,9 +244,6 @@ export default function JoinPage() {
   const clueRound = activeTest?.isPasitoAPasito === true || silhouetteActive;
   const laUnionActive = activeTest?.isLaUnion === true;
   const laUnionPairs = readLaUnionPairs(activeTest?.solution || "");
-  const anagramActive = Boolean(
-    activeTest && isAnagramTest(activeTest.mechanicTitle),
-  );
   const answerSecondsRemaining = activeTest?.answerDeadline
     ? Math.max(
         0,
@@ -248,11 +272,15 @@ export default function JoinPage() {
     first: "",
     second: "",
   });
-  const [answerSent, setAnswerSent] = useState(false);
+  const [cinemaAnswers, setCinemaAnswers] = useState<CinemaResponse>({});
+  const [sentAnswerKey, setSentAnswerKey] = useState("");
+  const receiptScope = turnResponseId ? `t${turnResponseId}` : clueRound ? `p${activeTest?.pasitoClueIndex ?? 0}` : "";
+  const receiptKey = [sessionId, auth.currentUser?.uid, activeTestId, receiptScope].join(":");
+  const answerSent = sentAnswerKey === receiptKey;
   const [topTenEntries, setTopTenEntries] = useState<string[]>([]);
   const [orderingAnswers, setOrderingAnswers] = useState<Record<string, string>>({});
   const orderingAnswer = orderingAnswers[activeTestId] || orderingLetters.join("-");
-  const isAnswerReady = milOjosActive
+  const isAnswerReady = cinemaActive ? isCompleteCinemaResponse(cinemaAnswers) : milOjosActive
     ? Boolean(milOjosAnswers.first.trim() && milOjosAnswers.second.trim())
     : orderingActive
       ? isCompleteLetterSequence(orderingAnswer)
@@ -260,7 +288,11 @@ export default function JoinPage() {
         ? true
       : answer.trim().length > 0;
   const [showLeaderboard, setShowLeaderboard] = useState(true);
-  const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("session") || "";
+    if (/^\d{6}$/.test(code)) startTransition(() => setSessionCode(code));
+  }, []);
 
   useEffect(() => {
     if (
@@ -282,23 +314,39 @@ export default function JoinPage() {
   }, [activePhase, activeTest?.answerDeadline]);
 
   useEffect(() => {
-    if (sessionCode.length !== 6) return;
+    if (sessionCode.length !== 6 || sessionId) return;
 
     let active = true;
 
     async function loadAvailableTeams() {
       try {
-        await signInAnonymously(auth);
+        const { user } = await signInAnonymously(auth);
         const sessionSnapshot = await getDocs(
           query(
             collection(db, "sessions"),
             where("accessCode", "==", sessionCode),
-            where("status", "in", ["waiting", "live"]),
+            where("status", "in", ["waiting", "live", "finished"]),
           ),
         );
-        const sessionDocument = sessionSnapshot.docs[0];
+        const sessionDocument = sessionSnapshot.docs.find((session) => session.data().status !== "finished") || sessionSnapshot.docs[0];
         if (!sessionDocument) return;
         const sessionData = sessionDocument.data();
+        const membership = await getDocs(query(collection(sessionDocument.ref, "participants"), where("authUid", "==", user.uid)));
+        if (!active) return;
+        const participant = membership.docs.find(({ id }) => id === user.uid)?.data();
+        const choosingTeam = new URLSearchParams(window.location.search).get("equipo") === "elegir" &&
+          !participant?.teamId && (sessionData.status === "waiting" || (sessionData.status === "live" && sessionData.settings?.allowLateJoin !== false));
+        if (participant && !choosingTeam) {
+          setDisplayName(participant.displayName || "");
+          setJoinedTeamId(typeof participant.teamId === "string" ? participant.teamId : null);
+          setSessionStatus(sessionData.status);
+          saveSessionCode(sessionCode);
+          setSessionId(sessionDocument.id);
+          setJoined(true);
+          return;
+        }
+        if (choosingTeam && participant) setDisplayName(participant.displayName || "");
+        if (sessionData.status === "finished") return;
         setSessionParticipationMode(readParticipationMode(sessionData.settings?.participationMode) || "team");
         setAllowTeamCreation(sessionData.settings?.allowTeamCreation !== false);
         setRequireName(sessionData.settings?.requireName !== false);
@@ -318,6 +366,8 @@ export default function JoinPage() {
         );
       } catch (lookupError) {
         console.error(lookupError);
+      } finally {
+        if (active) setCheckedCode(sessionCode);
       }
     }
 
@@ -325,7 +375,7 @@ export default function JoinPage() {
     return () => {
       active = false;
     };
-  }, [sessionCode]);
+  }, [sessionCode, sessionId]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -344,7 +394,7 @@ export default function JoinPage() {
           if (data.activePhase === "test" && lastPhaseRef.current !== "test" && !data.activeTestData?.resumedReview) {
             setAnswer("");
             setMilOjosAnswers({ first: "", second: "" });
-            setAnswerSent(false);
+            setCinemaAnswers({});
             setError("");
             setMessage("");
           }
@@ -354,6 +404,7 @@ export default function JoinPage() {
         setOrderingPlaybackIndex(
           Math.min(orderingLetters.length, Math.max(0, Number(data?.orderingPlaybackIndex) || 0)),
         );
+        setCinemaPlaybackIndex(Math.min(CINEMA_LETTERS.length, Math.max(0, Number(data?.cinemaPlaybackIndex) || 0)));
         const sessionMode = readParticipationMode(
           data?.settings?.participationMode,
         );
@@ -378,10 +429,17 @@ export default function JoinPage() {
         const mechanicTitle = typeof test.mechanicTitle === "string" ? test.mechanicTitle : test.name || "";
         const performance = readPerformanceRound(test.performance);
         const turnId = performance?.turn?.id || (test.mechanicId === "hot_potato" && test.advanced?.status === "running" ? String(test.advanced.passed ?? 0) : "");
+        const clueIndex = Number(test.pasitoClueIndex) || 0;
+        const clue = test.mechanicId === "silhouette" || test.isPasitoAPasito === true || isPasitoAPasitoTest(mechanicTitle);
+        const scope = turnId ? `t${turnId}` : clue ? `p${clueIndex}` : "";
+        const key = [sessionId, auth.currentUser?.uid, nextTestId, scope].join(":");
+        if (lastAnswerKey.current !== key) {
+          lastAnswerKey.current = key;
+          setSentAnswerKey(answerReceipt(key) ? key : "");
+        }
         if (lastTurnRef.current !== turnId) {
           lastTurnRef.current = turnId;
           setAnswer("");
-          setAnswerSent(false);
           setError("");
         }
         setTestParticipationMode(readParticipationMode(test.participationMode));
@@ -434,6 +492,7 @@ export default function JoinPage() {
           whatNextOptions: readWhatNextOptions(test.content || ""),
           isMilOjos: isMilOjosTest(mechanicTitle || ""),
           milOjosQuestions: readMilOjosQuestions(test.content || ""),
+          cinemaItems: readCinemaItems(test.cinemaItems),
           performance,
           advanced: test.advanced ?? {},
         });
@@ -446,7 +505,7 @@ export default function JoinPage() {
             writeLaUnionPairs({ A: "1", B: "2", C: "3", D: "4", E: "5" }),
           );
           setMilOjosAnswers({ first: "", second: "" });
-          setAnswerSent(false);
+          setCinemaAnswers({});
           setTopTenEntries([]);
           setError("");
           setMessage("");
@@ -461,7 +520,6 @@ export default function JoinPage() {
           lastPasitoClueRef.current =
             typeof test.pasitoClueIndex === "number" ? test.pasitoClueIndex : 0;
           setAnswer("");
-          setAnswerSent(false);
           setError("");
           setMessage("");
         }
@@ -478,6 +536,7 @@ export default function JoinPage() {
       (snapshot) => {
         const data = snapshot.data();
         const captainUid = data?.captainUid || "";
+        setIsJoinedTeamCreator(data?.createdBy === auth.currentUser?.uid);
         setTeamCaptainUid(captainUid);
         setTeamCaptainName(data?.captainName || "");
         setSelectedCaptainUid(captainUid);
@@ -582,7 +641,8 @@ export default function JoinPage() {
       setError("Ordena las cinco letras antes de enviar la respuesta.");
       return;
     }
-    const answerValue = milOjosActive
+    if (cinemaPlaying || (cinemaActive && !isCompleteCinemaResponse(cinemaAnswers))) return;
+    const answerValue = cinemaActive ? writeCinemaResponse(cinemaAnswers) : milOjosActive
       ? writeMilOjosResponse(milOjosAnswers)
       : orderingActive
       ? orderingAnswer
@@ -669,6 +729,8 @@ export default function JoinPage() {
         const owner = participationMode === "team" ? joinedTeamId : auth.currentUser.uid;
         const scope = turnResponseId ? `_t${turnResponseId}` : clueRound ? `_p${activeTest?.pasitoClueIndex ?? 0}` : "";
         await setDoc(doc(db, "sessions", sessionId, "answers", `${activeTestId}${scope}_${owner}`), answerData);
+        answerReceipt(receiptKey, true);
+        if (lastAnswerKey.current === receiptKey) setSentAnswerKey(receiptKey);
       }
       if (multipleEntries) {
         setAnswer("");
@@ -676,11 +738,9 @@ export default function JoinPage() {
         if (topTenActive) setTopTenEntries((entries) => [...entries, answerValue]);
         setMessage(topTenActive ? "Nombre añadido." : "Palabra añadida.");
       } else if (altoElLapizActive) {
-        setAnswerSent(true);
         setError("");
         setMessage("Respuesta enviada. Espera la revisión del presentador.");
       } else {
-        setAnswerSent(true);
         setMessage(participationMode === "team"
           ? "Respuesta de tu equipo enviada. Espera a que contesten los demás equipos."
           : "Respuesta enviada. Espera la decisión del presentador.");
@@ -736,7 +796,7 @@ export default function JoinPage() {
 
   async function joinSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!sessionCode || (requireName && !displayName.trim())) return;
+    if (checkingSession || !sessionCode || (requireName && !displayName.trim())) return;
     if (sessionParticipationMode === "team" && !selectedTeamId && !teamName.trim()) {
       setError("Crea un equipo o selecciona uno existente para unirte al concurso.");
       return;
@@ -811,6 +871,7 @@ export default function JoinPage() {
         },
       );
 
+      saveSessionCode(sessionCode);
       setSessionId(sessionDocument.id);
       setJoinedTeamId(teamId);
       setIsJoinedTeamCreator(Boolean(teamId && teamCreatorId === credential.user.uid));
@@ -894,6 +955,9 @@ export default function JoinPage() {
             : "Escanea el QR del presentador o introduce el código que aparece en pantalla."}
         </p>
 
+        {joined && sessionStatus === "finished" && (
+          <a href="/join" className="mt-4 inline-block rounded-lg bg-[#173F32] px-4 py-2 font-bold text-white">Unirme a otro concurso</a>
+        )}
         {!joined && <form onSubmit={joinSession}>
           <label className="mt-7 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
             Código de sesión
@@ -901,6 +965,7 @@ export default function JoinPage() {
               value={sessionCode}
               onChange={(event) => {
                 setSessionCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                setCheckedCode("");
                 setAvailableTeams([]);
                 setSelectedTeamId("");
               }}
@@ -957,10 +1022,10 @@ export default function JoinPage() {
 
           <button
             type="submit"
-            disabled={busy || sessionCode.length !== 6 || (requireName && !displayName.trim()) || (sessionParticipationMode === "team" && !selectedTeamId && !teamName.trim())}
+            disabled={busy || checkingSession || sessionCode.length !== 6 || (requireName && !displayName.trim()) || (sessionParticipationMode === "team" && !selectedTeamId && !teamName.trim())}
             className="mt-6 w-full rounded-xl bg-[#173F32] px-5 py-3 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {busy ? "Entrando..." : "Unirme a la sesión"}
+            {checkingSession ? "Comprobando sesión…" : busy ? "Entrando..." : "Unirme a la sesión"}
           </button>
         </form>}
 
@@ -1194,6 +1259,15 @@ export default function JoinPage() {
                   <p className="text-center text-sm text-[#829487]">Preparando las respuestas…</p>
                 )}
               </div>
+            ) : activePhase === "solution" && cinemaActive ? (
+              <dl className="mt-5 grid gap-2 sm:grid-cols-2">
+                {activeTest.cinemaItems.map(({ letter, movieTitle }) => (
+                  <div key={letter} className="flex items-center gap-3 rounded-xl bg-white/70 p-3 font-bold">
+                    <dt className="shrink-0 rounded-lg bg-[#E8BE50] px-3 py-1 text-[#173F32]">{letter}</dt>
+                    <dd className="min-w-0 wrap-anywhere">{movieTitle || "—"}</dd>
+                  </div>
+                ))}
+              </dl>
             ) : activePhase === "solution" && laUnionActive ? (
               <div className="mt-5 grid grid-cols-5 gap-2">
                 {Object.entries(laUnionPairs).map(([letter, number]) => (
@@ -1284,7 +1358,12 @@ export default function JoinPage() {
                 {activeTest.advanced.results?.find(({ teamId }) => teamId === (participationMode === "individual" && !hotPotato ? auth.currentUser?.uid : joinedTeamId))?.detail || "La solución se muestra en la TV."}
               </div>
             )}
-            {activePhase === "test" &&
+            {activePhase === "test" && cinemaPlaying && (
+              <p role="status" className="mt-4 rounded-xl bg-white/70 p-3 text-center text-sm font-bold">
+                Mira el fragmento {CINEMA_LETTERS[cinemaPlaybackIndex]} en la TV. Podréis responder al terminar los siete.
+              </p>
+            )}
+            {activePhase === "test" && !cinemaPlaying &&
               (!advancedRound || hotPotato) &&
               participationMode !== "oral" &&
               canAnswerTurn &&
@@ -1329,16 +1408,30 @@ export default function JoinPage() {
                   </p>
                 )}
                 {participationMode === "team" && !joinedTeamId && (
-                  <p className="mb-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
-                    Para responder a esta prueba, vuelve a entrar con un equipo seleccionado.
-                  </p>
+                  <div className="mb-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
+                    <p>Necesitas un equipo para responder a esta prueba.</p>
+                    <a className="mt-2 inline-block underline" href={`/join?session=${sessionCode}&equipo=elegir`}>Elegir equipo</a>
+                  </div>
                 )}
                 {participationMode === "team" && joinedTeamId && !isTeamCaptain && !mobilePilotActive && (
                   <p className="mb-3 rounded-xl bg-[#F7EBCB] p-3 text-xs font-bold text-[#6F5A20]">
                     Responde desde el móvil de {resolvedCaptainName || "la persona designada como anfitrión"}.
                   </p>
                 )}
-                {choiceRound ? (
+                {cinemaActive ? (
+                  !answerSent && <fieldset disabled={!canSendMobile || responseTimeExpired || busy} className="grid gap-3 sm:grid-cols-2">
+                    <legend className="mb-3 text-sm font-bold">Escribe el título de cada película. Si no lo sabes, escribe «Paso».</legend>
+                    {CINEMA_LETTERS.map((letter) => (
+                      <label key={letter} className="flex items-center gap-2 text-sm font-black">
+                        <span className="rounded-lg bg-[#E8BE50] px-3 py-2 text-[#173F32]">{letter}</span>
+                        <span className="sr-only">Película {letter}</span>
+                        <input required maxLength={120} value={cinemaAnswers[letter] || ""}
+                          onChange={(event) => setCinemaAnswers((current) => ({ ...current, [letter]: event.target.value }))}
+                          className="min-w-0 flex-1 rounded-xl border border-[#173F32]/30 bg-white px-3 py-2 text-base text-[#173F32]" />
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : choiceRound ? (
                   <RoundChoices content={readMultipleChoiceContent(activeTest.content)} selected={answer} disabled={answerSent || !canSendMobile || responseTimeExpired} onSelect={setAnswer} />
                 ) : laUnionActive ? (
                   <>
@@ -1506,6 +1599,7 @@ export default function JoinPage() {
                         ? "Enviando..."
                         : whatNextActive || choiceRound
                           ? "Enviar opción"
+                          : cinemaActive ? "Enviar las siete respuestas"
                           : milOjosActive
                             ? "Enviar las dos respuestas"
                           : "Enviar respuesta"}

@@ -103,7 +103,7 @@ function getTheme(title: string, type: string): TestTheme {
     return { name: "mil-ojos", icon: Eye, first: "👀", second: "!" };
   }
   if (/la lista|categoria/.test(normalized)) {
-    return { name: "list", icon: ListChecks, first: "1:00", second: "+" };
+    return { name: "list", icon: ListChecks, first: "✓", second: "+" };
   }
   if (/batidora musical|mezcla/.test(normalized)) {
     return { name: "musical-mix", icon: Music2, first: "♫", second: "✦" };
@@ -214,8 +214,9 @@ export function TestPresentationTitle({
           {theme.first}
         </span>
       )}
-      <Heading aria-label={motherEyes ? title : undefined} style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family, color: titleColor || undefined }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}>
-        <span aria-hidden={motherEyes || undefined} className="block" style={{ fontSize: `${fontSize * (motherEyes ? 1.15 : 1)}%` }}>
+      <Heading style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family, color: titleColor || undefined }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}>
+        <span className="sr-only">{title}</span>
+        <span aria-hidden="true" className="block" style={{ fontSize: `${fontSize * (motherEyes ? 1.15 : 1)}%` }}>
           {chainTitle ? <ChainReactionTitle title={title} animate={animate} accentColor={accentColor} /> : themedScene ? <ThemedTitleScene title={title} scene={scene} animate={animate} accentColor={accentColor} /> : eyesWord ? <>{title.slice(0, eyesWord.index)}<span className="whitespace-nowrap">{blinkingEye("first")}{eyesWord[0][1]}{blinkingEye("second")}{eyesWord[0][3]}</span>{title.slice(eyesWord.index + eyesWord[0].length)}</> : motherEyes ? <>{title}<span className="ml-[.2em] whitespace-nowrap">{blinkingEye("first")}{blinkingEye("second")}</span></> : animation === "intercambio" && animate ? <OrbitingTitleWords key={`${title}-${font}-${fontSize}`} title={title} cueOnSwap={scene === "ordering"} /> : title}
         </span>
       </Heading>

@@ -127,6 +127,11 @@ function participationModeLabel(mode: string) {
   return "";
 }
 
+function formatAnswerDuration(duration: number) {
+  const seconds = Math.ceil(duration / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 type SessionState = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
 type WhatNextStage = "preview" | "question" | "fullVideo";
@@ -489,6 +494,8 @@ export default function HostPage() {
       setTopTenScored(Array.isArray(active?.topTenResults));
       setOrderingPlaybackIndex(Number(session.orderingPlaybackIndex) || 0);
       setOrderingPlaybackStartedAt(Number(session.orderingPlaybackStartedAt) || 0);
+      setCinemaPlaybackIndex(Number(session.cinemaPlaybackIndex) || 0);
+      setCinemaPlaybackStartedAt(Number(session.cinemaPlaybackStartedAt) || 0);
       if (active?.whatNextStage === "preview" || active?.whatNextStage === "question" || active?.whatNextStage === "fullVideo") {
         setWhatNextStage(active.whatNextStage);
       }
@@ -899,10 +906,14 @@ export default function HostPage() {
     }
     const duration = roundDuration(test.mechanicId, test.duration);
     const timedAnswers = !performanceTest && test.mechanicId !== "hot_potato" && test.mechanicId !== "auction" &&
-      !isOrderingTest(test.mechanicTitle, test.mechanicId) && !isWhatNextTest(test.mechanicTitle);
+      !isOrderingTest(test.mechanicTitle, test.mechanicId) && !isWhatNextTest(test.mechanicTitle) && !isCinemaTest(test.mechanicTitle);
     const deadline = resume || phase === "answers" ? activeAnswerDeadline
       : phase === "test" && timedAnswers && duration > 0 ? Date.now() + duration : 0;
-    const answerDeadline = deadline ? Timestamp.fromMillis(deadline) : undefined;
+    // Keep the normal server-side deadline closed until the cinema playback finishes.
+    const cinemaStillPlaying = phase === "test" && isCinemaTest(test.mechanicTitle) &&
+      (!resume || cinemaPlaybackIndex < CINEMA_LETTERS.length);
+    const answerDeadline = cinemaStillPlaying ? Timestamp.fromMillis(0)
+      : deadline ? Timestamp.fromMillis(deadline) : undefined;
     const reviewFields = phase === "answers" ? {
       reviewFromTest: activePhase === "test",
       ...(answerDeadline ? { answerDeadline } : {}),
@@ -980,7 +991,7 @@ export default function HostPage() {
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
     if (updated) setKaraokeStage(false);
-  }, [activeTestId, activePhase, activeAnswerDeadline, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, advanced.status, sessionId, reviewFromTest, whatNextStage]);
+  }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, advanced.status, sessionId, reviewFromTest, whatNextStage]);
 
   async function showNextPasitoClue() {
     if (!activeTest || !pasitoActive || activePhase !== "test") return;
@@ -1328,7 +1339,7 @@ export default function HostPage() {
 
   useEffect(() => {
     if (
-      !isCinemaTest(activeTest?.mechanicTitle || "") ||
+      !sessionId || !activeTest || !isCinemaTest(activeTest.mechanicTitle) ||
       activePhase !== "test" ||
       cinemaPlaybackStartedAt === 0 ||
       cinemaPlaybackIndex >= CINEMA_LETTERS.length
@@ -1339,17 +1350,27 @@ export default function HostPage() {
       if (cinemaPlaybackUpdateRef.current === cinemaPlaybackIndex) return;
       const currentIndex = cinemaPlaybackIndex;
       cinemaPlaybackUpdateRef.current = currentIndex;
-      void updateSession({
-        cinemaPlaybackIndex: Math.min(CINEMA_LETTERS.length, currentIndex + 1),
-        cinemaPlaybackStartedAt: Date.now(),
-      }).then((updated) => {
-        if (!updated && cinemaPlaybackUpdateRef.current === currentIndex) {
-          cinemaPlaybackUpdateRef.current = null;
-        }
+      const sessionRef = doc(db, "sessions", sessionId);
+      void runTransaction(db, async (transaction) => {
+        const session = (await transaction.get(sessionRef)).data();
+        if (session?.activePhase !== "test" || session.activeTestId !== activeTest.id ||
+          session.cinemaPlaybackIndex !== currentIndex || session.cinemaPlaybackStartedAt !== cinemaPlaybackStartedAt) return;
+        const nextIndex = currentIndex + 1;
+        const now = Date.now();
+        const duration = roundDuration(activeTest.mechanicId, activeTest.duration);
+        transaction.update(sessionRef, {
+          cinemaPlaybackIndex: nextIndex,
+          cinemaPlaybackStartedAt: now,
+          ...(nextIndex === CINEMA_LETTERS.length
+            ? { "activeTestData.answerDeadline": duration > 0 ? Timestamp.fromMillis(now + duration) : null } : {}),
+        });
+      }).catch(() => {
+        if (cinemaPlaybackUpdateRef.current === currentIndex) cinemaPlaybackUpdateRef.current = null;
+        setError("No se pudo avanzar al siguiente fragmento.");
       });
     }, 250);
     return () => window.clearInterval(timer);
-  }, [activeTest, activePhase, cinemaPlaybackIndex, cinemaPlaybackStartedAt, updateSession]);
+  }, [activeTest, activePhase, cinemaPlaybackIndex, cinemaPlaybackStartedAt, sessionId]);
 
   useEffect(() => {
     if (
@@ -1400,7 +1421,7 @@ export default function HostPage() {
     }
   }
 
-  async function reviewAnswer(answer: HostAnswer, points: number) {
+  async function reviewAnswer(answer: HostAnswer, award: number | "cinema") {
     if (isPilotActive) {
       setError("La pregunta piloto no puntúa.");
       return;
@@ -1417,12 +1438,14 @@ export default function HostPage() {
       await runTransaction(db, async (transaction) => {
         const current = await transaction.get(response);
         if (!current.exists() || current.data().reviewed) return;
+        const points = award === "cinema" ? cinemaAwardedPoints(readCinemaCorrectLetters(current.data().correctLetters).length) : award;
         transaction.update(response, { reviewed: true, awardedPoints: points });
         if (answer.teamId && points !== 0) {
           transaction.update(doc(sessionRef, "teams", answer.teamId), { score: increment(points) });
           transaction.set(doc(sessionRef, "scores", `answer-${answer.id}`), {
             sessionId, teamId: answer.teamId, testId: answer.testId, points,
-            note: "Revisión manual de una respuesta", assignedBy: userId, createdAt: serverTimestamp(),
+            note: award === "cinema" ? "Puntuación neta de Cinéfilos" : "Revisión manual de una respuesta",
+            assignedBy: userId, createdAt: serverTimestamp(),
           });
         }
       });
@@ -1436,55 +1459,20 @@ export default function HostPage() {
 
   async function toggleCinemaLetter(answer: HostAnswer, letter: CinemaLetter) {
     if (!sessionId || answer.reviewed || busy) return;
-    const correctLetters = answer.correctLetters.includes(letter)
-      ? answer.correctLetters.filter((current) => current !== letter)
-      : [...answer.correctLetters, letter];
     setBusy(true);
     setError("");
     try {
-      await updateDoc(
-        doc(db, "sessions", sessionId, "answers", answer.id),
-        { correctLetters },
-      );
+      const response = doc(db, "sessions", sessionId, "answers", answer.id);
+      await runTransaction(db, async (transaction) => {
+        const current = (await transaction.get(response)).data();
+        if (!current || current.reviewed) return;
+        const letters = readCinemaCorrectLetters(current.correctLetters);
+        const correctLetters = letters.includes(letter) ? letters.filter((item) => item !== letter) : [...letters, letter];
+        transaction.update(response, { correctLetters });
+      });
     } catch (reviewError) {
       console.error(reviewError);
       setError("No se pudo actualizar la revisión de la respuesta.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function awardCinemaScore(answer: HostAnswer) {
-    if (!sessionId || !answer.teamId || answer.reviewed || busy) return;
-    const points = cinemaAwardedPoints(answer.correctLetters.length);
-    setBusy(true);
-    setError("");
-    try {
-      const batch = writeBatch(db);
-      batch.update(
-        doc(db, "sessions", sessionId, "answers", answer.id),
-        { reviewed: true, awardedPoints: points },
-      );
-      if (points > 0) {
-        const scoreRef = doc(collection(db, "sessions", sessionId, "scores"));
-        batch.set(scoreRef, {
-          sessionId,
-          teamId: answer.teamId,
-          testId: activeTestId,
-          points,
-          note: "Puntuación neta de Cinéfilos",
-          assignedBy: userId,
-          createdAt: serverTimestamp(),
-        });
-        batch.update(
-          doc(db, "sessions", sessionId, "teams", answer.teamId),
-          { score: increment(points) },
-        );
-      }
-      await batch.commit();
-    } catch (reviewError) {
-      console.error(reviewError);
-      setError("No se pudo asignar la puntuación de Cinéfilos.");
     } finally {
       setBusy(false);
     }
@@ -1503,11 +1491,11 @@ export default function HostPage() {
   return (
     <main className="min-h-screen bg-[#F6EEDC] px-5 py-8 text-[#173F32] md:px-10">
       <div className="mx-auto max-w-5xl">
-        <p className="text-xs font-black uppercase tracking-widest text-[#829487]">¡Noshe de Trivia! / Host</p>
+        <p className="text-xs font-black uppercase tracking-widest text-[#536859]">¡Noshe de Trivia! / Host</p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black md:text-4xl">Control del presentador</h1>
-            <p className="mt-2 text-sm text-[#718176]">Activa pruebas y avanza entre sus fases.</p>
+            <p className="mt-2 text-sm text-[#536859]">Activa pruebas y avanza entre sus fases.</p>
           </div>
           {!userId && (
             <button onClick={enterGoogle} className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black">
@@ -1518,7 +1506,7 @@ export default function HostPage() {
 
         {!sessionId ? (
           <form onSubmit={(event) => void loadSession(undefined, event)} className="mt-8 max-w-md rounded-3xl bg-white/80 p-6 shadow-lg">
-            <label className="block text-xs font-black uppercase tracking-wider text-[#829487]">
+            <label className="block text-xs font-black uppercase tracking-wider text-[#536859]">
               Código de sesión
               <input
                 required
@@ -1629,9 +1617,9 @@ export default function HostPage() {
               )}
               {!pilotCompleted && !isPilotActive && (
                 <div className="mt-4 rounded-2xl border border-[#E8BE50] bg-[#F7EBCB] p-4">
-                  <p className="text-xs font-black uppercase tracking-wider text-[#96732D]">Antes de empezar</p>
+                  <p className="text-xs font-black uppercase tracking-wider text-[#6F5A20]">Antes de empezar</p>
                   <h3 className="mt-1 font-black">Pregunta piloto · no puntúa</h3>
-                  <p className="mt-1 text-sm text-[#718176]">
+                  <p className="mt-1 text-sm text-[#536859]">
                     Practicad cómo responder, en la modalidad seleccionada en Studio.
                   </p>
                   <button
@@ -1656,9 +1644,9 @@ export default function HostPage() {
                 <div className="mt-4 rounded-2xl border border-[#E8BE50] bg-[#F7EBCB] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-black uppercase tracking-wider text-[#96732D]">Práctica · no puntúa</p>
+                      <p className="text-xs font-black uppercase tracking-wider text-[#6F5A20]">Práctica · no puntúa</p>
                       <h3 className="mt-1 font-black">{pilotSettings.question}</h3>
-                      <p className="mt-1 text-sm text-[#718176]">
+                      <p className="mt-1 text-sm text-[#536859]">
                         {pilotSettings.participationMode === "oral" ? "Respuestas en voz alta." :
                           pilotSettings.participationMode === "individual" ? `${activeAnswers.length} respuestas individuales.` :
                             `${new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/${teams.length} equipos han respondido.`}
@@ -1684,13 +1672,13 @@ export default function HostPage() {
                         type="button"
                         onClick={() => void changePhase(phase)}
                         disabled={busy}
-                        className={`rounded-lg px-3 py-2 text-xs font-bold ${activePhase === phase ? "bg-[#E8BE50] text-[#173F32]" : "bg-white text-[#718176]"}`}
+                        className={`rounded-lg px-3 py-2 text-xs font-bold ${activePhase === phase ? "bg-[#E8BE50] text-[#173F32]" : "bg-white text-[#536859]"}`}
                       >
                         {phase === "test" ? "Pregunta" : phase === "answers" ? "Respuestas" : "Solución"}
                       </button>
                     ))}
                     {activePhase === "answers" && (
-                      <span className="self-center text-xs font-bold text-[#718176]">
+                      <span className="self-center text-xs font-bold text-[#536859]">
                         Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}.
                       </span>
                     )}
@@ -1710,9 +1698,9 @@ export default function HostPage() {
                   <div key={test.id} className={`rounded-2xl border p-4 ${activeTestId === test.id ? "border-[#E8BE50] bg-[#F7EBCB]" : "border-[#173F32]/10"}`}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <p className="text-[10px] font-black uppercase tracking-wider text-[#829487]">Prueba {index + 1}</p>
+                        <p className="text-[10px] font-black uppercase tracking-wider text-[#536859]">Prueba {index + 1}</p>
                         <h3 className="mt-1 font-black">{test.name}</h3>
-                        <p className="mt-1 text-xs text-[#829487]">
+                        <p className="mt-1 text-xs text-[#536859]">
                           {test.type}
                           {" · "}
                           {test.points} {test.points === 1 ? "punto" : "puntos"}
@@ -1745,7 +1733,7 @@ export default function HostPage() {
                         ) : (
                           <video controls className="max-h-40 w-full rounded-lg" src={test.mediaUrl} />
                         )}
-                        {test.mediaName && <p className="mt-2 truncate px-1 text-xs text-[#829487]">{test.mediaName}</p>}
+                        {test.mediaName && <p className="mt-2 truncate px-1 text-xs text-[#536859]">{test.mediaName}</p>}
                       </div>
                     )}
                     {isImageGuessTest(test.mechanicTitle, test.mechanicId) && (
@@ -1803,7 +1791,7 @@ export default function HostPage() {
                                 phase === "solution" ? !performance || performance.completed < performance.teamIds.length
                                   : (phase === "test" || phase === "introduction") && Boolean(performance) && !(phase === "test" && activePhase === "answers" && reviewFromTest)
                               ))}
-                            className={`rounded-lg px-3 py-2 text-xs font-bold ${activePhase === phase ? "bg-[#E8BE50] text-[#173F32]" : "bg-white text-[#718176]"}`}
+                            className={`rounded-lg px-3 py-2 text-xs font-bold ${activePhase === phase ? "bg-[#E8BE50] text-[#173F32]" : "bg-white text-[#536859]"}`}
                           >
                             {phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución"}
                           </button>
@@ -1838,7 +1826,7 @@ export default function HostPage() {
                         )}
                         {isWhatNextTest(test.mechanicTitle) && activePhase === "test" && (
                           <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-[#718176]">
+                            <span className="text-xs font-bold text-[#536859]">
                               Paso: {whatNextStage === "preview" ? "fragmento" : whatNextStage === "question" ? "opciones" : "vídeo completo"}
                             </span>
                             <button
@@ -1869,19 +1857,18 @@ export default function HostPage() {
                             >
                               {karaokeStage ? "Karaoke en curso" : "Iniciar canción completa"}
                             </button>
-                            <span className="text-xs font-bold text-[#718176]">
+                            <span className="text-xs font-bold text-[#536859]">
                               TV muestra la frase y reproduce la canción completa.
                             </span>
                           </div>
                         )}
-                        {isAltoElLapizTest(test.mechanicTitle) && activePhase === "test" && (
-                          <p className="mt-3 text-xs font-bold text-[#718176]">
-                            Cada concursante envía una única respuesta y no hay límite de tiempo. El presentador valida las respuestas y asigna los puntos.
-                          </p>
-                        )}
-                        {isLaListaTest(test.mechanicTitle) && activePhase === "test" && (
-                          <p className="mt-3 text-xs font-bold text-[#718176]">
-                            Solo responde el anfitrión de cada equipo y puede añadir varias palabras durante un minuto.
+                        {activePhase === "test" && (isAltoElLapizTest(test.mechanicTitle) || isLaListaTest(test.mechanicTitle)) && (
+                          <p className="mt-3 text-xs font-bold text-[#536859]">
+                            {activeMode === "team" ? "Responde el anfitrión de cada equipo." : activeMode === "individual" ? "Responde cada participante." : "Las respuestas se dan en voz alta."}
+                            {" "}{isLaListaTest(test.mechanicTitle) ? "Se pueden dar varias palabras." : "Una palabra por respuesta."}
+                            {" "}{activeAnswerDeadline
+                              ? `Tiempo disponible · ${formatAnswerDuration(roundDuration(test.mechanicId, test.duration))}.`
+                              : "Sin límite de tiempo."}
                           </p>
                         )}
                         {isPasitoAPasitoTest(test.mechanicTitle) && activePhase === "test" && (
@@ -1902,27 +1889,29 @@ export default function HostPage() {
                           </div>
                         )}
                         {isCinemaTest(test.mechanicTitle) && activePhase === "test" && (
-                          <p className="mt-3 text-xs font-bold text-[#718176]">
-                            Fragmento {Math.min(cinemaPlaybackIndex + 1, CINEMA_LETTERS.length)} de {CINEMA_LETTERS.length}; tras los siete se habilitan las respuestas A–G.
+                          <p className="mt-3 text-xs font-bold text-[#536859]">
+                            {cinemaPlaybackIndex < CINEMA_LETTERS.length
+                              ? `Fragmento ${cinemaPlaybackIndex + 1} de ${CINEMA_LETTERS.length} · después se abre el turno de respuesta.`
+                              : activeMode === "oral" ? "Ya se puede responder en voz alta." : "Ya se pueden enviar las respuestas A–G desde el móvil."}
                           </p>
                         )}
                         {isImageGuessTest(test.mechanicTitle, test.mechanicId) && activePhase === "test" && (
-                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                          <p className="mt-3 text-xs font-bold text-[#536859]">
                             Equipos que han respondido: {new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/{teams.length}. La pantalla avanzará sola cuando todos contesten.
                           </p>
                         )}
                         {isImageGuessTest(test.mechanicTitle, test.mechanicId) && activePhase === "answers" && (
-                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                          <p className="mt-3 text-xs font-bold text-[#536859]">
                             Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}; después se revelará la solución.
                           </p>
                         )}
                         {isOrderingTest(test.mechanicTitle, test.mechanicId) && activePhase === "answers" && (
-                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                          <p className="mt-3 text-xs font-bold text-[#536859]">
                             Mostrando las combinaciones enviadas. Pulsa «Solución» para revelar el orden correcto.
                           </p>
                         )}
                         {isOrderingTest(test.mechanicTitle, test.mechanicId) && activePhase === "test" && (
-                          <p className="mt-3 text-xs font-bold text-[#718176]">
+                          <p className="mt-3 text-xs font-bold text-[#536859]">
                             {orderingPlaybackIndex < orderingLetters.length
                               ? `Reproduciendo fragmento ${orderingLetters[orderingPlaybackIndex]} (${orderingPlaybackIndex + 1} de ${orderingLetters.length}); cada vídeo dura unos 20 segundos.`
                               : "Ya se han mostrado todos los fragmentos. TV mantiene los cinco en pantalla para recordarlos mientras responden."}
@@ -1939,7 +1928,7 @@ export default function HostPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-xl font-black">Marcador</h2>
-                    <p className="mt-1 text-xs text-[#829487]">
+                    <p className="mt-1 text-xs text-[#536859]">
                       {isPilotActive ? "La pregunta piloto no suma puntos." : "Asigna puntos manualmente al equipo seleccionado."}
                     </p>
                   </div>
@@ -1950,8 +1939,8 @@ export default function HostPage() {
                     <div key={team.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
                       <div>
                         <h3 className="font-black">{team.name}</h3>
-                        {team.captainName && <p className="mt-1 text-xs text-[#829487]">Anfitrión: {team.captainName}</p>}
-                        <p className="mt-1 text-2xl font-black text-[#E77D62]">{team.score} <span className="text-xs text-[#829487]">puntos</span></p>
+                        {team.captainName && <p className="mt-1 text-xs text-[#536859]">Anfitrión: {team.captainName}</p>}
+                        <p className="mt-1 text-2xl font-black text-[#9B4E3D]">{team.score} <span className="text-xs text-[#536859]">puntos</span></p>
                       </div>
                       {!isPilotActive && <div className="flex gap-2">
                         {quickScoreOptions.map((points) => (
@@ -1962,13 +1951,13 @@ export default function HostPage() {
                       </div>}
                     </div>
                   ))}
-                  {teams.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay equipos conectados.</p>}
+                  {teams.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay equipos conectados.</p>}
                 </div>
               </section>
 
               <section className="rounded-3xl bg-white/80 p-6">
                 <h2 className="text-xl font-black">Participantes</h2>
-                <p className="mt-1 text-xs text-[#829487]">{participants.length} personas en la sesión.</p>
+                <p className="mt-1 text-xs text-[#536859]">{participants.length} personas en la sesión.</p>
                 <div className="mt-4 space-y-2">
                   {participants.map((participant) => (
                     <div key={participant.id} className="flex items-center justify-between rounded-xl bg-[#F6EEDC] px-3 py-3 text-sm">
@@ -1978,7 +1967,7 @@ export default function HostPage() {
                       </span>
                     </div>
                   ))}
-                  {participants.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay participantes.</p>}
+                  {participants.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay participantes.</p>}
                 </div>
               </section>
             </div>
@@ -1986,9 +1975,11 @@ export default function HostPage() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-black">{isPilotActive ? "Respuestas de la pregunta piloto" : "Respuestas recibidas"}</h2>
-                  <p className="mt-1 text-xs text-[#829487]">
+                  <p className="mt-1 text-xs text-[#536859]">
                   {isPilotActive
                     ? "Respuestas de práctica; no se asignan puntos."
+                    : activeTest && isCinemaTest(activeTest.mechanicTitle)
+                      ? "Marca los títulos acertados de A a G y confirma la puntuación."
                     : activeTest && isMilOjosTest(activeTest.mechanicTitle)
                       ? "Revisa las dos respuestas y asigna 0, 1 o 2 puntos según los aciertos."
                       : activeTest && isGeoGuessrTest(activeTest.mechanicTitle)
@@ -2004,10 +1995,12 @@ export default function HostPage() {
                       : <>Revisa las respuestas y asigna puntos al equipo. Valor de esta prueba: {activeTest?.points ?? 1}{" "}{(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.</>}
                   </p>
                 </div>
-                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#96732D]">{activeAnswers.length} respuestas</span>
+                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#6F5A20]">{activeAnswers.length} respuestas</span>
               </div>
               <div className="mt-4 space-y-3">
                 {activeAnswers.map((answer) => {
+                  const cinemaResponse = activeTest && isCinemaTest(activeTest.mechanicTitle) ? readCinemaResponse(answer.value) : {};
+                  const cinemaReview = Object.keys(cinemaResponse).length > 0;
                   const isAltoResponse =
                     activeTest !== undefined &&
                     isAltoElLapizTest(activeTest.mechanicTitle);
@@ -2067,7 +2060,20 @@ export default function HostPage() {
                   return (
                   <div key={answer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
                     <div className="min-w-0 flex-1">
-                      {activeTest && isMilOjosTest(activeTest.mechanicTitle) ? (
+                      {cinemaReview ? (
+                        <ul className="grid gap-2 text-sm sm:grid-cols-2">
+                          {activeTest?.cinemaItems.map(({ letter, movieTitle }) => (
+                            <li key={letter} className="min-w-0">
+                              <button type="button" aria-pressed={answer.correctLetters.includes(letter)} disabled={busy || answer.reviewed}
+                                onClick={() => void toggleCinemaLetter(answer, letter)}
+                                className={`w-full rounded-xl px-3 py-2 text-left wrap-anywhere ${answer.correctLetters.includes(letter) ? "bg-[#173F32] text-white" : "bg-[#DCE9DF]"}`}>
+                                <span className="block font-black">{letter} · {cinemaResponse[letter] || "—"}</span>
+                                <span className="block text-xs">Solución · {movieTitle}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : activeTest && isMilOjosTest(activeTest.mechanicTitle) ? (
                         <div className="space-y-1 text-sm font-bold">
                           <p>Pregunta 1: {readMilOjosResponse(answer.value).first || "—"}</p>
                           <p>Pregunta 2: {readMilOjosResponse(answer.value).second || "—"}</p>
@@ -2085,7 +2091,7 @@ export default function HostPage() {
                       ) : (
                         <p className="text-sm font-bold">{activeConnectionBoard.length ? formatConnectionAnswer(activeConnectionBoard, answer.value) : answer.value}</p>
                       )}
-                      <p className="mt-1 text-[10px] uppercase tracking-wider text-[#829487]">
+                      <p className="mt-1 text-[10px] uppercase tracking-wider text-[#536859]">
                         {isAltoResponse
                           ? `${participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"} · ${answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Sin equipo"}`
                           : activeMode === "individual" ? participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"
@@ -2119,7 +2125,13 @@ export default function HostPage() {
                         </p>
                       )}
                     </div>
-                    {!isPilotActive && !topTenActive &&
+                    {cinemaReview && !answer.reviewed && (
+                      <button type="button" onClick={() => void reviewAnswer(answer, "cinema")} disabled={busy}
+                        className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                        Confirmar · {cinemaAwardedPoints(answer.correctLetters.length)} puntos
+                      </button>
+                    )}
+                    {!cinemaReview && !isPilotActive && !topTenActive &&
                       !isAdvancedRound(activeTest?.mechanicId) && !answer.reviewed && (
                       <div className="flex gap-2">
                         {answerPointOptions.map((points) => (
@@ -2156,7 +2168,7 @@ export default function HostPage() {
                   </div>
                   );
                 })}
-                {activeAnswers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#829487]">Todavía no hay respuestas para esta prueba.</p>}
+                {activeAnswers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay respuestas para esta prueba.</p>}
               </div>
             </section>
           </div>

@@ -75,6 +75,21 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.tv-round-content > * + * {
+  margin-block-start: clamp(0.5rem, 2dvh, 1.25rem);
+}
+
+.tv-round-choices article img {
+  max-height: clamp(5rem, 15dvh, 10rem);
+}
+
+@media (max-height: 800px) {
+  .tv-round-choices article {
+    gap: 0.25rem;
+    padding-block: 0.5rem;
+  }
+}
+
 @keyframes noshe-phase-in {
   from {
     opacity: 0;

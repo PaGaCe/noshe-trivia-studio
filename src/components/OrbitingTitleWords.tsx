@@ -72,7 +72,7 @@ export function OrbitingTitleWords({ title, cueOnSwap = false }: { title: string
   }, [title, cueOnSwap]);
 
   return (
-    <span ref={containerRef} className="noshe-title-words" aria-label={title}>
+    <span ref={containerRef} className="noshe-title-words">
       {title.trim().split(/\s+/).map((word, index) => (
         <span key={index} aria-hidden="true" className="noshe-title-word">{word}</span>
       ))}
