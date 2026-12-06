@@ -1,5 +1,6 @@
 import { useId, useState, type Dispatch, type SetStateAction } from "react";
 import { ContestOpening, ContestWelcomePlayback } from "@/components/ContestOpening";
+import { ContestLobby } from "@/components/ContestLobby";
 import { openingTitleColor, type DesignSettings, type AmbienceSettings } from "@/lib/contest-look";
 import { DEFAULT_OPENING_RULES, OPENING_TEST_COUNT, type OpeningScreen } from "@/lib/contest-opening";
 
@@ -11,7 +12,7 @@ export function ContestOpeningPreview({ title, subtitle, testCount, design, ambi
   ambience: AmbienceSettings;
   onDesignChange: Dispatch<SetStateAction<DesignSettings>>;
 }) {
-  const [screen, setScreen] = useState<Exclude<OpeningScreen, "lobby">>("welcome");
+  const [screen, setScreen] = useState<OpeningScreen>("welcome");
   const [replay, setReplay] = useState(0);
   const restart = () => setReplay((previous) => previous + 1);
   const ruleHelpId = useId();
@@ -20,7 +21,8 @@ export function ContestOpeningPreview({ title, subtitle, testCount, design, ambi
   return (
     <div className="space-y-4 rounded-2xl bg-white/70 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2" aria-label="Pantalla de apertura">
+        <div className="flex flex-wrap gap-2" aria-label="Pantalla de apertura">
+          <button type="button" className={button} aria-pressed={screen === "lobby"} onClick={() => setScreen("lobby")}>Sala de espera</button>
           <button type="button" className={button} aria-pressed={screen === "welcome"} onClick={() => setScreen("welcome")}>Bienvenida</button>
           <button type="button" className={button} aria-pressed={screen === "rules"} onClick={() => setScreen("rules")}>Normas</button>
         </div>
@@ -45,7 +47,7 @@ export function ContestOpeningPreview({ title, subtitle, testCount, design, ambi
             Usar color de acento
           </button>
         </div>
-      ) : (
+      ) : screen === "rules" && (
         <div className="space-y-2">
           <label className="block text-sm font-bold">
             Texto de las normas
@@ -66,8 +68,10 @@ export function ContestOpeningPreview({ title, subtitle, testCount, design, ambi
         </div>
       )}
       <div className="relative mx-auto aspect-video w-full max-w-5xl overflow-hidden rounded-xl">
-        <ContestOpening key={screen + replay} screen={screen} title={title} subtitle={subtitle}
-          testCount={testCount} design={design} ambience={ambience} preview />
+        {screen === "lobby"
+          ? <ContestLobby key={replay} title={title} subtitle={subtitle} design={design} ambience={ambience} preview />
+          : <ContestOpening key={screen + replay} screen={screen} title={title} subtitle={subtitle}
+              testCount={testCount} design={design} ambience={ambience} preview />}
       </div>
     </div>
   );

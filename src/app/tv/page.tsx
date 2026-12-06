@@ -16,6 +16,7 @@ import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
 import { IntermissionPresentation } from "@/components/IntermissionPresentation";
+import { ContestLobby } from "@/components/ContestLobby";
 import { ContestOpening, ContestWelcomePlayback } from "@/components/ContestOpening";
 import { readContestTestProgress, type ContestTestProgress } from "@/lib/contest-progress";
 import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
@@ -91,6 +92,7 @@ export default function TvPage() {
   const [contestTestCount, setContestTestCount] = useState(0);
   const [showJoinQr, setShowJoinQr] = useState(false);
   const [openingScreen, setOpeningScreen] = useState<OpeningScreen>("lobby");
+  const [lobbyTeamMode, setLobbyTeamMode] = useState(false);
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
   const [activeTestId, setActiveTestId] = useState("");
@@ -198,6 +200,7 @@ export default function TvPage() {
         setContestTestCount(Number.isInteger(data.contestTestCount) && data.contestTestCount >= 0 ? data.contestTestCount : 0);
         setShowJoinQr(data.showJoinQr === true);
         setOpeningScreen(readOpeningScreen(data.openingScreen, data.showWelcomeScreen));
+        setLobbyTeamMode(data.settings?.participationMode === "team");
         setAnswerRevealIndex(Math.max(0, Number(data.answerRevealIndex) || 0));
         setOrderingPlaybackIndex(Math.min(
           orderingLetters.length,
@@ -596,6 +599,10 @@ export default function TvPage() {
   const panelHighlight = readableAccent(design.accentColor, panelStyle.backgroundColor === "transparent" ? stageBackground : String(panelStyle.backgroundColor));
   const introInk = useTitleCard ? String(panelStyle.color) : mainTextColor;
   const leaderboardVisible = showScores && design.scoreboard !== "Oculto" && teams.length > 0;
+  const isLobby = status === "waiting" && openingScreen === "lobby";
+  const joinAccess = showJoinQr && accessCode && typeof window !== "undefined"
+    ? { code: accessCode, url: `${window.location.origin}/join?session=${accessCode}` }
+    : undefined;
   const leaderboardCount = design.scoreboard === "Clasificación completa" ? teams.length : 3;
   const phaseTransitionClass = transitionClass(ambience);
   const animateIntroduction = animationsEnabled && test?.presentation?.animation !== "ninguna";
@@ -644,7 +651,7 @@ export default function TvPage() {
           onReplay={() => setIntroductionReplay((value) => value + 1)}
         />
       )}
-      {showJoinQr && accessCode && typeof window !== "undefined" && (
+      {joinAccess && !isLobby && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102C24]/95 p-6 text-center text-[#173F32] backdrop-blur-sm md:p-12">
           <section className="w-full max-w-3xl rounded-[2rem] p-8 shadow-2xl md:p-12" style={{ backgroundColor: design.backgroundColor, color: contrastInk(design.backgroundColor) }}>
             <p className="text-sm font-black uppercase tracking-[0.3em] opacity-75">
@@ -658,7 +665,7 @@ export default function TvPage() {
             </p>
             <div className="mx-auto mt-8 w-fit rounded-3xl bg-white p-5 shadow-lg">
               <QRCodeSVG
-                value={`${window.location.origin}/join?session=${accessCode}`}
+                value={joinAccess.url}
                 size={280}
                 bgColor="#FFFFFF"
                 fgColor="#173F32"
@@ -669,12 +676,12 @@ export default function TvPage() {
               Código de acceso
             </p>
             <p className="mt-2 text-5xl font-black tracking-[0.3em] md:text-7xl">
-              {accessCode}
+              {joinAccess.code}
             </p>
           </section>
         </div>
       )}
-      {leaderboardVisible && !titleOnlyIntroduction && (status !== "waiting" || openingScreen === "lobby") && (
+      {leaderboardVisible && !titleOnlyIntroduction && status !== "waiting" && (
         <div
           className="absolute right-6 top-6 z-10 max-h-[82vh] overflow-y-auto p-4 text-left backdrop-blur"
           style={{ backgroundColor: softPanelColor, borderRadius: "var(--look-radius)" }}
@@ -701,67 +708,9 @@ export default function TvPage() {
           onReplay={() => setWelcomeReplay((value) => value + 1)} />
       )}
 
-      {status === "waiting" && openingScreen === "lobby" && (
-        <section
-          aria-label="Sala de espera del concurso"
-          className="absolute inset-0 z-0 flex min-h-screen flex-col items-center overflow-hidden px-5 text-center"
-          style={{ backgroundColor: design.backgroundColor, color: contrastInk(design.backgroundColor) }}
-        >
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 opacity-70"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(23,63,50,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(23,63,50,0.08) 1px, transparent 1px)",
-              backgroundSize: "60px 60px",
-            }}
-          />
-          <div aria-hidden="true" className="absolute -left-28 top-24 h-80 w-80 rounded-full bg-[var(--look-accent)] opacity-30" />
-          <div aria-hidden="true" className="absolute -right-36 top-8 h-[26rem] w-[26rem] rounded-full bg-[var(--look-accent)] opacity-30" />
-
-          <div className="relative z-10 mx-auto w-full max-w-6xl pt-10 md:pt-12">
-            <p className="text-xs font-black uppercase tracking-[0.35em] text-[#718176] md:text-sm">
-              Sala de espera
-            </p>
-            <h1 className="mx-auto mt-4 max-w-6xl -rotate-2 break-words text-5xl font-black leading-[0.95] tracking-tight text-[#3D704F] drop-shadow-sm md:text-8xl">
-              {contestName || "Concurso"}
-            </h1>
-            <p className="mt-5 text-base font-bold text-[#55745D] md:text-xl">
-              Preparad vuestros equipos para jugar
-            </p>
-          </div>
-
-          <div aria-hidden="true" className="relative mt-auto flex h-[45vh] min-h-64 w-full max-w-6xl items-end justify-center">
-            <Image
-              src="/images/espera-tv/¡Noshe de Trivia!.png"
-              alt=""
-              width={595}
-              height={487}
-              sizes="(max-width: 768px) 30vw, 30vw"
-              className="w-[30%] max-h-full object-contain object-bottom mix-blend-multiply md:h-[78%] md:w-auto"
-            />
-            <Image
-              src="/images/espera-tv/¡Noshe de Trivia! (1).png"
-              alt=""
-              width={874}
-              height={809}
-              sizes="(max-width: 768px) 42vw, 42vw"
-              className="z-10 w-[42%] max-h-full object-contain object-bottom mix-blend-multiply md:h-full md:w-auto"
-            />
-            <Image
-              src="/images/espera-tv/¡Noshe de Trivia! (2).png"
-              alt=""
-              width={545}
-              height={784}
-              sizes="(max-width: 768px) 25vw, 25vw"
-              className="w-[25%] max-h-full object-contain object-bottom mix-blend-multiply md:h-[95%] md:w-auto"
-            />
-          </div>
-
-          <p className="relative z-10 mb-5 rounded-full bg-white/80 px-5 py-3 text-xs font-bold text-[#55745D] shadow-sm md:text-sm">
-            El presentador está preparando la primera prueba
-          </p>
-        </section>
+      {isLobby && (
+        <ContestLobby title={contestName} subtitle={contestSubtitle} design={design} ambience={ambience}
+          access={joinAccess} teams={lobbyTeamMode && showScores && design.scoreboard !== "Oculto" ? teams : undefined} />
       )}
 
       {status === "live" && test && (

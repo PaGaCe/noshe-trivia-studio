@@ -1016,6 +1016,7 @@ export default function HomePage() {
         accessCode,
         status: "waiting",
         openingScreen: "lobby",
+        showJoinQr: true,
         pilotCompleted: false,
         activeTestId: null,
         activePhase: null,

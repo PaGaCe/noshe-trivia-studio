@@ -1,0 +1,261 @@
+.noshe-lobby {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: auto;
+  container-type: size;
+  background:
+    radial-gradient(ellipse at 29% 56%, color-mix(in srgb, var(--look-accent) 15%, transparent), transparent 56%),
+    var(--look-primary);
+}
+
+.noshe-lobby::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(currentColor 1px, transparent 1.5px);
+  background-size: max(9px, 1.1cqw) max(9px, 1.1cqw);
+  opacity: .19;
+  mask-image: radial-gradient(ellipse at 45% 45%, transparent 36%, #000 88%);
+}
+
+.noshe-lobby__layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2.8cqh 4cqw;
+  width: min(100%, 188cqh);
+  min-height: 100cqh;
+  margin-inline: auto;
+  padding: 5cqh 4.5cqw 3.8cqh;
+}
+
+.noshe-lobby__layout[data-access="hidden"] { grid-template-columns: minmax(0, 1fr); }
+
+.noshe-lobby__stage {
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1cqh;
+}
+
+.noshe-lobby__heading {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 124cqh);
+  text-align: center;
+  animation: noshe-opening-rise var(--noshe-bounce-time) cubic-bezier(.2,.8,.25,1.08) both;
+}
+
+.noshe-lobby__label {
+  display: inline-flex;
+  align-items: center;
+  gap: .55em;
+  padding: .38em .9em;
+  border: 1px solid currentColor;
+  border-radius: 100vw;
+  background: var(--look-primary);
+  color: var(--look-on-primary);
+  font-size: clamp(9px, min(1.35cqw, 2.4cqh), 34px);
+  font-weight: 850;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.noshe-lobby__label span {
+  inline-size: .56em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--look-accent);
+  box-shadow: 0 0 0 .19em color-mix(in srgb, var(--look-accent) 35%, transparent);
+}
+
+.noshe-lobby__heading h1,
+.noshe-lobby__heading h3 { margin-top: 1cqh; color: var(--lobby-title); }
+
+.noshe-lobby__subtitle {
+  width: 82%;
+  margin: -1.6cqh auto 0;
+  color: var(--lobby-subtitle);
+}
+
+.noshe-lobby__art {
+  position: relative;
+  flex: 1;
+  width: min(100%, 104cqh);
+  min-height: 23cqh;
+  max-height: 44cqh;
+  margin-bottom: 1cqh;
+  isolation: isolate;
+}
+
+.noshe-lobby__art::before {
+  content: "";
+  position: absolute;
+  inset: 11% 1% 3%;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(123deg, transparent 0 12px, color-mix(in srgb, var(--look-accent) 22%, transparent) 13px 15px),
+    color-mix(in srgb, var(--look-accent) 15%, transparent);
+  border: max(1px, .19cqw) solid color-mix(in srgb, var(--look-accent) 54%, transparent);
+  rotate: -8deg;
+}
+
+.noshe-lobby__mascot {
+  position: absolute;
+  inset: 11% 42% 0 1%;
+  animation: noshe-opening-rise calc(var(--noshe-bounce-time) * 1.2) calc(var(--noshe-transition-time) * .65) cubic-bezier(.23,.9,.35,1.12) both;
+}
+
+.noshe-lobby__mascot:last-child {
+  inset: 0 0 3% 43%;
+  animation-delay: calc(var(--noshe-transition-time) * .9);
+}
+
+.noshe-lobby__mascot img {
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 .65cqh .85cqh #101b16a3);
+}
+
+.noshe-lobby__spark {
+  position: absolute;
+  z-index: 1;
+  width: min(3.2cqw, 6cqh);
+  height: auto;
+  fill: currentColor;
+  stroke-width: 1.4;
+  animation: noshe-confetti-in calc(var(--noshe-bounce-time) * 1.15) var(--noshe-transition-time) both;
+}
+
+.noshe-lobby__spark--left { top: 10%; left: 3%; color: #ff9db7; rotate: -14deg; }
+.noshe-lobby__spark--right { bottom: 17%; right: 3%; color: #f9d56d; rotate: 14deg; }
+
+.noshe-lobby__ticket {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: .85cqh;
+  color: var(--look-on-background);
+  background: var(--look-background);
+  border-radius: var(--look-radius);
+  border: max(1px, .18cqw) solid var(--look-accent);
+  padding: 3cqh 2.5cqw 2.8cqh;
+  text-align: center;
+  box-shadow: .6cqh .9cqh 0 #10221e99, 0 1.4cqh 4cqh #0b171c44;
+  animation: noshe-opening-rise var(--noshe-bounce-time) calc(var(--noshe-transition-time) * .25) both;
+}
+
+.noshe-lobby__ticket h2,
+.noshe-lobby__ticket h4 {
+  font-family: "Noshe Funtastic", "DynaPuff", ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+  font-size: clamp(12px, min(2.85cqw, 5.1cqh), 72px);
+  font-weight: 700;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.noshe-lobby__ticket p {
+  font-size: clamp(9px, min(1.36cqw, 2.5cqh), 35px);
+  font-weight: 750;
+  line-height: 1.28;
+}
+
+.noshe-lobby__qr {
+  display: block;
+  width: min(100%, 40cqh);
+  height: auto;
+  aspect-ratio: 1;
+  margin-block: .8cqh;
+}
+
+.noshe-lobby__manual {
+  width: 100%;
+  padding-top: 1cqh;
+  border-top: 1px dashed currentColor;
+  overflow-wrap: anywhere;
+}
+
+.noshe-lobby__manual a { text-decoration: underline; text-underline-offset: .15em; }
+
+.noshe-lobby__manual .noshe-lobby__code {
+  display: inline-block;
+  margin-top: .9cqh;
+  max-width: 100%;
+  border-radius: .26em;
+  padding: .13em .24em .13em .36em;
+  background: var(--look-accent);
+  color: var(--look-on-accent);
+  font-family: ui-monospace, monospace;
+  font-size: clamp(15px, min(4.5cqw, 8.3cqh), 120px);
+  font-weight: 900;
+  letter-spacing: .12em;
+  line-height: 1.08;
+}
+
+.noshe-lobby__footer {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55em 1.1em;
+  padding-block: .68em 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  font-size: clamp(9px, min(1.32cqw, 2.4cqh), 34px);
+  font-weight: 750;
+  line-height: 1.18;
+}
+
+.noshe-lobby__teams,
+.noshe-lobby__teams p,
+.noshe-lobby__teams ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: .42em .6em;
+}
+
+.noshe-lobby__teams svg { width: 1.25em; height: auto; }
+
+.noshe-lobby__teams li {
+  max-width: min(16cqw, 18em);
+  overflow: hidden;
+  border-radius: 100vw;
+  padding: .28em .68em;
+  background: var(--look-background);
+  color: var(--look-on-background);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (max-aspect-ratio: 1/1) {
+  .noshe-lobby__layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    place-content: center;
+    padding: 3cqh 6cqw;
+  }
+  .noshe-lobby__label { font-size: clamp(11px, 3cqw, 23px); }
+  .noshe-lobby__art { min-height: min(30cqw, 17cqh); }
+  .noshe-lobby__layout[data-access="hidden"] .noshe-lobby__art { min-height: min(59cqw, 44cqh); }
+  .noshe-lobby__ticket { padding: 1.8cqh 4cqw; }
+  .noshe-lobby__ticket h2, .noshe-lobby__ticket h4 { font-size: clamp(16px, 5cqw, 49px); }
+  .noshe-lobby__ticket p { font-size: clamp(12px, 3.2cqw, 26px); }
+  .noshe-lobby__qr { width: min(61cqw, 29cqh); }
+  .noshe-lobby__manual .noshe-lobby__code { font-size: clamp(24px, 9cqw, 80px); }
+  .noshe-lobby__footer { font-size: clamp(12px, 3.1cqw, 26px); }
+  .noshe-lobby__teams li { max-width: 24cqw; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noshe-lobby *, .noshe-lobby *::before, .noshe-lobby *::after { animation: none !important; }
+}

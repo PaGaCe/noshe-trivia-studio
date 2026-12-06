@@ -9,7 +9,7 @@ const primary = [
 ];
 const palettes = [
   { key: "primaryColor", label: "Fondo general", options: primary },
-  { key: "backgroundColor", label: "Fondo de tarjetas y sala de espera", options: [["Crema", "#F6EEDC"], ["Blanco", "#FFFFFF"], ["Verde suave", "#DCE9DF"], ["Coral suave", "#FBE5DF"]] },
+  { key: "backgroundColor", label: "Fondo de tarjetas y del panel QR", options: [["Crema", "#F6EEDC"], ["Blanco", "#FFFFFF"], ["Verde suave", "#DCE9DF"], ["Coral suave", "#FBE5DF"]] },
   { key: "accentColor", label: "Color de acento", options: [["Amarillo", "#E8BE50"], ["Coral", "#E77D62"], ["Salvia", "#9BB6A0"], ["Azul noche", "#263B55"]] },
 ] as const;
 
