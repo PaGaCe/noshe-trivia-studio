@@ -46,6 +46,7 @@ import {
   isMilOjosTest,
   isMovieEmojiTest,
   isOrderingTest,
+  isPasitoAPasitoTest,
   isWhatNextOption,
   isWhatNextTest,
   isSongGuessTest,
@@ -261,7 +262,7 @@ export default function TvPage() {
           performance: readPerformanceRound(activeTest.performance),
           advanced: activeTest.advanced ?? {},
           topTenResults: readTopTenResults(activeTest.topTenResults),
-          clueIndex: activeTest.pasitoClueIndex === 1 ? 1 : 0,
+          clueIndex: Number(activeTest.pasitoClueIndex) || 0,
           isWhatNext:
             activeTest.isWhatNext === true || isWhatNextTest(mechanicTitle || ""),
           whatNextStage:
@@ -527,6 +528,7 @@ export default function TvPage() {
   const riddleRound = test?.mechanicId === "riddle";
   const topTenRound = test?.mechanicId === "top_ten";
   const silhouetteRound = test?.mechanicId === "silhouette";
+  const pasitoRound = isPasitoAPasitoTest(test?.mechanicTitle || "");
   const performanceRound = isPerformanceRound(test?.mechanicId);
   const performanceTurn = test?.performance?.turn;
   const answerSecondsRemaining =
@@ -874,6 +876,9 @@ export default function TvPage() {
           )}
           {silhouetteRound && phase === "test" && (
             <p className="mt-5 text-lg font-black">{test.clueIndex === 0 ? "Pista 1 · Silueta" : "Pista 2 · Imagen borrosa"}</p>
+          )}
+          {pasitoRound && phase === "test" && (
+            <p className="text-sm font-black uppercase tracking-widest">Pista {test.clueIndex + 1}</p>
           )}
           {performanceRound && phase === "test" && (
             <section className="mx-auto mt-6 max-w-4xl space-y-3 rounded-[2rem] p-5" style={panelStyle}>

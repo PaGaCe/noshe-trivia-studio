@@ -326,11 +326,49 @@ export function isPasitoAPasitoTest(name: string) {
   return normalizedName === "pasito a pasito";
 }
 
-export function readPasitoClues(content: string) {
+export const PASITO_CLUE_LIMIT = 4;
+
+export type PasitoClue =
+  | { kind: "text"; text: string }
+  | { kind: "image"; imageUrl: string; imageName: string; imageAlt: string };
+
+export function readPasitoClues(content: string): PasitoClue[] {
+  try {
+    const saved: unknown = JSON.parse(content);
+    if (saved && typeof saved === "object" && "clues" in saved && Array.isArray(saved.clues)) {
+      return saved.clues.flatMap((clue: unknown): PasitoClue[] => {
+        if (!clue || typeof clue !== "object") return [];
+        const data = clue as Record<string, unknown>;
+        if (data.kind === "text" && typeof data.text === "string") {
+          return [{ kind: "text", text: data.text }];
+        }
+        if (data.kind === "image" && typeof data.imageUrl === "string") {
+          return [{
+            kind: "image",
+            imageUrl: data.imageUrl.trim(),
+            imageName: typeof data.imageName === "string" ? data.imageName : "",
+            imageAlt: typeof data.imageAlt === "string" ? data.imageAlt : "",
+          }];
+        }
+        return [];
+      });
+    }
+  } catch {
+    // Older rounds store one text clue per line.
+  }
   return content
     .split(/\r?\n/)
     .map((clue) => clue.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((text) => ({ kind: "text", text }));
+}
+
+export function writePasitoClues(clues: PasitoClue[]) {
+  return JSON.stringify({ clues });
+}
+
+export function readPlayablePasitoClues(content: string) {
+  return readPasitoClues(content).filter((clue) => clue.kind === "image" ? clue.imageUrl : clue.text.trim());
 }
 
 export function normalizeAltoElLapizAnswer(value: string) {

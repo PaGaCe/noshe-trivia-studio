@@ -10,6 +10,7 @@ import { isAdvancedRound } from "@/lib/advanced-rounds";
 import { isPerformanceRound } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
 import { MediaField } from "./MediaField";
+import { PasitoCluesEditor } from "./PasitoCluesEditor";
 import { useState } from "react";
 import type { PresentationSettings } from "@/lib/domain";
 import {
@@ -531,7 +532,7 @@ export function TestEditorView({
 
           <div>
             <label className="block text-sm font-bold">
-              {performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (minutos)
+              {performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
               <input type="number" min="0" step="any" value={editingTestDuration}
                 placeholder={editingTestMechanicId === "hot_potato" ? "Aleatoria de 25 a 50 segundos" : "Sin límite de tiempo"}
                 onChange={(event) => onEditingTestDurationChange(event.target.value)}
@@ -540,7 +541,7 @@ export function TestEditorView({
             <p className="mt-1 text-xs text-[#50665A]">
               {editingTestMechanicId === "hot_potato"
                 ? "Vacío para un tiempo aleatorio. Escribe 0 para terminar la ronda manualmente."
-                : "Admite decimales. Por ejemplo, 0,5 equivale a 30 segundos. Vacío o 0 para jugar sin límite."}
+                : "Déjalo vacío o escribe 0 para jugar sin límite."}
             </p>
           </div>
 
@@ -608,7 +609,7 @@ export function TestEditorView({
       {testTab === "Contenido" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>
-            {!advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !multipleChoice && <label className="mb-2 block text-sm font-bold">
+            {!advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
               {movieEmoji
                 ? "Emoticonos de la película"
                 : laPeruanada
@@ -633,8 +634,6 @@ export function TestEditorView({
                             ? "Preguntas sobre el vídeo"
                             : laUnion
                               ? "Instrucciones"
-                            : pasitoAPasito
-                              ? "Pistas (una por línea, hasta cuatro)"
                             : geoGuessr
                               ? "Instrucciones"
                             : unoArribaUnoAbajo
@@ -740,18 +739,8 @@ export function TestEditorView({
                 uploadingMedia={uploadingMedia}
               />
             ) : pasitoAPasito ? (
-              <>
-                <p className="mb-3 text-xs text-[#829487]">
-                  Escribe hasta cuatro pistas, de la más difícil a la más reveladora. El primer acierto termina la prueba.
-                </p>
-                <textarea
-                  required
-                  value={editingTestContent}
-                  onChange={(event) => onEditingTestContentChange(event.target.value)}
-                  placeholder={"Una pista por línea\nOtra pista\nUna última pista"}
-                  className="min-h-40 w-full rounded-xl border p-3 text-sm"
-                />
-              </>
+              <PasitoCluesEditor content={editingTestContent} onChange={onEditingTestContentChange}
+                mediaAssets={mediaAssets} onUploadMedia={onUploadMedia} uploadingMedia={uploadingMedia} />
             ) : laUnion ? (
               <p className="rounded-xl bg-[#DCE9DF] p-4 text-sm leading-relaxed text-[#37664B]">
                 En el móvil, arrastra cada número a la fila de la letra elegida.
@@ -759,7 +748,7 @@ export function TestEditorView({
             ) : laLista ? (
               <>
                 <p className="mb-3 text-xs text-[#829487]">
-                  El anfitrión de cada equipo añadirá palabras de esta temática durante un minuto.
+                  Quienes participen añadirán palabras de esta temática una a una.
                 </p>
                 <textarea
                   required

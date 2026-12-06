@@ -55,7 +55,7 @@ import { DEFAULT_AMBIENCE, DEFAULT_DESIGN, readAmbienceSettings, readDesignSetti
 import { readContestStatus, readContestSubtitle } from "@/lib/contest-opening";
 import { auth, db } from "@/lib/firebase";
 import { listStudioMedia, uploadStudioMedia, type UploadMedia } from "@/lib/studio-media";
-import { defaultRoundDuration, parseRoundDuration, roundParticipation } from "@/lib/rounds";
+import { defaultRoundDuration, readDurationSeconds, roundParticipation, storeDurationFromSeconds } from "@/lib/rounds";
 import {
   isAltoElLapizTest,
   isCinemaTest,
@@ -368,15 +368,15 @@ export default function HomePage() {
       return false;
     }
 
-    const durationText = editingTestDuration.trim().replace(",", ".");
+    const storedDuration = storeDurationFromSeconds(editingTestDuration);
     const points = Number(editingTestPoints);
 
     if (!editingTestName.trim()) {
       setAuthError("La prueba necesita un nombre.");
       return false;
     }
-    if (durationText && parseRoundDuration(durationText) === null) {
-      setAuthError("La duración debe estar vacía, ser 0 o equivaler al menos a 1 segundo.");
+    if (storedDuration === null) {
+      setAuthError("Introduce una duración de al menos 1 segundo, usa 0 o deja el campo vacío.");
       return false;
     }
     if (!editingTestPoints || !Number.isSafeInteger(points) || points < 1) {
@@ -402,7 +402,7 @@ export default function HomePage() {
       type: editingTestType.trim(),
       mechanicId: editingTestMechanicId,
       description: editingTestDescription.trim(),
-      duration: durationText || (defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
+      duration: storedDuration || (defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
       points,
       content: editingTestContent,
       solution: editingTestSolution,
@@ -790,7 +790,8 @@ export default function HomePage() {
         const settings = snapshot.data()?.settings;
 
         if (!active) return;
-        setPilotSettings(readPilotSettings(settings?.pilot));
+        const pilot = readPilotSettings(settings?.pilot);
+        setPilotSettings({ ...pilot, duration: readDurationSeconds(pilot.duration) });
         setDesignSettings(readDesignSettings(settings?.design));
         setAmbienceSettings(readAmbienceSettings(settings?.ambience));
         setParticipantSettings({ ...defaultParticipantSettings, ...settings?.participants });
@@ -859,7 +860,7 @@ export default function HomePage() {
     );
     setEditingTestDescription(test.description);
     const defaultDuration = defaultRoundDuration(mechanicId);
-    setEditingTestDuration(test.duration || (defaultDuration ? String(defaultDuration / 60_000) : ""));
+    setEditingTestDuration(readDurationSeconds(test.duration) || (defaultDuration ? String(defaultDuration / 1000) : ""));
     setEditingTestPoints(String(test.points));
     setEditingTestContent(
       isImageGuessTest(mechanicTitle, mechanicId) && !test.content.trim()
@@ -924,8 +925,9 @@ export default function HomePage() {
     if (contestSaving || sessionBusy || mediaUploads > 0 || !settingsReady) return false;
 
     setAuthError("");
-    if (!appearanceOnly && pilotSettings.duration.trim() && parseRoundDuration(pilotSettings.duration) === null) {
-      setAuthError("La duración de la piloto debe estar vacía, ser 0 o equivaler al menos a 1 segundo.");
+    const pilotDuration = appearanceOnly ? "" : storeDurationFromSeconds(pilotSettings.duration);
+    if (pilotDuration === null) {
+      setAuthError("Introduce una duración de al menos 1 segundo para la piloto, usa 0 o deja el campo vacío.");
       return false;
     }
     if (!appearanceOnly && (!pilotSettings.question.trim() || Object.values(pilotSettings.answers).some((answer) => !answer.trim()))) {
@@ -970,7 +972,7 @@ export default function HomePage() {
         });
         transaction.update(contestRef, {
           "settings.design": designSettings, "settings.ambience": ambienceSettings, updatedAt: serverTimestamp(),
-          ...(!appearanceOnly ? { name, subtitle, status, "settings.participants": participantSettings, "settings.pilot": pilotSettings } : {}),
+          ...(!appearanceOnly ? { name, subtitle, status, "settings.participants": participantSettings, "settings.pilot": { ...pilotSettings, duration: pilotDuration } } : {}),
         });
         for (const session of active) {
           transaction.update(session.ref, {

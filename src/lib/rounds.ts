@@ -45,12 +45,23 @@ export function defaultRoundDuration(mechanicId: TestMechanicId) {
   return 0;
 }
 
-export function parseRoundDuration(value: string) {
-  const minutes = readExactNumber(value);
-  if (minutes === null || minutes < 0) return null;
-  const millis = Math.round(minutes * 60_000);
+export function parseRoundDuration(value: string, unit: "minutes" | "seconds" = "minutes") {
+  const amount = readExactNumber(value);
+  if (amount === null || amount < 0) return null;
+  const millis = Math.round(amount * (unit === "seconds" ? 1000 : 60_000));
   return Number.isSafeInteger(millis) && millis < 253_402_300_799_999 - Date.now() &&
-    (minutes === 0 || millis >= 1000) ? millis : null;
+    (amount === 0 || millis >= 1000) ? millis : null;
+}
+
+export function readDurationSeconds(storedMinutes: string) {
+  const millis = parseRoundDuration(storedMinutes);
+  return millis === null ? "" : String(millis / 1000);
+}
+
+export function storeDurationFromSeconds(value: string) {
+  if (!value.trim()) return "";
+  const millis = parseRoundDuration(value, "seconds");
+  return millis === null ? null : String(millis / 60_000);
 }
 
 export function roundDuration(mechanicId: TestMechanicId, stored: string) {

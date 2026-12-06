@@ -8,7 +8,7 @@ export function PilotTab({ value, onChange }: { value: PilotSettings; onChange: 
     <div className="grid gap-3 sm:grid-cols-2">{MOBILE_PILOT_OPTIONS.map((option) => <label key={option} className="text-sm font-bold">Opción {option}<input value={value.answers[option]} onChange={(event) => onChange({ ...value, answers: { ...value.answers, [option]: event.target.value } })} className="mt-2 w-full rounded-xl border p-3" /></label>)}</div>
     <label className="block text-sm font-bold">Respuesta correcta<select value={value.correctOption} onChange={(event) => { if (isMobilePilotOption(event.target.value)) onChange({ ...value, correctOption: event.target.value }); }} className="mt-2 w-full rounded-xl border p-3">{MOBILE_PILOT_OPTIONS.map((option) => <option key={option} value={option}>{option} — {value.answers[option]}</option>)}</select></label>
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="block text-sm font-bold">Duración (minutos)
+      <label className="block text-sm font-bold">Duración (segundos)
         <input type="number" min="0" step="any" placeholder="Sin límite de tiempo" value={value.duration}
           onChange={(event) => onChange({ ...value, duration: event.target.value })} className="mt-2 w-full rounded-xl border p-3" />
       </label>

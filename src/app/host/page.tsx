@@ -64,7 +64,8 @@ import {
   readCinemaItems,
   readCinemaResponse,
   readOrderingItems,
-  readPasitoClues,
+  PASITO_CLUE_LIMIT,
+  readPlayablePasitoClues,
   readAltoElLapizPrompt,
   readAlPieDeLaLetraKaraoke,
   readMilOjosQuestions,
@@ -180,7 +181,7 @@ function canActivateTest(test: HostTest) {
   const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
   const milOjosQuestions = readMilOjosQuestions(test.content);
   const milOjosSolutions = readMilOjosSolutions(test.solution);
-  const pasitoClues = readPasitoClues(test.content);
+  const pasitoClues = readPlayablePasitoClues(test.content);
   const geoGuessrAnswers = readGeoGuessrAnswers(test.solution);
   const priceProducts = readPriceProducts(test.content);
   const laUnionPairs = readLaUnionPairs(test.solution);
@@ -215,7 +216,7 @@ function canActivateTest(test: HostTest) {
         !test.solution.trim())) ||
     (isPasitoAPasitoTest(test.mechanicTitle) &&
       (pasitoClues.length === 0 ||
-        pasitoClues.length > 4 ||
+        pasitoClues.length > PASITO_CLUE_LIMIT ||
         !test.solution.trim())) ||
     (isElPrecioJustoTest(test.mechanicTitle) &&
       priceProductsTotal(priceProducts) === null) ||
@@ -269,7 +270,7 @@ function publicTestForPhase(
   const milOjosTest = isMilOjosTest(test.mechanicTitle);
   const alPieTest = isAlPieDeLaLetraTest(test.mechanicTitle);
   const pasitoTest = isPasitoAPasitoTest(test.mechanicTitle);
-  const pasitoClues = readPasitoClues(test.content);
+  const pasitoClue = pasitoTest && phase === "test" ? readPlayablePasitoClues(test.content)[pasitoClueIndex] : undefined;
   const priceTest = isElPrecioJustoTest(test.mechanicTitle);
   const laUnionTest = isLaUnionTest(test.mechanicTitle, test.mechanicId);
   const priceProducts = readPriceProducts(test.content);
@@ -285,9 +286,7 @@ function publicTestForPhase(
     content: priceTest || alPieTest || laUnionTest
       ? ""
       : pasitoTest
-        ? phase === "test"
-          ? pasitoClues[pasitoClueIndex] || ""
-          : ""
+        ? pasitoClue?.kind === "text" ? pasitoClue.text.trim() : ""
         : test.content,
     ...(pasitoTest && phase === "solution" ? { solution: test.solution } : {}),
     participationMode: roundParticipation(test.mechanicId, test.participationMode),
@@ -315,7 +314,11 @@ function publicTestForPhase(
             : {}),
         }
       : {}),
-    ...(
+    ...(pasitoClue?.kind === "image" ? {
+      mediaUrl: pasitoClue.imageUrl,
+      mediaName: pasitoClue.imageAlt.trim() || `Pista visual ${pasitoClueIndex + 1}`,
+      mediaType: "image/*",
+    } : (
       isImageGuessTest(test.mechanicTitle, test.mechanicId) ||
       orderingTest ||
       cinemaTest ||
@@ -330,7 +333,7 @@ function publicTestForPhase(
             mediaName: test.mediaName,
             mediaType: test.mediaType,
           }
-    ),
+    )),
     ...(orderingTest && phase === "test"
       ? {
           orderingItems: test.orderingItems.map((item) => ({
@@ -463,7 +466,7 @@ export default function HostPage() {
     ? tests.find((test) => test.id === intermissionNextTestId) ?? tests.slice(Math.ceil(tests.length / 2)).find(canActivateTest)
     : undefined;
   const pasitoActive = Boolean(activeTest && isPasitoAPasitoTest(activeTest.mechanicTitle));
-  const pasitoClues = activeTest ? readPasitoClues(activeTest.content) : [];
+  const pasitoClues = pasitoActive && activeTest ? readPlayablePasitoClues(activeTest.content) : [];
   const pasitoPoints = Math.max(1, 4 - pasitoClueIndex);
   const topTenActive = activeTest?.mechanicId === "top_ten";
   const silhouetteActive = activeTest?.mechanicId === "silhouette";
@@ -499,7 +502,7 @@ export default function HostPage() {
       if (active?.whatNextStage === "preview" || active?.whatNextStage === "question" || active?.whatNextStage === "fullVideo") {
         setWhatNextStage(active.whatNextStage);
       }
-      if (active?.mechanicId === "silhouette") setPasitoClueIndex(active.pasitoClueIndex === 1 ? 1 : 0);
+      setPasitoClueIndex(Number(active?.pasitoClueIndex) || 0);
     }, () => setError("No se pudo actualizar el estado de la prueba."));
   }, [sessionId]);
   const priceTotal = activeTest
@@ -994,28 +997,32 @@ export default function HostPage() {
   }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, advanced.status, sessionId, reviewFromTest, whatNextStage]);
 
   async function showNextPasitoClue() {
-    if (!activeTest || !pasitoActive || activePhase !== "test") return;
+    if (!sessionId || !activeTest || !pasitoActive || activePhase !== "test" || busy) return;
     const nextClueIndex = pasitoClueIndex + 1;
     if (nextClueIndex >= pasitoClues.length) {
       await changePhase("solution");
       return;
     }
 
-    const updated = await updateSession({
-      status: "live",
-      activePhase: "test",
-      activeTestData: publicTestForPhase(
-        activeTest,
-        "test",
-        "preview",
-        false,
-        nextClueIndex,
-        activeAnswerDeadline
-          ? Timestamp.fromMillis(activeAnswerDeadline)
-          : undefined,
-      ),
-    });
-    if (updated) setPasitoClueIndex(nextClueIndex);
+    setBusy(true);
+    setError("");
+    try {
+      const sessionRef = doc(db, "sessions", sessionId);
+      await runTransaction(db, async (transaction) => {
+        const session = (await transaction.get(sessionRef)).data();
+        if (session?.status !== "live" || session.activePhase !== "test" || session.activeTestId !== activeTest.id ||
+          session.activeTestData?.pasitoClueIndex !== pasitoClueIndex) return;
+        transaction.update(sessionRef, {
+          activeTestData: publicTestForPhase(activeTest, "test", "preview", false, nextClueIndex, session.activeTestData.answerDeadline),
+          updatedAt: new Date().toISOString(),
+        });
+      });
+    } catch (clueError) {
+      console.error(clueError);
+      setError("No se pudo mostrar la siguiente pista.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function showNextSilhouetteClue() {
