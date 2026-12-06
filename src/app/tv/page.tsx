@@ -340,7 +340,7 @@ export default function TvPage() {
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
     if (backgroundMusicRef.current) backgroundMusicRef.current.volume = mediaVolume;
-  }, [mediaVolume, test?.mediaUrl, orderingPlaybackIndex]);
+  }, [mediaVolume, test?.mediaUrl, orderingPlaybackIndex, activeTestId, phase]);
 
   useEffect(() => {
     if (
@@ -482,6 +482,7 @@ export default function TvPage() {
   const movieEmojiTest = isMovieEmojiTest(test?.mechanicTitle || "");
   const wordChainTest = isWordChainTest(test?.mechanicTitle || "");
   const orderingTest = isOrderingTest(test?.mechanicTitle || "", test?.mechanicId);
+  const orderingClip = phase === "test" && orderingTest ? test?.orderingItems[orderingPlaybackIndex] : undefined;
   const altoElLapizTest =
     test?.isAltoElLapiz === true || isAltoElLapizTest(test?.mechanicTitle || "");
   const laListaTest = test?.isLaLista === true || isLaListaTest(test?.mechanicTitle || "");
@@ -609,6 +610,21 @@ export default function TvPage() {
   const introductionKey = `${sessionId}-${activeTestId}-${introductionReplay}`;
   const playIntroduction = status === "live" && phase === "introduction" && test && !mediaMuted
     && mediaVolume > 0 && (soundEffectsEnabled || test.presentation?.soundMode === "file");
+  const answerTimer = phase === "test" && test && test.answerDeadline > 0 && currentTime > 0 && (
+    <div
+      role="timer"
+      aria-label={`Tiempo restante: ${Math.floor(answerSecondsRemaining / 60)} minutos y ${answerSecondsRemaining % 60} segundos`}
+      className={`w-fit rounded-full font-black tabular-nums ${
+        orderingClip ? "absolute top-3 right-3 px-3 py-1 text-base md:text-xl" : "mx-auto mt-5 px-6 py-3 text-3xl md:text-5xl"
+      } ${answerSecondsRemaining <= 10 ? "bg-[#E77D62] text-white" : ""}`}
+      style={answerSecondsRemaining <= 10
+        ? undefined
+        : { backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
+    >
+      {Math.floor(answerSecondsRemaining / 60)}:
+      {String(answerSecondsRemaining % 60).padStart(2, "0")}
+    </div>
+  );
 
   return (
     <main
@@ -714,9 +730,11 @@ export default function TvPage() {
       )}
 
       {status === "live" && test && (
-        <div className="relative w-full max-w-5xl">
+        <div className={`relative w-full ${orderingClip ? "" : "max-w-5xl"}`}>
           {backgroundMusicUrl && backgroundMusicEnabled && !motherEyesIntroduction && (
-            <div className="mx-auto mb-6 flex max-w-md items-center gap-3 rounded-xl px-4 py-3 text-left backdrop-blur" style={{ backgroundColor: softPanelColor }}>
+            <div className={`mx-auto flex max-w-md items-center gap-3 rounded-xl px-4 text-left backdrop-blur ${
+              orderingClip ? "fixed inset-x-4 bottom-1 z-10 py-1" : "mb-6 py-3"
+            }`} style={{ backgroundColor: softPanelColor }}>
               <span className="text-xl" aria-hidden="true">🎵</span>
               <audio
                 ref={backgroundMusicRef}
@@ -729,6 +747,31 @@ export default function TvPage() {
               />
             </div>
           )}
+          {orderingClip ? (
+            <div className="relative mx-auto aspect-video w-full max-w-[calc(80dvh*16/9)] overflow-hidden rounded-xl bg-black shadow-2xl">
+              {orderingClip.mediaUrl ? (
+                <video
+                  key={`${activeTestId}-${orderingClip.letter}`}
+                  ref={(element) => { mediaRef.current = element; }}
+                  src={orderingClip.mediaUrl}
+                  autoPlay
+                  controls
+                  playsInline
+                  muted={mediaMuted}
+                  aria-label={`Fragmento de vídeo ${orderingClip.letter}`}
+                  className="size-full object-contain"
+                />
+              ) : (
+                <p className="grid size-full place-items-center px-4 text-xl font-bold text-white">
+                  Falta configurar el vídeo {orderingClip.letter}
+                </p>
+              )}
+              <p className="pointer-events-none absolute top-3 left-3 rounded-lg bg-black/80 px-3 py-1.5 text-sm font-bold text-white md:text-lg">
+                Fragmento {orderingClip.letter} · {orderingPlaybackIndex + 1} de {test.orderingItems.length}
+              </p>
+              {answerTimer}
+            </div>
+          ) : (
           <div key={activeTestId + "/" + phase} className={phaseTransitionClass}>
           {!titleOnlyIntroduction && <p className="text-sm font-black uppercase tracking-[0.3em]">{phaseLabel}</p>}
           <div className={useTitleCard ? "mx-auto mt-5 w-fit max-w-full px-6 py-5 md:px-12" : undefined} style={useTitleCard ? panelStyle : undefined}>
@@ -753,23 +796,7 @@ export default function TvPage() {
           />
           </div>
           {test.type && !titleOnlyIntroduction && <p className="mt-4 text-lg" style={{ color: mutedTextColor }}>{test.type}</p>}
-          {phase === "test" && test.answerDeadline > 0 && currentTime > 0 && (
-            <div
-              role="timer"
-              aria-label={`Tiempo restante: ${Math.floor(answerSecondsRemaining / 60)} minutos y ${answerSecondsRemaining % 60} segundos`}
-              className={`mx-auto mt-5 w-fit rounded-full px-6 py-3 text-3xl font-black tabular-nums md:text-5xl ${
-                answerSecondsRemaining <= 10 ? "bg-[#E77D62] text-white" : "text-[#173F32]"
-              }`}
-              style={
-                answerSecondsRemaining <= 10
-                  ? undefined
-                  : { backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }
-              }
-            >
-              {Math.floor(answerSecondsRemaining / 60)}:
-              {String(answerSecondsRemaining % 60).padStart(2, "0")}
-            </div>
-          )}
+          {answerTimer}
           {!isMobilePilot && !titleOnlyIntroduction && (
             <p
               className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
@@ -900,47 +927,6 @@ export default function TvPage() {
             </div>
           )}
           {phase === "test" && orderingTest && (
-            orderingPlaybackIndex < test.orderingItems.length ? (
-              (() => {
-                const item = test.orderingItems[orderingPlaybackIndex];
-                return item ? (
-                  <div
-                    key={`${activeTestId}-${item.letter}`}
-                    className={`mx-auto mt-8 w-full max-w-6xl rounded-[2rem] p-5 md:p-8`}
-                    style={panelStyle}
-                  >
-                    <p className="mb-4 flex items-center justify-center gap-3 text-xl font-black md:text-3xl">
-                      <span
-                        className="flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-[#173F32] md:h-16 md:w-16 md:text-4xl"
-                        style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
-                      >
-                        {item.letter}
-                      </span>
-                      Fragmento {item.letter} · {orderingPlaybackIndex + 1} de {test.orderingItems.length}
-                    </p>
-                    {item.mediaUrl ? (
-                      <video
-                        ref={(element) => { mediaRef.current = element; }}
-                        src={item.mediaUrl}
-                        autoPlay
-                        controls
-                        playsInline
-                        muted={mediaMuted}
-                        aria-label={`Fragmento de vídeo ${item.letter}`}
-                        className="mx-auto max-h-[62vh] w-full rounded-2xl bg-black object-contain"
-                      />
-                    ) : (
-                      <div className="flex aspect-video items-center justify-center rounded-2xl bg-black/10 px-2 text-center text-xl">
-                        Falta configurar el vídeo {item.letter}
-                      </div>
-                    )}
-                    <p className="mt-4 text-sm font-bold md:text-lg" style={{ opacity: .8 }}>
-                      El siguiente fragmento aparecerá en unos 20 segundos.
-                    </p>
-                  </div>
-                ) : null;
-              })()
-            ) : (
               <div className="mx-auto mt-8 w-full max-w-6xl">
                 <p className="mb-4 text-base font-bold md:text-xl" style={{ opacity: .8 }}>
                   Ya están todos. Recordad los fragmentos y ordenadlos de más antiguo a más nuevo.
@@ -980,7 +966,6 @@ export default function TvPage() {
                   ))}
                 </div>
               </div>
-            )
           )}
           {phaseMediaUrl && (
             <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] p-3 shadow-2xl" style={{ ...panelStyle, ...(silhouetteRound && phase === "test" && test.clueIndex === 0 ? { backgroundColor: design.accentColor } : {}) }}>
@@ -1375,6 +1360,7 @@ export default function TvPage() {
             </div>
           ) : null}
           </div>
+          )}
         </div>
       )}
 
