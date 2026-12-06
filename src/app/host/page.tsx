@@ -275,7 +275,7 @@ function publicTestForPhase(
     type: test.type,
     description: test.description,
     points: pasitoTest ? Math.max(1, 4 - pasitoClueIndex) : test.points,
-    content: priceTest || alPieTest
+    content: priceTest || alPieTest || laUnionTest
       ? ""
       : pasitoTest
         ? phase === "test"
@@ -286,10 +286,9 @@ function publicTestForPhase(
     participationMode: test.participationMode,
     mechanicId: test.mechanicId,
     ...(test.presentation ? { presentation: test.presentation } : {}),
-    laUnionLabels: readLaUnionLabels(test.content),
     isImageGuess: isImageGuessTest(test.mechanicTitle, test.mechanicId),
     isMilOjos: milOjosTest,
-    ...(laUnionTest ? { isLaUnion: true } : {}),
+    ...(laUnionTest ? { isLaUnion: true, laUnionLabels: readLaUnionLabels(test.content) } : {}),
     ...(pasitoTest
       ? {
           isPasitoAPasito: true,

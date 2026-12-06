@@ -372,9 +372,9 @@ export function defaultLaUnionLabels(): LaUnionLabels {
   };
 }
 
-export function readLaUnionLabels(content: string): LaUnionLabels {
+export function readLaUnionLabels(content: unknown): LaUnionLabels {
   try {
-    const parsed: unknown = JSON.parse(content);
+    const parsed: unknown = typeof content === "string" ? JSON.parse(content) : content;
     if (!parsed || typeof parsed !== "object") return defaultLaUnionLabels();
     const raw = parsed as Record<string, unknown>;
     const letters = raw.letters && typeof raw.letters === "object" ? raw.letters as Record<string, unknown> : {};

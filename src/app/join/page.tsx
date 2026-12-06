@@ -59,7 +59,6 @@ import {
   readWhatNextOptions,
   readGeoGuessrAnswers,
   readLaUnionPairs,
-  readLaUnionLabels,
   singleWord,
   writeLaUnionPairs,
   writeMilOjosResponse,
@@ -151,7 +150,6 @@ export default function JoinPage() {
     isPasitoAPasito: boolean;
     pasitoClueIndex: number;
     isLaUnion: boolean;
-    laUnionLabels: ReturnType<typeof readLaUnionLabels>;
     altoLetter: AltoElLapizLetter;
     altoTheme: string;
     answerDeadline: number;
@@ -214,7 +212,6 @@ export default function JoinPage() {
   const clueRound = activeTest?.isPasitoAPasito === true || silhouetteActive;
   const laUnionActive = activeTest?.isLaUnion === true;
   const laUnionPairs = readLaUnionPairs(activeTest?.solution || "");
-  const laUnionLabels = activeTest?.laUnionLabels;
   const anagramActive = Boolean(
     activeTest && isAnagramTest(activeTest.mechanicTitle),
   );
@@ -412,7 +409,6 @@ export default function JoinPage() {
               : 0,
           isLaUnion:
             test.isLaUnion === true || isLaUnionTest(mechanicTitle || "", test.mechanicId),
-          laUnionLabels: readLaUnionLabels(test.content || ""),
           altoLetter: altoPrompt.letter,
           altoTheme: altoPrompt.theme,
           answerDeadline: readTimestampMillis(test.answerDeadline),
@@ -1063,7 +1059,9 @@ export default function JoinPage() {
                 <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
                   {activePhase === "solution" ? "Solución" : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
                 </p>
-                <TestPresentationTitle
+                {laUnionActive ? (
+                  <h2 className="mt-2 text-2xl font-black wrap-anywhere sm:text-3xl">{activeTest.name}</h2>
+                ) : <TestPresentationTitle
                   key={`${activeTestId}-${activePhase}`}
                   title={activeTest.name}
                   mechanicTitle={activeTest.mechanicTitle}
@@ -1071,8 +1069,8 @@ export default function JoinPage() {
                   level="h2"
                   animate={false}
                   className="mt-2 text-2xl sm:text-3xl"
-                />
-                {activeTest.type && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
+                />}
+                {activeTest.type && !laUnionActive && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
                 {!activeTest.isMobilePilot && (
                   <p className="mt-3 w-fit rounded-full bg-[var(--look-primary)] px-4 py-2 text-sm font-black text-[color:var(--look-on-primary)]">
                     {geoGuessrActive
@@ -1215,7 +1213,8 @@ export default function JoinPage() {
                   </article>
                 ))}
               </div>
-            ) : activePhase === "solution" && geoGuessrActive ? (
+            ) : laUnionActive && activePhase !== "introduction" ? null
+            : activePhase === "solution" && geoGuessrActive ? (
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <article className="rounded-xl bg-white/70 p-4 text-center">
                   <p className="text-xs font-black uppercase tracking-wider text-[#829487]">Calle · 3 puntos</p>
@@ -1350,6 +1349,18 @@ export default function JoinPage() {
                 )}
                 {choiceRound ? (
                   <RoundChoices content={readMultipleChoiceContent(activeTest.content)} selected={answer} disabled={answerSent || !isTeamCaptain || responseTimeExpired} onSelect={setAnswer} />
+                ) : laUnionActive ? (
+                  <>
+                    <p className="mb-3 text-sm font-bold">
+                      Mira las opciones en la TV. Arrastra los números o usa las flechas para colocarlos junto a la letra elegida.
+                    </p>
+                    <LaUnionInput
+                      key={activeTestId}
+                      value={laUnionAnswer}
+                      disabled={answerSent || responseTimeExpired || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                      onChange={setLaUnionAnswer}
+                    />
+                  </>
                 ) : <label className="block text-xs font-black uppercase tracking-wider text-[#6F5A20]">
                   {participationMode === "team" ? "Respuesta de tu equipo" : "Tu respuesta"}
                   {mobilePilotActive ? (
@@ -1430,18 +1441,6 @@ export default function JoinPage() {
                       <LetterSequencePresentation
                         value={orderingAnswer}
                         className="mt-4 text-xl"
-                      />
-                    </>
-                  ) : laUnionActive ? (
-                    <>
-                      <p className="mt-2 text-xs font-bold normal-case tracking-normal">
-                        Arrastra los números o usa las flechas para colocarlos junto a su letra.
-                      </p>
-                      <LaUnionInput
-                        key={activeTestId}
-                        value={laUnionAnswer}
-                        disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
-                        onChange={setLaUnionAnswer}
                       />
                     </>
                   ) : priceGuessActive ? (

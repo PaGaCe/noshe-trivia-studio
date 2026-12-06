@@ -1140,17 +1140,37 @@ export function TestEditorView({
               </div>
             ) : laUnion ? (
               <div className="space-y-3">
-                <p className="text-xs font-bold text-[#829487]">Personaliza los textos que aparecerán en cada lado:</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {LA_UNION_LETTERS.map((key) => <label key={`left-${key}`} className="text-xs font-bold">Opción {key}<input value={laUnionLabels.letters[key]} onChange={(event) => onEditingTestContentChange(JSON.stringify({ ...laUnionLabels, letters: { ...laUnionLabels.letters, [key]: event.target.value } }))} className="mt-1 w-full rounded-xl border p-3 text-sm" /></label>)}
-                  {LA_UNION_NUMBERS.map((key) => <label key={`right-${key}`} className="text-xs font-bold">Opción {key}<input value={laUnionLabels.numbers[key]} onChange={(event) => onEditingTestContentChange(JSON.stringify({ ...laUnionLabels, numbers: { ...laUnionLabels.numbers, [key]: event.target.value } }))} className="mt-1 w-full rounded-xl border p-3 text-sm" /></label>)}
+                <p className="text-xs font-bold text-[#50665A]">Escribe el texto de cada opción. En TV, la letra o el número se añade automáticamente.</p>
+                <div className="grid grid-cols-2 gap-3 sm:gap-5">
+                  <div className="min-w-0 space-y-3">
+                    {LA_UNION_LETTERS.map((key) => (
+                      <label key={key} className="block text-xs font-bold">
+                        Opción {key}
+                        <input value={laUnionLabels.letters[key]}
+                          onChange={(event) => onEditingTestContentChange(JSON.stringify({ ...laUnionLabels, letters: { ...laUnionLabels.letters, [key]: event.target.value } }))}
+                          className="mt-1 w-full rounded-xl border p-3 text-sm" />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="min-w-0 space-y-3">
+                    {LA_UNION_NUMBERS.map((key) => (
+                      <label key={key} className="block text-xs font-bold">
+                        Opción {key}
+                        <input value={laUnionLabels.numbers[key]}
+                          onChange={(event) => onEditingTestContentChange(JSON.stringify({ ...laUnionLabels, numbers: { ...laUnionLabels.numbers, [key]: event.target.value } }))}
+                          className="mt-1 w-full rounded-xl border p-3 text-sm" />
+                      </label>
+                    ))}
+                  </div>
                 </div>
                 {LA_UNION_LETTERS.map((letter) => (
                   <label key={letter} className="flex items-center gap-3 text-sm font-bold">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#173F32] text-white">
-                      {laUnionLabels.letters[letter] || letter}
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#173F32] text-white">
+                      {letter}
                     </span>
-                    <span className="flex-1">se une con</span>
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      {laUnionLabels.letters[letter] === letter ? "Se une con" : laUnionLabels.letters[letter] || "Se une con"}
+                    </span>
                     <select
                       value={laUnionPairs[letter]}
                       onChange={(event) =>
@@ -1164,7 +1184,7 @@ export function TestEditorView({
                           }),
                         )
                       }
-                      className="rounded-xl border bg-white p-3"
+                      className="max-w-[50%] rounded-xl border bg-white p-3"
                     >
                       <option value="">Elige…</option>
                       {LA_UNION_NUMBERS.map((number) => (
@@ -1177,7 +1197,9 @@ export function TestEditorView({
                               laUnionPairs[other] === number,
                           )}
                         >
-                          {laUnionLabels.numbers[number] || number}
+                          {laUnionLabels.numbers[number] && laUnionLabels.numbers[number] !== number
+                            ? `${number} · ${laUnionLabels.numbers[number]}`
+                            : number}
                         </option>
                       ))}
                     </select>

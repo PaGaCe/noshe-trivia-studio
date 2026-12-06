@@ -5,7 +5,6 @@ import {
   LA_UNION_LETTERS,
   LA_UNION_NUMBERS,
   readLaUnionPairs,
-  readLaUnionLabels,
   writeLaUnionPairs,
 } from "@/lib/domain";
 
@@ -14,6 +13,8 @@ type LaUnionInputProps = {
   disabled?: boolean;
   onChange: (value: string) => void;
 };
+
+const numberColors = { "1": "#E77D62", "2": "#70A6D8", "3": "#E8BE50", "4": "#B08BC7", "5": "#78A985" };
 
 export function LaUnionInput({
   value,
@@ -28,13 +29,11 @@ export function LaUnionInput({
       (number) => number || missing.shift() || LA_UNION_NUMBERS[0],
     );
   }, [value]);
-  const labels = readLaUnionLabels(value);
   const orderedNumbersRef = useRef(orderedNumbers);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const pointerIdRef = useRef<number | null>(null);
-  const rowNumbers = ["#E77D62", "#70A6D8", "#E8BE50", "#B08BC7", "#78A985"];
   useEffect(() => {
     orderedNumbersRef.current = orderedNumbers;
   }, [orderedNumbers]);
@@ -45,8 +44,10 @@ export function LaUnionInput({
     const [number] = updated.splice(from, 1);
     updated.splice(to, 0, number);
     orderedNumbersRef.current = updated;
-    setDragIndex(to);
-    setDraggingIndex(to);
+    if (pointerIdRef.current !== null) {
+      setDragIndex(to);
+      setDraggingIndex(to);
+    }
     onChange(
       writeLaUnionPairs({
         A: updated[0],
@@ -102,10 +103,10 @@ export function LaUnionInput({
           }`}
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#173F32] text-xl font-black text-white">
-            {labels.letters[letter] || letter}
+            {letter}
           </span>
-          <span className="flex-1 text-center text-sm font-bold text-[#829487]">
-            une con
+          <span className="flex-1 text-center text-xl font-black text-[#50665A]" aria-hidden="true">
+            →
           </span>
           <button
             type="button"
@@ -115,17 +116,17 @@ export function LaUnionInput({
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
             className={`flex h-14 min-w-16 touch-none select-none items-center justify-center rounded-xl text-xl font-black text-[#173F32] shadow-sm transition-all duration-150 active:scale-110 active:shadow-lg disabled:opacity-50 ${draggingIndex === index ? "z-10 scale-110 -rotate-2 cursor-grabbing shadow-xl ring-4 ring-[#173F32]/25" : "cursor-grab"}`}
-            style={{ backgroundColor: rowNumbers[index], WebkitTouchCallout: "none" }}
-            aria-label={`Arrastra ${labels.numbers[orderedNumbers[index]]} para relacionarlo con ${labels.letters[letter]}`}
+            style={{ backgroundColor: numberColors[orderedNumbers[index]], WebkitTouchCallout: "none" }}
+            aria-label={`Arrastrar el número ${orderedNumbers[index]}, junto a la letra ${letter}`}
           >
-            {labels.numbers[orderedNumbers[index]] || orderedNumbers[index]}
+            {orderedNumbers[index]}
           </button>
           <div className="flex flex-col">
             <button
               type="button"
               onClick={() => moveNumber(index, index - 1)}
               disabled={disabled || index === 0}
-              className="px-2 font-black disabled:opacity-25"
+              className="min-h-7 min-w-9 rounded-md font-black text-[#173F32] hover:bg-[#DCE9DF] disabled:opacity-25"
               aria-label={`Mover el número ${orderedNumbers[index]} arriba`}
             >
               ↑
@@ -134,7 +135,7 @@ export function LaUnionInput({
               type="button"
               onClick={() => moveNumber(index, index + 1)}
               disabled={disabled || index === LA_UNION_LETTERS.length - 1}
-              className="px-2 font-black disabled:opacity-25"
+              className="min-h-7 min-w-9 rounded-md font-black text-[#173F32] hover:bg-[#DCE9DF] disabled:opacity-25"
               aria-label={`Mover el número ${orderedNumbers[index]} abajo`}
             >
               ↓
