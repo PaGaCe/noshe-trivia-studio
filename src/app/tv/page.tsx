@@ -17,7 +17,7 @@ import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
 import { IntermissionPresentation } from "@/components/IntermissionPresentation";
 import { ContestLobby } from "@/components/ContestLobby";
-import { LaUnionBoard } from "@/components/LaUnionBoard";
+import { LaUnionAnswers, LaUnionBoard } from "@/components/LaUnionBoard";
 import { ContestOpening, ContestWelcomePlayback } from "@/components/ContestOpening";
 import { readContestTestProgress, type ContestTestProgress } from "@/lib/contest-progress";
 import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
@@ -62,7 +62,6 @@ import {
   closestPriceGuessTeamIds,
   readLaUnionPairs,
   readLaUnionLabels,
-  LA_UNION_LETTERS,
   readOrderingItems,
   readAltoElLapizPrompt,
   readTestPoints,
@@ -499,6 +498,7 @@ export default function TvPage() {
   const elPrecioJustoTest = test?.isElPrecioJusto === true;
   const laUnionTest = test?.isLaUnion === true;
   const laUnionBoard = laUnionTest && (phase === "test" || phase === "solution");
+  const laUnionAnswers = laUnionTest && phase === "answers";
   const priceWinnerTeamIds =
     test?.priceTotal === null || test?.priceTotal === undefined
       ? []
@@ -733,7 +733,7 @@ export default function TvPage() {
       )}
 
       {status === "live" && test && (
-        <div className={`relative w-full ${orderingClip ? "" : laUnionBoard ? "max-w-6xl" : "max-w-5xl"}`}>
+        <div className={`relative w-full ${orderingClip ? "" : laUnionBoard || laUnionAnswers ? "max-w-6xl" : "max-w-5xl"}`}>
           {backgroundMusicUrl && backgroundMusicEnabled && !motherEyesIntroduction && (
             <div className={`mx-auto flex max-w-md items-center gap-3 rounded-xl px-4 text-left backdrop-blur ${
               orderingClip ? "fixed inset-x-4 bottom-1 z-10 py-1" : "mb-6 py-3"
@@ -776,10 +776,10 @@ export default function TvPage() {
             </div>
           ) : (
           <div key={activeTestId + "/" + phase} className={phaseTransitionClass}>
-          {laUnionBoard ? (
+          {laUnionBoard || laUnionAnswers ? (
             <header className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
               <div>
-                {phase === "solution" && <p className="text-sm font-black uppercase tracking-widest">Solución</p>}
+                {phase !== "test" && <p className="text-sm font-black uppercase tracking-widest">{phaseLabel}</p>}
                 <h1 className="text-[clamp(1.75rem,4vw,4.25rem)] leading-tight font-black wrap-anywhere">{test.name}</h1>
               </div>
               {answerTimer}
@@ -812,7 +812,7 @@ export default function TvPage() {
           {answerTimer}
           </>
           )}
-          {!isMobilePilot && !titleOnlyIntroduction && (
+          {!isMobilePilot && !titleOnlyIntroduction && !laUnionAnswers && (
             <p
               className="mx-auto mt-4 w-fit rounded-full px-5 py-2 text-sm font-black"
               style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
@@ -1092,30 +1092,15 @@ export default function TvPage() {
             </div>
           ) : laUnionBoard ? (
             <LaUnionBoard labels={test.laUnionLabels} solution={phase === "solution" ? test.laUnionPairs : undefined} panelStyle={panelStyle} />
-          ) : phase === "answers" && laUnionTest ? (
-            <div className={`mx-auto mt-10 max-w-5xl rounded-3xl px-8 py-8`} style={panelStyle}>
-              <h2 className="text-center text-3xl font-black md:text-5xl">Relaciones de cada equipo</h2>
-              <div className="mt-6 grid gap-4 md:grid-cols-2">
-                {answers.filter((answer) => answer.testId === activeTestId).map((answer) => {
-                  const pairs = readLaUnionPairs(answer.value);
-                  return (
-                    <article key={answer.id} className="rounded-2xl bg-black/10 p-4">
-                      <h3 className="text-lg font-black">
-                        {teams.find((team) => team.id === answer.teamId)?.name || "Participante"}
-                      </h3>
-                      <div className="mt-3 flex flex-wrap justify-center gap-2 text-center text-sm font-black md:text-xl">
-                        {LA_UNION_LETTERS.map((letter) => (
-                          <span key={letter} className="rounded-lg bg-white/20 px-3 py-2">{letter} → {pairs[letter] || "—"}</span>
-                        ))}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-              {answers.filter((answer) => answer.testId === activeTestId).length === 0 && (
-                <p className="mt-5 text-center text-lg">Aún no hay respuestas.</p>
-              )}
-            </div>
+          ) : laUnionAnswers ? (
+            <LaUnionAnswers panelStyle={panelStyle} responses={answers
+              .filter((answer) => answer.testId === activeTestId)
+              .map(({ id, teamId, participantName, value }) => ({
+                id,
+                name: teamId ? teams.find((team) => team.id === teamId)?.name || "Equipo" : participantName || "Participante",
+                value,
+              }))}
+            />
           ) : phase === "test" && elPrecioJustoTest ? (
             <div className={`mx-auto mt-8 grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-3`}>
               {test.priceItems.map((item, index) => (
