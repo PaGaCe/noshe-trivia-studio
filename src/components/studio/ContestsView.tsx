@@ -1,3 +1,4 @@
+import { Copy } from "lucide-react";
 import { CONTEST_STATUS_LABELS } from "@/lib/contest-opening";
 import type { Contest } from "./types";
 
@@ -6,6 +7,8 @@ type ContestsViewProps = {
   search: string;
   onSearchChange: (value: string) => void;
   onOpenContest: (contest: Contest) => void;
+  onCloneContest: (contest: Contest) => void;
+  cloningDisabled: boolean;
 };
 
 export function ContestsView({
@@ -13,6 +16,8 @@ export function ContestsView({
   search,
   onSearchChange,
   onOpenContest,
+  onCloneContest,
+  cloningDisabled,
 }: ContestsViewProps) {
   const visibleContests = contests.filter((contest) =>
     `${contest.name} ${contest.subtitle} ${contest.category}`
@@ -41,39 +46,49 @@ export function ContestsView({
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {visibleContests.map((contest) => (
-          <button
-            type="button"
+          <article
             key={contest.id}
-            onClick={() => onOpenContest(contest)}
-            className="group rounded-3xl bg-white/80 p-5 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+            className="flex flex-col rounded-3xl bg-white/80 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
           >
-            <div
-              className={`flex h-24 items-center justify-between rounded-2xl ${contest.color} px-5 text-4xl`}
+            <button
+              type="button"
+              onClick={() => onOpenContest(contest)}
+              aria-label={`Abrir concurso ${contest.name}`}
+              className="group flex-1 rounded-3xl p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#173F32]"
             >
-              <span>{contest.icon}</span>
-              <span className="rounded-full bg-white/60 px-3 py-1 text-[10px] font-black text-[#37664B]">
-                {contest.category}
+              <span className={`flex h-24 items-center justify-between rounded-2xl ${contest.color} px-5 text-4xl`}>
+                <span>{contest.icon}</span>
+                <span className="rounded-full bg-white/60 px-3 py-1 text-[10px] font-black text-[#37664B]">
+                  {contest.category}
+                </span>
               </span>
-            </div>
-            <h3 className="mt-5 text-lg font-black group-hover:text-[#557665]">
-              {contest.name}
-            </h3>
-            <p className="mt-2 min-h-10 text-sm leading-relaxed text-[#718176]">
-              {contest.subtitle}
-            </p>
-            <div className="mt-4 flex items-center justify-between border-t border-[#173F32]/10 pt-4 text-xs font-bold">
-              <span className="text-[#829487]">{contest.tests} pruebas</span>
-              <span
-                className={
-                  contest.status === "published"
-                    ? "text-[#37664B]"
-                    : "text-[#96732D]"
-                }
-              >
-                {CONTEST_STATUS_LABELS[contest.status]}
+              <span className="mt-5 block text-lg font-black group-hover:text-[#557665]">
+                {contest.name}
               </span>
-            </div>
-          </button>
+              <span className="mt-2 block min-h-10 text-sm leading-relaxed text-[#718176]">
+                {contest.subtitle}
+              </span>
+              <span className="mt-4 flex items-center justify-between border-t border-[#173F32]/10 pt-4 text-xs font-bold">
+                <span className="text-[#829487]">{contest.tests} pruebas</span>
+                <span className={contest.status === "published" ? "text-[#37664B]" : "text-[#96732D]"}>
+                  {CONTEST_STATUS_LABELS[contest.status]}
+                </span>
+              </span>
+            </button>
+            {contest.firestoreId && (
+              <div className="px-5 pb-5">
+                <button
+                  type="button"
+                  aria-label={`Clonar concurso ${contest.name}`}
+                  onClick={() => onCloneContest(contest)}
+                  disabled={cloningDisabled}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#173F32]/20 px-3 py-2 text-sm font-bold text-[#173F32] hover:bg-[#F6EEDC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#173F32] disabled:opacity-40"
+                >
+                  <Copy size={16} aria-hidden="true" /> Clonar concurso
+                </button>
+              </div>
+            )}
+          </article>
         ))}
       </div>
       {visibleContests.length === 0 && (

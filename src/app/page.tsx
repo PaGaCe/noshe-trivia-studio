@@ -1103,13 +1103,13 @@ export default function HomePage() {
     }
   }
 
-  async function cloneContest() {
-    if (!authUser || !featured?.firestoreId || authBusy || contestSaving || sessionBusy || mediaUploads > 0) return;
+  async function cloneContest(original: Contest) {
+    if (!authUser || !original.firestoreId || authBusy || contestSaving || sessionBusy || mediaUploads > 0) return;
     setAuthBusy(true);
     setAuthError("");
 
     try {
-      const sourceRef = doc(db, "contests", featured.firestoreId);
+      const sourceRef = doc(db, "contests", original.firestoreId);
       const [source, testsSnapshot] = await Promise.all([
         getDocFromServer(sourceRef),
         getDocsFromServer(collection(sourceRef, "tests")),
@@ -1118,7 +1118,7 @@ export default function HomePage() {
       if (!sourceData || sourceData.ownerId !== authUser.uid) throw new Error("El concurso original ya no está disponible.");
 
       const copyRef = doc(collection(db, "contests"));
-      const name = `${sourceData.name || featured.name} (copia)`;
+      const name = `${sourceData.name || original.name} (copia)`;
       const subtitle = readContestSubtitle(sourceData.subtitle, sourceData.description);
       const batch = writeBatch(db);
       batch.set(copyRef, {
@@ -1146,7 +1146,7 @@ export default function HomePage() {
       await batch.commit();
 
       const copy: Contest = {
-        ...featured, id: Date.now(), firestoreId: copyRef.id, name, subtitle, status: "draft", tests: testsSnapshot.size,
+        ...original, id: Date.now(), firestoreId: copyRef.id, name, subtitle, status: "draft", tests: testsSnapshot.size,
       };
       setContests((previous) => [copy, ...previous]);
       setEditorTab("Pruebas");
@@ -1778,7 +1778,7 @@ export default function HomePage() {
                   const saved = await saveContest();
                   if (saved) setActiveSection("Inicio");
                 }}
-                onCloneContest={cloneContest}
+                onCloneContest={() => { if (featured) void cloneContest(featured); }}
                 onDeleteContest={deleteContest}
               />
             ) : activeSection === "Editor de prueba" ? (
@@ -1879,6 +1879,8 @@ export default function HomePage() {
                 search={search}
                 onSearchChange={setSearch}
                 onOpenContest={openContest}
+                onCloneContest={cloneContest}
+                cloningDisabled={!authUser || authBusy || contestSaving || sessionBusy || mediaUploads > 0}
               />
             ) : activeSection === "Biblioteca de pruebas" ? (
               <LibraryView
