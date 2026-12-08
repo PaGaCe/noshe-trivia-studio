@@ -24,7 +24,7 @@ import { auth, db } from "@/lib/firebase";
 import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
 import { getContestTestProgress, readContestTestProgress, shouldShowIntermission } from "@/lib/contest-progress";
 import {
-  isPerformanceRound, projectRound, roundDuration, roundParticipation, parseRoundDuration,
+  isPerformanceRound, performancePromptError, projectRound, roundDuration, roundParticipation, parseRoundDuration,
   rankTopTen, readExactNumber, readPerformanceRound, readPrompts, readTopTen,
   roundContentError, type PerformanceRound,
 } from "@/lib/rounds";
@@ -459,6 +459,8 @@ export default function HostPage() {
   const cinemaPlaybackUpdateRef = useRef<number | null>(null);
 
   const activeTest = tests.find((test) => test.id === activeTestId);
+  const performanceSetupError = activeTest && isPerformanceRound(activeTest.mechanicId) && !performance
+    ? performancePromptError(activeTest.content, teams.length) : "";
   const activeMode = activeTestId === MOBILE_PILOT_TEST_ID ? pilotSettings.participationMode
     : activeTest ? roundParticipation(activeTest.mechanicId, activeTest.participationMode) || sessionMode : sessionMode;
   const activeTestProgress = getContestTestProgress(tests, activeTestId);
@@ -896,9 +898,12 @@ export default function HostPage() {
       setError("Completa el turno de todos los equipos antes de mostrar la solución.");
       return;
     }
-    if (phase === "test" && performanceTest && readPrompts(test.content).length < teams.length) {
-      setError(`Configura al menos ${teams.length} consignas, una por cada equipo.`);
-      return;
+    if (phase === "test" && performanceTest && !performance) {
+      const setupError = performancePromptError(test.content, teams.length);
+      if (setupError) {
+        setError(setupError);
+        return;
+      }
     }
     if (activePhase === phase && (performanceTest || test.mechanicId === "top_ten" || test.mechanicId === "silhouette" || test.mechanicId === "number")) return;
     if (phase === "test" && !resume && isOrderingTest(test.mechanicTitle, test.mechanicId)) {
@@ -976,7 +981,7 @@ export default function HostPage() {
         ...(performanceTest && phase === "answers" && storedPerformance ? { performance: storedPerformance } : {}),
         ...(performanceTest && phase === "solution" && performance ? {
           performance: { teamIds: performance.teamIds, completed: performance.completed, turn: null },
-          solution: readPrompts(test.content).slice(0, performance.completed).map((prompt) => test.mechanicId === "taboo" ? prompt.split("|")[0].trim() : prompt).join("\n"),
+          solution: readPrompts(test.content).slice(0, performance.teamIds.length).map((prompt) => test.mechanicId === "taboo" ? prompt.split("|")[0].trim() : prompt).join("\n"),
         } : {}),
       },
       ...(phase === "test" && !resume && isOrderingTest(test.mechanicTitle, test.mechanicId)
@@ -1783,12 +1788,20 @@ export default function HostPage() {
                     )}
                     {activeTestId === test.id && (
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
+                        {isPerformanceRound(test.mechanicId) && !performance && (
+                          <p className={`mb-2 text-xs font-bold ${performanceSetupError ? "text-[#9B4E3D]" : "text-[#536859]"}`}>
+                            {performanceSetupError || (teams.length === 1
+                              ? "Se usará la primera consigna para el único equipo."
+                              : `Se usarán las primeras ${teams.length} consignas, una por equipo.`)}
+                          </p>
+                        )}
                         <div className="flex flex-wrap gap-2">
                         {(["introduction", "test", "answers", "solution"] as const).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
                             disabled={busy || phase === activePhase ||
+                              (phase === "test" && Boolean(performanceSetupError)) ||
                               (isAdvancedRound(test.mechanicId) && (
                                 phase === "introduction" ||
                                 (phase === "test" && activePhase !== "introduction" && activePhase !== "answers") ||
@@ -1811,7 +1824,7 @@ export default function HostPage() {
                             mode={activeMode} participants={participants} changePhase={changePhase} />
                         )}
                         {isPerformanceRound(test.mechanicId) && activePhase === "test" && performance && (
-                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content)} teams={teams} participants={participants}
+                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content).slice(0, performance.teamIds.length)} teams={teams} participants={participants}
                             duration={roundDuration(test.mechanicId, test.duration)} />
                         )}
                         {test.mechanicId === "silhouette" && activePhase === "test" && (

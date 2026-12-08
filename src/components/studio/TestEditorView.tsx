@@ -655,7 +655,10 @@ export function TestEditorView({
               <label className="block text-sm font-bold">
                 {editingTestMechanicId === "drawing" ? "Palabras o frases para dibujar" : "Películas para representar"}
                 <textarea value={editingTestContent} onChange={(event) => onEditingTestContentChange(event.target.value)} className="mt-2 min-h-28 w-full rounded-xl border p-3 text-sm" />
-                <span className="block text-xs font-normal text-[#37664B]">Una por línea, en orden de turno. Solo la persona elegida verá su consigna en el móvil.</span>
+                <span className="block text-xs font-normal text-[#37664B]">
+                  Escribe una por línea, en orden de turno. La partida toma una por equipo desde el principio de la lista.
+                  Solo la persona elegida verá su consigna en el móvil.
+                </span>
               </label>
             ) : topTen || mathRound || riddle ? (
               <label className="block text-sm font-bold">

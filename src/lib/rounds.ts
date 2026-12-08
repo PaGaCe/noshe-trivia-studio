@@ -79,6 +79,13 @@ export function readPrompts(value: string) {
   return value.split(/\r?\n/).map((text) => text.trim()).filter(Boolean);
 }
 
+export function performancePromptError(content: string, teamCount: number) {
+  if (teamCount === 0) return "Esta prueba necesita al menos un equipo.";
+  const missing = teamCount - readPrompts(content).length;
+  if (missing <= 0) return "";
+  return `Para ${teamCount} ${teamCount === 1 ? "equipo" : "equipos"}, ${missing === 1 ? "añade 1 consigna más" : `añade ${missing} consignas más`} en Studio.`;
+}
+
 export function readSilhouette(value: string) {
   try {
     const data: unknown = JSON.parse(value);

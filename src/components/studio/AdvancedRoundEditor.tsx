@@ -64,7 +64,7 @@ export function AdvancedRoundEditor({ kind, content, solution, setContent, setSo
       <textarea value={content} onChange={(event) => setContent(event.target.value)} className={field}
         placeholder={kind === "taboo" ? "Paraguas | lluvia | mojarse | tormenta" : "Países que empiezan por M"} />
     </label>
-    <p className="text-xs">{kind === "taboo" ? "Una tarjeta por equipo. Escribe la palabra que se debe adivinar y las palabras prohibidas, separadas por |."
+    <p className="text-xs">{kind === "taboo" ? "Escribe una tarjeta por línea con la palabra que se debe adivinar y las palabras prohibidas, separadas por |. La partida toma una tarjeta por equipo desde el principio de la lista."
       : kind === "auction" ? "Quien gane la puja debe cumplirla en el tiempo configurado. Si falla, pierde los puntos de la prueba."
         : "El presentador valida cada respuesta y pasa la patata. La duración del temporizador oculto se configura en General."}</p>
   </div>;
