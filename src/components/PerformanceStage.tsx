@@ -3,7 +3,7 @@ import { Eraser, Maximize, Minimize, Pencil } from "lucide-react";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { db } from "@/lib/firebase";
 import { readTimestampMillis } from "@/lib/domain";
-import type { PerformanceTurn } from "@/lib/rounds";
+import { readTabooCard, type PerformanceTurn } from "@/lib/rounds";
 
 const BOARD_WIDTH = 1000;
 const BOARD_HEIGHT = 625;
@@ -194,6 +194,7 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo, ora
   const seconds = useRemaining(turn.endsAt);
   const performer = turn.performerUid === userId;
   const stillPlaying = seconds > 0;
+  const card = taboo && prompt ? readTabooCard(prompt) : null;
   useEffect(() => {
     if (!performer || !stillPlaying) return;
     return onSnapshot(doc(db, "sessions", sessionId, "performancePrompts", turn.id), (snapshot) => {
@@ -214,12 +215,12 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo, ora
       <TurnCountdown endsAt={turn.endsAt} />
       {!stillPlaying ? <p>Se acabó el turno.</p> : performer ? (
         <>
-          {taboo && prompt ? (
+          {card ? (
             <div className="rounded-2xl bg-[#F6EEDC] p-4 text-[#173F32]">
               <p className="text-sm font-bold">Describe esta palabra</p>
-              <p className="mt-1 text-2xl font-black">{prompt.split("|")[0].trim()}</p>
+              <p className="mt-1 text-2xl font-black">{card.word}</p>
               <p className="mt-3 text-sm font-bold">Palabras prohibidas</p>
-              <ul className="mt-1 flex flex-wrap gap-2">{prompt.split("|").slice(1).map((word) => <li key={word} className="rounded-full bg-[#FBE5DF] px-2 py-1 font-black">{word.trim()}</li>)}</ul>
+              <ul className="mt-1 flex flex-wrap gap-2">{card.forbidden.map((word) => <li key={word} className="rounded-full bg-[#FBE5DF] px-2 py-1 font-black">{word}</li>)}</ul>
             </div>
           ) : <p className="font-black">{drawing ? "Dibuja" : taboo ? "Describe" : "Representa con mímica"}: {prompt || (failed ? "No se pudo cargar la consigna." : "Cargando…")}</p>}
         </>

@@ -1,7 +1,7 @@
-import { doc, runTransaction, Timestamp } from "firebase/firestore";
-import { useState } from "react";
+import { doc, onSnapshot, runTransaction, Timestamp } from "firebase/firestore";
+import { useEffect, useState } from "react";
 import { db } from "@/lib/firebase";
-import { readPerformanceRound, type PerformanceRound } from "@/lib/rounds";
+import { readPerformanceRound, readTabooCard, type PerformanceRound } from "@/lib/rounds";
 import { TurnCountdown } from "./PerformanceStage";
 
 type Props = {
@@ -9,12 +9,13 @@ type Props = {
   testId: string;
   round: PerformanceRound;
   duration: number;
+  taboo: boolean;
   prompts: string[];
   teams: { id: string; name: string }[];
   participants: { id: string; teamId: string | null; displayName: string; connected: boolean }[];
 };
 
-export function PerformanceControls({ sessionId, testId, round, duration, prompts, teams, participants }: Props) {
+export function PerformanceControls({ sessionId, testId, round, duration, taboo, prompts, teams, participants }: Props) {
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,6 +24,19 @@ export function PerformanceControls({ sessionId, testId, round, duration, prompt
   const members = participants.filter((member) => member.teamId === teamId && member.connected);
   const performer = members.find((member) => member.id === selected);
   const turn = round.turn;
+  const tabooTurnId = taboo ? turn?.id : undefined;
+  const [tabooPrompt, setTabooPrompt] = useState<{ turnId: string; text: string | null } | null>(null);
+  const visiblePrompt = tabooPrompt?.turnId === tabooTurnId ? tabooPrompt : null;
+  const card = visiblePrompt?.text ? readTabooCard(visiblePrompt.text) : null;
+
+  useEffect(() => {
+    if (!tabooTurnId) return;
+    return onSnapshot(doc(db, "sessions", sessionId, "performancePrompts", tabooTurnId), { includeMetadataChanges: true }, (snapshot) => {
+      if (!snapshot.exists() && snapshot.metadata.fromCache) return;
+      const text = snapshot.data()?.text;
+      setTabooPrompt({ turnId: tabooTurnId, text: typeof text === "string" ? text : null });
+    }, () => setTabooPrompt({ turnId: tabooTurnId, text: null }));
+  }, [sessionId, tabooTurnId]);
 
   async function changeTurn(action: "start" | "close") {
     if (busy) return;
@@ -69,6 +83,15 @@ export function PerformanceControls({ sessionId, testId, round, duration, prompt
         <>
           <p className="font-bold">Turno {round.completed + 1}/{round.teamIds.length} · {turn.teamName} · {turn.performerName}</p>
           <TurnCountdown endsAt={turn.endsAt} />
+          {taboo && (card ? (
+            <section aria-label="Tarjeta de Tabú" className="space-y-2 rounded-xl bg-[#F6EEDC] p-3">
+              <p>Palabra que deben adivinar <strong className="block text-lg wrap-anywhere">{card.word}</strong></p>
+              <p className="font-bold">Palabras prohibidas</p>
+              <ul className="flex flex-wrap gap-2">
+                {card.forbidden.map((word) => <li key={word} className="rounded-full bg-[#FBE5DF] px-2 py-1 font-black wrap-anywhere">{word}</li>)}
+              </ul>
+            </section>
+          ) : <p role="status">{visiblePrompt ? "No se pudo cargar la tarjeta de Tabú." : "Cargando tarjeta de Tabú…"}</p>)}
           <button type="button" disabled={busy} onClick={() => void changeTurn("close")} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Cerrar turno</button>
         </>
       ) : team ? (

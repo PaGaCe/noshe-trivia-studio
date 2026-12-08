@@ -183,7 +183,6 @@ export default function TvPage() {
   const autoConnectStartedRef = useRef("");
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; authUid: string; participantName: string; submittedAt: number }[]>([]);
-  const [answersLoadedFor, setAnswersLoadedFor] = useState("");
   const [test, setTest] = useState<{
     name: string;
     mechanicTitle: string;
@@ -397,15 +396,15 @@ export default function TvPage() {
   }, [sessionId]);
 
   const hasPasitoReplies = Boolean(test?.pasitoReplies);
+  const topTenRound = test?.mechanicId === "top_ten";
   useEffect(() => {
-    if (!sessionId || phase !== "answers" || !activeTestId || hasPasitoReplies) return;
+    if (!sessionId || phase !== "answers" || !activeTestId || hasPasitoReplies || topTenRound) return;
 
     return onSnapshot(
       query(
         collection(db, "sessions", sessionId, "answers"),
         where("testId", "==", activeTestId),
       ),
-      { includeMetadataChanges: true },
       (snapshot) => {
         setAnswers(
           snapshot.docs
@@ -420,11 +419,10 @@ export default function TvPage() {
             }))
             .sort((first, second) => first.submittedAt - second.submittedAt),
         );
-        if (!snapshot.metadata.fromCache) setAnswersLoadedFor(`${sessionId}/${activeTestId}`);
       },
       () => setError("No se pudieron mostrar las respuestas de los equipos."),
     );
-  }, [sessionId, phase, activeTestId, hasPasitoReplies]);
+  }, [sessionId, phase, activeTestId, hasPasitoReplies, topTenRound]);
 
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
@@ -626,7 +624,6 @@ export default function TvPage() {
   const choiceRound = test?.mechanicId === "multiple_choice";
   const mathRound = test?.mechanicId === "number";
   const riddleRound = test?.mechanicId === "riddle";
-  const topTenRound = test?.mechanicId === "top_ten";
   const silhouetteRound = test?.mechanicId === "silhouette";
   const pasitoRound = isPasitoAPasitoTest(test?.mechanicTitle || "");
   const performanceRound = isPerformanceRound(test?.mechanicId);
@@ -775,14 +772,15 @@ export default function TvPage() {
       aria-label={`Tiempo restante: ${Math.floor(answerSecondsRemaining / 60)} minutos y ${answerSecondsRemaining % 60} segundos`}
       className={`w-fit rounded-full font-black tabular-nums ${
         playingClip ? "absolute top-3 right-3 px-3 py-1 text-base md:text-xl"
+          : topTenRound ? "inline-flex items-center gap-3 px-4 py-1 text-3xl md:text-5xl"
           : "px-4 py-1 text-xl md:text-3xl"
       } ${answerSecondsRemaining <= 10 ? "bg-[#9B4E3D] text-white" : ""}`}
       style={answerSecondsRemaining <= 10
         ? undefined
         : { backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}
     >
-      {Math.floor(answerSecondsRemaining / 60)}:
-      {String(answerSecondsRemaining % 60).padStart(2, "0")}
+      {topTenRound && <span className="text-sm font-bold md:text-lg">Tiempo</span>}
+      <span>{Math.floor(answerSecondsRemaining / 60)}:{String(answerSecondsRemaining % 60).padStart(2, "0")}</span>
     </div>
   );
   const progressBadge = status === "live" && test && !isMobilePilot && testProgress && (
@@ -1078,9 +1076,7 @@ export default function TvPage() {
               ) : phase === "answers" ? (
                 test.participationMode === "oral" ? <p className="font-bold">El presentador revisa las respuestas.</p> : (
                   <TopTenReviewScreen
-                    results={answersLoadedFor === `${sessionId}/${activeTestId}` ? test.topTenReview : null}
-                    answers={answers.filter((answer) => answer.testId === activeTestId)}
-                    individual={individualAnswers}
+                    results={test.topTenReview}
                     scored={test.topTenResults !== null}
                   />
                 )

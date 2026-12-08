@@ -7,7 +7,7 @@ import { getPresentationScene, isPresentationScene } from "@/lib/presentation-sc
 import { initialTests, readMechanicTitle } from "./data";
 import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
 import { isAdvancedRound } from "@/lib/advanced-rounds";
-import { isPerformanceRound, TOP_TEN_FULL_POINTS, TOP_TEN_INSTRUCTIONS } from "@/lib/rounds";
+import { isPerformanceRound, TOP_TEN_FULL_POINTS, TOP_TEN_INSTRUCTIONS, TOP_TEN_ROUND_MS } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
 import { MediaField } from "./MediaField";
 import { PasitoCluesEditor } from "./PasitoCluesEditor";
@@ -538,7 +538,8 @@ export function TestEditorView({
               {performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
               <input type="number" min="0" step="any" value={editingTestDuration}
                 placeholder={editingTestMechanicId === "hot_potato" ? "Aleatoria de 25 a 50 segundos"
-                  : editingTestMechanicId === "auction" ? "30 segundos" : "Sin límite de tiempo"}
+                  : editingTestMechanicId === "auction" ? "30 segundos"
+                  : topTen ? `${TOP_TEN_ROUND_MS / 1000} segundos` : "Sin límite de tiempo"}
                 onChange={(event) => onEditingTestDurationChange(event.target.value)}
                 className="mt-2 w-full rounded-xl border p-3 text-sm" />
             </label>
@@ -546,6 +547,7 @@ export function TestEditorView({
               {editingTestMechanicId === "hot_potato"
                 ? "Vacío para un tiempo aleatorio. Escribe 0 para terminar la ronda manualmente."
                 : editingTestMechanicId === "auction" ? "Déjalo vacío para usar 30 segundos. Escribe 0 para jugar sin límite."
+                  : topTen ? `Déjalo vacío para usar ${TOP_TEN_ROUND_MS / 1000} segundos. Escribe 0 para jugar sin límite.`
                   : pasitoAPasito ? "En el móvil, el tiempo se aplica a cada pista. Al agotarse, quienes falten pueden pasar. Deja vacío o usa 0 para jugar sin límite."
                     : "Déjalo vacío o escribe 0 para jugar sin límite."}
             </p>

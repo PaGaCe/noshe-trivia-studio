@@ -403,7 +403,7 @@ export default function HomePage() {
       type: editingTestType.trim(),
       mechanicId: editingTestMechanicId,
       description: editingTestDescription.trim(),
-      duration: storedDuration || (defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
+      duration: storedDuration || (editingTestMechanicId !== "top_ten" && defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
       points,
       content: editingTestContent,
       solution: editingTestSolution,

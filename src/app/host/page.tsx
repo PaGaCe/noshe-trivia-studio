@@ -512,7 +512,8 @@ export default function HostPage() {
   const topTenActive = activeTest?.mechanicId === "top_ten";
   const oralRound = activeMode === "oral";
   const coordinatedPasito = pasitoActive && !oralRound;
-  const topTenReviewPending = topTenActive && !oralRound && activePhase === "answers" && topTenReview === null;
+  const topTenReviewPending = topTenActive && !oralRound && activePhase === "answers" &&
+    (topTenReview === null || topTenReview.some(({ correctAnswers }) => !correctAnswers));
   const silhouetteActive = activeTest?.mechanicId === "silhouette";
   const individualRound = activeMode === "individual";
   const roundContestants = useMemo(() => individualRound
@@ -1367,15 +1368,22 @@ export default function HostPage() {
       const results = await fetchTopTenResults(sessionRef, activeTestId, topTenSolution, individualRound);
       await runTransaction(db, async (transaction) => {
         const session = (await transaction.get(sessionRef)).data();
-        if (session?.status === "live" && session.activeTestId === activeTestId && session.activePhase === "answers" &&
-            !Array.isArray(session.activeTestData?.topTenReview)) {
-          transaction.update(sessionRef, { "activeTestData.topTenReview": results });
-        }
+        if (session?.status !== "live" || session.activeTestId !== activeTestId || session.activePhase !== "answers" ||
+            readTimestampMillis(session.roundStartedAt) !== roundStartedAt) return;
+        const stored = session.activeTestData?.topTenReview;
+        const existing = Array.isArray(stored) ? readTopTenResults(stored) : null;
+        if (existing && existing.every(({ correctAnswers }) => correctAnswers)) return;
+        const namesByTeam = new Map(results.map(({ teamId, correctAnswers }) => [teamId, correctAnswers]));
+        transaction.update(sessionRef, {
+          "activeTestData.topTenReview": existing
+            ? existing.map((result) => ({ ...result, correctAnswers: result.correctAnswers ?? namesByTeam.get(result.teamId) ?? [] }))
+            : results,
+        });
       });
     } catch {
       setError("No se pudieron cargar los resultados del Top 10.");
     }
-  }, [sessionId, topTenReviewPending, activeTestId, topTenSolution, individualRound]);
+  }, [sessionId, topTenReviewPending, activeTestId, topTenSolution, individualRound, roundStartedAt]);
 
   useEffect(() => {
     if (!topTenReviewPending) return;
@@ -2288,7 +2296,7 @@ export default function HostPage() {
                             mode={activeMode} participants={participants} changePhase={changePhase} />
                         )}
                         {isPerformanceRound(test.mechanicId) && activePhase === "test" && performance && (
-                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content).slice(0, performance.teamIds.length)} teams={teams} participants={participants}
+                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content).slice(0, performance.teamIds.length)} teams={teams} participants={participants} taboo={test.mechanicId === "taboo"}
                             duration={roundDuration(test.mechanicId, test.duration)} />
                         )}
                         {test.mechanicId === "silhouette" && activePhase === "test" && (
@@ -2307,7 +2315,10 @@ export default function HostPage() {
                               <button type="button" onClick={() => void prepareTopTenReview()} className="rounded-lg bg-white px-3 py-2 text-xs font-bold">Cargar resultados</button>
                             ) : <>
                               <ul className="space-y-1">{(topTenReview ?? topTenResults).map((team) => (
-                                <li key={team.teamId}>{team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}</li>
+                                <li key={team.teamId}>
+                                  {team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}
+                                  {Boolean(team.correctAnswers?.length) && <p className="text-xs wrap-anywhere">{team.correctAnswers?.join(", ")}</p>}
+                                </li>
                               ))}</ul>
                               <button type="button" onClick={() => void applyTopTen()} disabled={busy || topTenScored} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
                                 {topTenScored ? "Puntos publicados" : "Confirmar y publicar puntos"}
@@ -2451,7 +2462,7 @@ export default function HostPage() {
                 {participants.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay participantes.</p>}
               </div>
             </section>
-            <section className="rounded-3xl bg-white/80 p-6">
+            <section hidden={topTenActive && activePhase !== "test"} className="rounded-3xl bg-white/80 p-6">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-black">{isPilotActive ? "Respuestas de la pregunta piloto" : "Respuestas recibidas"}</h2>

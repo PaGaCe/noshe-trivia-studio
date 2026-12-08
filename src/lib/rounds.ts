@@ -11,6 +11,7 @@ import { advancedContentError, AUCTION_CHALLENGE_MS, CODE_MS, isAdvancedRound, p
 
 export const DRAWING_TURN_MS = 60_000;
 export const MATH_ROUND_MS = 150_000;
+export const TOP_TEN_ROUND_MS = 120_000;
 export const TOP_TEN_SIZE = 10;
 export const TOP_TEN_FULL_POINTS = 2;
 export const TOP_TEN_BEST_POINTS = 1;
@@ -48,6 +49,7 @@ export function roundParticipation(mechanicId: TestMechanicId, stored?: string |
 export function defaultRoundDuration(mechanicId: TestMechanicId) {
   if (isPerformanceRound(mechanicId)) return DRAWING_TURN_MS;
   if (mechanicId === "number") return MATH_ROUND_MS;
+  if (mechanicId === "top_ten") return TOP_TEN_ROUND_MS;
   if (mechanicId === "secret_code") return CODE_MS;
   if (mechanicId === "auction") return AUCTION_CHALLENGE_MS;
   return 0;
@@ -130,6 +132,11 @@ export function readExactNumber(value: string) {
 
 export function readPrompts(value: string) {
   return value.split(/\r?\n/).map((text) => text.trim()).filter(Boolean);
+}
+
+export function readTabooCard(value: string) {
+  const [word, ...forbidden] = value.split("|").map((part) => part.trim());
+  return { word, forbidden: [...new Set(forbidden.filter(Boolean))] };
 }
 
 export function performancePromptError(content: string, teamCount: number) {
@@ -237,14 +244,19 @@ export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: nu
   }
 }
 
-export type TopTenResult = { teamId: string; name: string; hits: number; points: number };
+export type TopTenResult = { teamId: string; name: string; hits: number; points: number; correctAnswers?: string[] };
 
 export function readTopTenResults(value: unknown): TopTenResult[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
     const data = asRecord(entry);
     return typeof data.teamId === "string" && typeof data.name === "string" && typeof data.hits === "number" && typeof data.points === "number"
-      ? [{ teamId: data.teamId, name: data.name, hits: data.hits, points: data.points }]
+      ? [{
+          teamId: data.teamId, name: data.name, hits: data.hits, points: data.points,
+          ...(Array.isArray(data.correctAnswers) ? {
+            correctAnswers: data.correctAnswers.filter((answer): answer is string => typeof answer === "string" && Boolean(answer.trim())),
+          } : {}),
+        }]
       : [];
   });
 }
@@ -268,7 +280,10 @@ export function rankTopTen(
   answers: { teamId: string | null; value: string }[],
 ): TopTenResult[] {
   const foundByTeam = collectTopTenHits(list, answers);
-  const counts = teams.map((team) => ({ teamId: team.id, name: team.name, hits: foundByTeam.get(team.id)?.size ?? 0 }));
+  const counts = teams.map((team) => {
+    const correctAnswers = [...(foundByTeam.get(team.id)?.values() ?? [])];
+    return { teamId: team.id, name: team.name, hits: correctAnswers.length, correctAnswers };
+  });
   const best = Math.max(0, ...counts.map(({ hits }) => hits));
   const winningPoints = best === TOP_TEN_SIZE ? TOP_TEN_FULL_POINTS : TOP_TEN_BEST_POINTS;
   return counts.map((result) => ({
