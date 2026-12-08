@@ -27,7 +27,7 @@ import { LetterSequencePresentation } from "@/components/LetterSequencePresentat
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
 import { TopTenReviewScreen } from "@/components/TopTenReviewScreen";
-import { isPerformanceRound, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, TOP_TEN_FULL_POINTS, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
+import { isPerformanceRound, readPasitoWinner, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, TOP_TEN_FULL_POINTS, type PasitoWinner, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
 import { contrastInk, readableAccent, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, motionTiming, phaseLayout, phasePanelStyle, presentationBackdrop, presentationBackgroundImage, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundScreen } from "@/components/AdvancedRoundScreen";
 import { formatConnectionAnswer, isAdvancedRound, readConnectionBoard, type AdvancedState } from "@/lib/advanced-rounds";
@@ -177,6 +177,7 @@ export default function TvPage() {
     topTenResults: TopTenResult[] | null;
     topTenReview: TopTenResult[] | null;
     clueIndex: number;
+    pasitoWinner: PasitoWinner | null;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -271,6 +272,7 @@ export default function TvPage() {
           topTenResults: Array.isArray(activeTest.topTenResults) ? readTopTenResults(activeTest.topTenResults) : null,
           topTenReview: Array.isArray(activeTest.topTenReview) ? readTopTenResults(activeTest.topTenReview) : null,
           clueIndex: Number(activeTest.pasitoClueIndex) || 0,
+          pasitoWinner: readPasitoWinner(activeTest.pasitoWinner),
           isWhatNext:
             activeTest.isWhatNext === true || isWhatNextTest(mechanicTitle || ""),
           whatNextStage:
@@ -938,6 +940,9 @@ export default function TvPage() {
           )}
           {pasitoRound && phase === "test" && (
             <p className="text-sm font-black uppercase tracking-widest">Pista {test.clueIndex + 1}</p>
+          )}
+          {pasitoRound && phase === "solution" && test.pasitoWinner && (
+            <p className="text-xl font-black md:text-3xl">{test.pasitoWinner.name} acertó en la pista {test.clueIndex + 1}</p>
           )}
           {performanceRound && phase === "test" && (
             <section className="mx-auto mt-6 max-w-4xl space-y-3 rounded-[2rem] p-5" style={panelStyle}>

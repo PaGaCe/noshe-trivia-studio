@@ -25,8 +25,8 @@ import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/li
 import { getContestTestProgress, readContestTestProgress, shouldShowIntermission } from "@/lib/contest-progress";
 import {
   isPerformanceRound, performancePromptError, projectRound, roundDuration, roundParticipation, parseRoundDuration,
-  rankTopTen, readExactNumber, readPerformanceRound, readPrompts, readTopTen, readTopTenResults,
-  roundContentError, readTopTenDescription, TOP_TEN_FULL_POINTS, type PerformanceRound, type TopTenResult,
+  evaluatePasitoClue, pasitoClueKey, rankTopTen, readExactNumber, readPasitoRoster, readPasitoWinner, readPerformanceRound, readPrompts, readTopTen, readTopTenResults,
+  roundContentError, readTopTenDescription, TOP_TEN_FULL_POINTS, type PasitoWinner, type PerformanceRound, type TopTenResult,
 } from "@/lib/rounds";
 import { readMechanicTitle } from "@/components/studio/data";
 import { AdvancedRoundHost } from "@/components/AdvancedRoundHost";
@@ -147,7 +147,7 @@ type HostTeam = {
   captainName: string;
 };
 type HostParticipant = { id: string; displayName: string; teamId: string | null; connected: boolean };
-type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number; correctLetters: CinemaLetter[]; clueIndex: number };
+type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number; correctLetters: CinemaLetter[]; clueIndex: number; pasitoPass: boolean; pasitoClueId: string };
 
 function mobilePilotDataForPhase(
   phase: Phase,
@@ -461,6 +461,10 @@ export default function HostPage() {
   const [activeAnswerDeadline, setActiveAnswerDeadline] = useState(0);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
   const [pasitoClueIndex, setPasitoClueIndex] = useState(0);
+  const [pasitoRunId, setPasitoRunId] = useState("");
+  const [pasitoRoster, setPasitoRoster] = useState<string[] | null>(null);
+  const [pasitoWinner, setPasitoWinner] = useState<PasitoWinner | null>(null);
+  const [pasitoAwarded, setPasitoAwarded] = useState(false);
   const [advanced, setAdvanced] = useState<AdvancedState>({});
   const [reviewFromTest, setReviewFromTest] = useState(false);
   const [sessionMode, setSessionMode] = useState<ParticipationMode>("team");
@@ -499,6 +503,7 @@ export default function HostPage() {
   const pasitoPoints = Math.max(1, 4 - pasitoClueIndex);
   const topTenActive = activeTest?.mechanicId === "top_ten";
   const oralRound = activeMode === "oral";
+  const coordinatedPasito = pasitoActive && !oralRound;
   const topTenReviewPending = topTenActive && !oralRound && activePhase === "answers" && topTenReview === null;
   const silhouetteActive = activeTest?.mechanicId === "silhouette";
   const individualRound = activeMode === "individual";
@@ -539,20 +544,26 @@ export default function HostPage() {
         setWhatNextStage(active.whatNextStage);
       }
       setPasitoClueIndex(Number(active?.pasitoClueIndex) || 0);
+      setPasitoRunId(typeof active?.pasitoRunId === "string" ? active.pasitoRunId : "");
+      setPasitoRoster(readPasitoRoster(active?.pasitoRoster));
+      setPasitoWinner(readPasitoWinner(active?.pasitoWinner));
+      setPasitoAwarded(active?.pasitoAwarded === true);
     }, () => setError("No se pudo actualizar el estado de la prueba."));
   }, [sessionId]);
   const priceTotal = activeTest
     ? priceProductsTotal(readPriceProducts(activeTest.content))
     : null;
   const isPilotActive = activeTestId === MOBILE_PILOT_TEST_ID;
+  const activePasitoClueId = pasitoClueKey(pasitoRunId, pasitoClueIndex);
   const activeAnswers = useMemo(
     () =>
       answers.filter(
         (answer) =>
           answer.testId === activeTestId &&
-          (!pasitoActive || answer.clueIndex === pasitoClueIndex),
+          (!pasitoActive || (answer.clueIndex === pasitoClueIndex &&
+            (!pasitoRunId || answer.pasitoClueId === activePasitoClueId))),
       ),
-    [answers, activeTestId, pasitoActive, pasitoClueIndex],
+    [answers, activeTestId, pasitoActive, pasitoClueIndex, pasitoRunId, activePasitoClueId],
   );
   usePublishTopTenProgress({
     sessionId,
@@ -562,6 +573,18 @@ export default function HostPage() {
       ? activeTest.solution : "",
     answers: activeAnswers,
   });
+  const pasitoStatus = coordinatedPasito && pasitoRoster && activeTest
+    ? evaluatePasitoClue(pasitoRoster, activeAnswers.map((answer) => ({
+      ...answer, ownerId: (individualRound ? answer.authUid : answer.teamId) ?? "", pass: answer.pasitoPass,
+    })), activeTest.solution) : null;
+  const pasitoNeedsCheck = Boolean(coordinatedPasito && (pasitoRoster
+    ? pasitoStatus?.winner || pasitoStatus?.complete
+    : roundContestants.length > 0));
+  const shownAnswers = useMemo(() => coordinatedPasito
+    ? answers.filter((answer) => answer.testId === activeTestId &&
+      (!pasitoRunId || answer.pasitoClueId === pasitoClueKey(pasitoRunId, answer.clueIndex)))
+      .sort((a, b) => b.clueIndex - a.clueIndex || a.submittedAt - b.submittedAt)
+    : activeAnswers, [coordinatedPasito, answers, activeTestId, activeAnswers, pasitoRunId]);
   const priceWinnerTeamIds =
     priceTotal === null
       ? []
@@ -656,6 +679,8 @@ export default function HostPage() {
             reviewed: answer.data().reviewed === true,
             submittedAt: answer.data().submittedAt?.toMillis?.() || 0,
             correctLetters: readCinemaCorrectLetters(answer.data().correctLetters),
+            pasitoPass: answer.data().pasitoPass === true,
+            pasitoClueId: typeof answer.data().pasitoClueId === "string" ? answer.data().pasitoClueId : "",
             clueIndex:
               typeof answer.data().clueIndex === "number"
                 ? answer.data().clueIndex
@@ -744,6 +769,10 @@ export default function HostPage() {
       setIntermissionNextTestId(typeof session.intermissionNextTestId === "string" ? session.intermissionNextTestId : null);
       setPerformance(readPerformanceRound(session.activeTestData?.performance));
       setAdvanced(session.activeTestData?.advanced ?? {});
+      setPasitoRunId(typeof session.activeTestData?.pasitoRunId === "string" ? session.activeTestData.pasitoRunId : "");
+      setPasitoRoster(readPasitoRoster(session.activeTestData?.pasitoRoster));
+      setPasitoWinner(readPasitoWinner(session.activeTestData?.pasitoWinner));
+      setPasitoAwarded(session.activeTestData?.pasitoAwarded === true);
       setTopTenScored(Array.isArray(session.activeTestData?.topTenResults));
       setTopTenReview(Array.isArray(session.activeTestData?.topTenReview) ? readTopTenResults(session.activeTestData.topTenReview) : null);
       setActivePhase(session.activePhase || null);
@@ -968,6 +997,40 @@ export default function HostPage() {
       ...(answerDeadline ? { answerDeadline } : {}),
       ...(isWhatNextTest(test.mechanicTitle) ? { whatNextStage } : {}),
     } : {};
+    if (isPasitoAPasitoTest(test.mechanicTitle) && !oralRound) {
+      if (!sessionId || phase !== "test" ||
+          !(activePhase === "introduction" || (activePhase === "answers" && pasitoRoster === null))) return;
+      const roster = roundContestants.map(({ id }) => id);
+      const runId = activePhase === "introduction" ? crypto.randomUUID() : "";
+      if (!roster.length) {
+        setError(individualRound ? "Se necesita al menos un participante." : "Se necesita al menos un equipo.");
+        return;
+      }
+      setBusy(true);
+      setError("");
+      try {
+        const sessionRef = doc(db, "sessions", sessionId);
+        await runTransaction(db, async (transaction) => {
+          const session = (await transaction.get(sessionRef)).data();
+          if (session?.status !== "live" || session.activeTestId !== test.id || session.activePhase !== activePhase) return;
+          const clueIndex = activePhase === "introduction" ? 0 : Number(session.activeTestData?.pasitoClueIndex) || 0;
+          transaction.update(sessionRef, {
+            activePhase: "test",
+            updatedAt: new Date().toISOString(),
+            activeTestData: {
+              ...publicTestForPhase(test, "test", "preview", false, clueIndex, answerDeadline),
+              pasitoRoster: roster,
+              ...(runId ? { pasitoRunId: runId, pasitoClueId: pasitoClueKey(runId, clueIndex) } : {}),
+            },
+          });
+        });
+      } catch {
+        setError("No se pudo abrir la pista de Pasito a pasito.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (test.mechanicId === "top_ten") {
       if (!sessionId || !canChangeTopTenPhase(activePhase, phase, oralRound || topTenScored)) return;
       setBusy(true);
@@ -1079,10 +1142,84 @@ export default function HostPage() {
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
     if (updated) setKaraokeStage(false);
-  }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, roundContestants, individualRound, oralRound, topTenScored, advanced.status, sessionId, reviewFromTest, whatNextStage]);
+  }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, roundContestants, individualRound, oralRound, topTenScored, pasitoRoster, advanced.status, sessionId, reviewFromTest, whatNextStage]);
+
+  useEffect(() => {
+    if (!sessionId || !activeTest || !pasitoNeedsCheck || sessionStatus !== "live" || activePhase !== "test") return;
+    const test = activeTest;
+    const sessionRef = doc(db, "sessions", sessionId);
+    let stopped = false;
+    let retry: number | undefined;
+    async function resolveClue() {
+      try {
+        await runTransaction(db, async (transaction) => {
+          const session = (await transaction.get(sessionRef)).data();
+          const active = session?.activeTestData;
+          if (session?.status !== "live" || session.activePhase !== "test" || session.activeTestId !== test.id ||
+              active?.isPasitoAPasito !== true || (Number(active.pasitoClueIndex) || 0) !== pasitoClueIndex ||
+              (active.pasitoRunId ?? "") !== pasitoRunId) return;
+          const roster = readPasitoRoster(active.pasitoRoster);
+          if (!roster) {
+            const ids = roundContestants.map(({ id }) => id);
+            if (ids.length) transaction.update(sessionRef, { "activeTestData.pasitoRoster": ids });
+            return;
+          }
+          const clueId = typeof active.pasitoClueId === "string" ? active.pasitoClueId : String(pasitoClueIndex);
+          const documents = await Promise.all(roster.map((ownerId) =>
+            transaction.get(doc(sessionRef, "answers", `${test.id}_p${clueId}_${ownerId}`))));
+          const replies = documents.flatMap((snapshot, index) => {
+            const data = snapshot.data();
+            return data && typeof data.value === "string" ? [{
+              id: snapshot.id, ownerId: roster[index], value: data.value,
+              submittedAt: readTimestampMillis(data.submittedAt), pass: data.pasitoPass === true,
+            }] : [];
+          });
+          const result = evaluatePasitoClue(roster, replies, test.solution);
+          if (!result.winner && !result.complete) return;
+          const nextClueIndex = pasitoClueIndex + 1;
+          const finished = Boolean(result.winner) || nextClueIndex >= readPlayablePasitoClues(test.content).length;
+          const duration = roundDuration(test.mechanicId, test.duration);
+          const deadline = !finished && duration ? Timestamp.fromMillis(Date.now() + duration) : undefined;
+          let winner: PasitoWinner | undefined;
+          if (result.winner) {
+            const ownerId = result.winner.ownerId;
+            const owner = (await transaction.get(doc(sessionRef, individualRound ? "participants" : "teams", ownerId))).data();
+            const name = individualRound ? owner?.displayName || "Participante" : owner?.name || "Equipo";
+            winner = {
+              answerId: result.winner.id, name, teamId: individualRound ? owner?.teamId ?? null : ownerId, points: pasitoPoints,
+            };
+          }
+          transaction.update(sessionRef, {
+            activePhase: finished ? "solution" : "test",
+            updatedAt: new Date().toISOString(),
+            activeTestData: {
+              ...publicTestForPhase(test, finished ? "solution" : "test", "preview", false,
+                finished ? pasitoClueIndex : nextClueIndex, deadline),
+              pasitoRoster: roster,
+              ...(pasitoRunId ? {
+                pasitoRunId,
+                pasitoClueId: pasitoClueKey(pasitoRunId, finished ? pasitoClueIndex : nextClueIndex),
+              } : {}),
+              ...(winner ? { pasitoWinner: winner } : {}),
+            },
+          });
+        });
+      } catch {
+        if (!stopped) {
+          setError("No se pudo comprobar la pista. Se volverá a intentar.");
+          retry = window.setTimeout(() => void resolveClue(), 3000);
+        }
+      }
+    }
+    void resolveClue();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+    };
+  }, [sessionId, sessionStatus, activeTest, activePhase, pasitoNeedsCheck, pasitoClueIndex, pasitoRunId, pasitoPoints, roundContestants, individualRound]);
 
   async function showNextPasitoClue() {
-    if (!sessionId || !activeTest || !pasitoActive || activePhase !== "test" || busy) return;
+    if (!sessionId || !activeTest || !pasitoActive || coordinatedPasito || activePhase !== "test" || busy) return;
     const nextClueIndex = pasitoClueIndex + 1;
     if (nextClueIndex >= pasitoClues.length) {
       await changePhase("solution");
@@ -1210,6 +1347,33 @@ export default function HostPage() {
     }
   }
 
+  async function confirmPasitoWinner() {
+    if (!sessionId || !pasitoWinner || activePhase !== "solution" || busy || pasitoAwarded) return;
+    setBusy(true);
+    setError("");
+    try {
+      const sessionRef = doc(db, "sessions", sessionId);
+      const awardRef = doc(sessionRef, "scores", `pasito-${activeTestId}${pasitoRunId ? `-${pasitoRunId}` : ""}`);
+      await runTransaction(db, async (transaction) => {
+        const [snapshot, award] = await Promise.all([transaction.get(sessionRef), transaction.get(awardRef)]);
+        const session = snapshot.data();
+        const winner = readPasitoWinner(session?.activeTestData?.pasitoWinner);
+        if (session?.status !== "live" || session.activePhase !== "solution" || session.activeTestId !== activeTestId ||
+            winner?.answerId !== pasitoWinner.answerId || session.activeTestData.pasitoAwarded) return;
+        if (!award.exists()) {
+          if (winner.teamId) transaction.update(doc(sessionRef, "teams", winner.teamId), { score: increment(winner.points) });
+          transaction.update(doc(sessionRef, "answers", winner.answerId), { reviewed: true, awardedPoints: winner.points });
+          transaction.set(awardRef, { ...winner, testId: activeTestId, assignedBy: userId, createdAt: serverTimestamp() });
+        }
+        transaction.update(sessionRef, { "activeTestData.pasitoAwarded": true });
+      });
+    } catch {
+      setError("No se pudieron confirmar los puntos de Pasito a pasito.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function awardPasitoAnswer(answer: HostAnswer) {
     if (!sessionId || !activeTest || !answer.teamId || busy) return;
     setBusy(true);
@@ -1289,7 +1453,8 @@ export default function HostPage() {
       setError(roundContentError(test) || "Completa el contenido de la prueba antes de activarla.");
       return;
     }
-    if (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && performance) || (isAdvancedRound(test.mechanicId) && activePhase !== "introduction"))) return;
+    if (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && performance) ||
+        ((isAdvancedRound(test.mechanicId) || coordinatedPasito) && activePhase !== "introduction"))) return;
     const mode = roundParticipation(test.mechanicId, test.participationMode) || sessionMode;
     const needsTeams = mode === "team" || isPerformanceRound(test.mechanicId) ||
       test.mechanicId === "hot_potato" || (test.mechanicId === "auction" && mode === "oral");
@@ -1852,7 +2017,7 @@ export default function HostPage() {
                       </div>
                       <button
                         onClick={() => void activateTest(test)}
-                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || !canActivateTest(test) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || (isAdvancedRound(test.mechanicId) && activePhase !== "introduction")))}
+                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || !canActivateTest(test) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || ((isAdvancedRound(test.mechanicId) || coordinatedPasito) && activePhase !== "introduction")))}
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
                         {!pilotCompleted ? "Tras la piloto" : "Activar"}
@@ -1926,6 +2091,7 @@ export default function HostPage() {
                             onClick={() => void changePhase(phase)}
                             disabled={busy || phase === activePhase ||
                               (phase === "test" && Boolean(performanceSetupError)) ||
+                              (coordinatedPasito && !(phase === "test" && (activePhase === "introduction" || (activePhase === "answers" && pasitoRoster === null)))) ||
                               (test.mechanicId === "top_ten" && !canChangeTopTenPhase(activePhase, phase, oralRound || topTenScored)) ||
                               (isAdvancedRound(test.mechanicId) && (
                                 phase === "introduction" ||
@@ -2028,7 +2194,9 @@ export default function HostPage() {
                             <p className="text-xs font-bold text-[#37664B]">
                               Pista {pasitoClueIndex + 1} de {pasitoClues.length} · un acierto vale {pasitoPoints} {pasitoPoints === 1 ? "punto" : "puntos"} y termina la prueba.
                             </p>
-                            <button
+                            {coordinatedPasito ? <p role="status" className="text-sm font-bold">
+                              {pasitoStatus?.answered ?? 0}/{pasitoRoster?.length ?? roundContestants.length} {individualRound ? "participantes" : "equipos"} han respondido.
+                            </p> : <button
                               type="button"
                               onClick={() => void showNextPasitoClue()}
                               disabled={busy}
@@ -2037,6 +2205,15 @@ export default function HostPage() {
                               {pasitoClueIndex + 1 < pasitoClues.length
                                 ? "Siguiente pista"
                                 : "Mostrar solución"}
+                            </button>}
+                          </div>
+                        )}
+                        {coordinatedPasito && activePhase === "solution" && pasitoWinner && (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#DCE9DF] p-3">
+                            <p className="font-bold">{pasitoWinner.name} acertó en la pista {pasitoClueIndex + 1}.</p>
+                            <button type="button" onClick={() => void confirmPasitoWinner()} disabled={busy || pasitoAwarded}
+                              className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
+                              {pasitoAwarded ? "Puntos confirmados" : `Confirmar +${pasitoWinner.points} ${pasitoWinner.points === 1 ? "punto" : "puntos"}`}
                             </button>
                           </div>
                         )}
@@ -2149,13 +2326,14 @@ export default function HostPage() {
                         ? "Comprueba la validez y si la respuesta se repite; los puntos de cada concursante se suman a su equipo."
                         : activeTest && isLaListaTest(activeTest.mechanicTitle)
                           ? "Revisa las palabras añadidas y asigna puntos manualmente al equipo."
+                          : coordinatedPasito ? "Respuestas recibidas por pista. Solo el primer acierto puntúa."
                       : <>Revisa las respuestas y asigna puntos al equipo. Valor de esta prueba: {activeTest?.points ?? 1}{" "}{(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.</>}
                   </p>
                 </div>
-                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#6F5A20]">{activeAnswers.length} respuestas</span>
+                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#6F5A20]">{shownAnswers.length} respuestas</span>
               </div>
               <div className="mt-4 space-y-3">
-                {activeAnswers.map((answer) => {
+                {shownAnswers.map((answer) => {
                   const cinemaResponse = activeTest && isCinemaTest(activeTest.mechanicTitle) ? readCinemaResponse(answer.value) : {};
                   const cinemaReview = Object.keys(cinemaResponse).length > 0;
                   const isAltoResponse =
@@ -2253,7 +2431,8 @@ export default function HostPage() {
                           ? `${participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"} · ${answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Sin equipo"}`
                           : activeMode === "individual" ? participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"
                             : answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Individual"}
-                        {answer.reviewed ? " · Revisada" : " · Pendiente"}
+                        {coordinatedPasito ? ` · Pista ${answer.clueIndex + 1}` : answer.reviewed ? " · Revisada" : " · Pendiente"}
+                        {pasitoWinner?.answerId === answer.id && " · Primer acierto"}
                       </p>
                       {isAltoResponse && (
                         <p className="mt-2 text-xs font-bold text-[#6F5A20]">
@@ -2288,7 +2467,7 @@ export default function HostPage() {
                         Confirmar · {cinemaAwardedPoints(answer.correctLetters.length)} puntos
                       </button>
                     )}
-                    {!cinemaReview && !isPilotActive && !topTenActive &&
+                    {!cinemaReview && !isPilotActive && !topTenActive && !coordinatedPasito &&
                       !isAdvancedRound(activeTest?.mechanicId) && !answer.reviewed && (
                       <div className="flex gap-2">
                         {answerPointOptions.map((points) => (
@@ -2325,7 +2504,7 @@ export default function HostPage() {
                   </div>
                   );
                 })}
-                {activeAnswers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay respuestas para esta prueba.</p>}
+                {shownAnswers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay respuestas para esta prueba.</p>}
               </div>
             </section>
           </div>

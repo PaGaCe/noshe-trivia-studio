@@ -76,6 +76,35 @@ export function roundDuration(mechanicId: TestMechanicId, stored: string) {
   return parseRoundDuration(stored) ?? defaultRoundDuration(mechanicId);
 }
 
+export type PasitoWinner = { answerId: string; teamId: string | null; name: string; points: number };
+export type PasitoAnswer = { id: string; ownerId: string; value: string; submittedAt: number; pass?: boolean };
+
+export function pasitoClueKey(runId: string, clueIndex: number) {
+  return runId ? `${runId}-${clueIndex}` : String(clueIndex);
+}
+
+export function readPasitoRoster(value: unknown): string[] | null {
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string" && Boolean(id)) : null;
+}
+
+export function readPasitoWinner(value: unknown): PasitoWinner | null {
+  const data = asRecord(value);
+  return typeof data.answerId === "string" && typeof data.name === "string" && typeof data.points === "number"
+    ? { answerId: data.answerId, name: data.name, points: data.points, teamId: typeof data.teamId === "string" ? data.teamId : null }
+    : null;
+}
+
+export function evaluatePasitoClue(roster: string[], answers: PasitoAnswer[], solution: string) {
+  const expected = new Set(roster);
+  const responses = answers.filter(({ ownerId, submittedAt }) => expected.has(ownerId) && submittedAt > 0);
+  const accepted = normalizeRoundAnswer(solution);
+  const winner = accepted ? responses
+    .filter((answer) => !answer.pass && normalizeRoundAnswer(answer.value) === accepted)
+    .sort((a, b) => a.submittedAt - b.submittedAt || a.id.localeCompare(b.id))[0] : undefined;
+  const answered = new Set(responses.map(({ ownerId }) => ownerId)).size;
+  return { winner, answered, complete: expected.size > 0 && answered === expected.size };
+}
+
 export function readExactNumber(value: string) {
   const text = value.trim();
   if (!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d{1,})$/.test(text)) return null;

@@ -317,7 +317,7 @@ export const initialTests: Test[] = [
     type: "Pistas progresivas",
     icon: "👣",
     description:
-      "Adivina de quién o de qué se habla. Cada nueva pista reduce el premio y el primer acierto termina la prueba.",
+      "Adivina de quién o de qué se habla. Si nadie acierta, aparece otra pista cuando todos hayan respondido o pasado. El primer acierto termina la prueba.",
     duration: "5",
     points: 4,
     content: "",

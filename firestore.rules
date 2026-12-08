@@ -130,13 +130,19 @@ service cloud.firestore {
       let answer = request.resource.data;
       let deadline = active.get('answerDeadline', null);
       let ownerId = activeParticipationMode(sessionId) == 'team' ? answer.teamId : request.auth.uid;
+      let pasito = active.get('isPasitoAPasito', false) == true;
+      let roster = active.get('pasitoRoster', null);
+      let pass = pasito && roster != null && answer.get('pasitoPass', false) == true && answer.value == 'Sin respuesta';
       return answer.value is string && answer.value.size() > 0
-        && (deadline == null || request.time < deadline)
+        && (pass || deadline == null || request.time < deadline)
         && (
           (active.get('isMobilePilot', false) == true && answer.value in ['A', 'B', 'C', 'D']
             && answerId == answer.testId + '_' + ownerId)
           || (active.get('isMobilePilot', false) != true && active.get('isLaLista', false) == true)
-          || (active.get('isPasitoAPasito', false) == true
+          || (pasito && (roster == null || ownerId in roster)
+            && (answer.get('pasitoPass', false) == false || pass)
+            && answer.submittedAt == request.time && answer.value.size() <= 500
+            && (active.get('pasitoRunId', '') == '' || answer.get('pasitoClueId', '') == active.pasitoClueId)
             && answer.clueIndex == active.get('pasitoClueIndex', 0)
             && answerId == answer.testId + '_p' + active.get('pasitoClueId', '0') + '_' + ownerId)
           || (active.get('isMobilePilot', false) != true && active.get('isLaLista', false) != true

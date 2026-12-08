@@ -19,7 +19,7 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import type { ParticipationMode } from "@/lib/domain";
-import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPerformanceRound, readTopTen, type PerformanceRound } from "@/lib/rounds";
+import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPasitoRoster, readPasitoWinner, readPerformanceRound, readTopTen, type PasitoWinner, type PerformanceRound } from "@/lib/rounds";
 import { contrastInk, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, mobilePanelStyle, motionTiming, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundPlayer } from "@/components/AdvancedRoundPlayer";
 import { isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
@@ -147,7 +147,7 @@ export default function JoinPage() {
   const [cinemaPlaybackIndex, setCinemaPlaybackIndex] = useState(0);
   const [revealedAnswers, setRevealedAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; submittedAt: number }[]>([]);
   const loadedTestIdRef = useRef("");
-  const lastPasitoClueRef = useRef(-1);
+  const lastPasitoClueRef = useRef("");
   const lastPhaseRef = useRef("");
   const lastTurnRef = useRef("");
   const lastAnswerKey = useRef("");
@@ -175,6 +175,9 @@ export default function JoinPage() {
     isLaLista: boolean;
     isPasitoAPasito: boolean;
     pasitoClueIndex: number;
+    pasitoClueId: string;
+    pasitoRoster: string[] | null;
+    pasitoWinner: PasitoWinner | null;
     isLaUnion: boolean;
     altoLetter: AltoElLapizLetter;
     altoTheme: string;
@@ -232,7 +235,10 @@ export default function JoinPage() {
   const canAnswerTurn = performanceRound
     ? Boolean(performanceTurn && performanceTurn.teamId === joinedTeamId && performanceTurn.performerUid !== auth.currentUser?.uid)
     : hotPotato ? Boolean(turnResponseId && activeTest.advanced.teamId === joinedTeamId) : true;
-  const canSendMobile = participationMode !== "oral" && canAnswerTurn &&
+  const coordinatedPasito = Boolean(activeTest?.isPasitoAPasito && activeTest.pasitoRoster !== null);
+  const pasitoOwner = participationMode === "team" ? joinedTeamId : auth.currentUser?.uid;
+  const pasitoEligible = !coordinatedPasito || Boolean(pasitoOwner && activeTest?.pasitoRoster?.includes(pasitoOwner));
+  const canSendMobile = participationMode !== "oral" && canAnswerTurn && pasitoEligible &&
     (participationMode !== "team" || Boolean(joinedTeamId && isTeamCaptain));
   const whatNextActive = activeTest?.isWhatNext === true;
   const milOjosActive = activeTest?.isMilOjos === true;
@@ -276,7 +282,7 @@ export default function JoinPage() {
   });
   const [cinemaAnswers, setCinemaAnswers] = useState<CinemaResponse>({});
   const [sentAnswerKey, setSentAnswerKey] = useState("");
-  const receiptScope = turnResponseId ? `t${turnResponseId}` : clueRound ? `p${activeTest?.pasitoClueIndex ?? 0}` : "";
+  const receiptScope = turnResponseId ? `t${turnResponseId}` : clueRound ? `p${activeTest?.pasitoClueId ?? "0"}` : "";
   const receiptKey = [sessionId, auth.currentUser?.uid, activeTestId, receiptScope].join(":");
   const answerSent = sentAnswerKey === receiptKey;
   const [topTenEntries, setTopTenEntries] = useState<string[]>([]);
@@ -432,8 +438,9 @@ export default function JoinPage() {
         const performance = readPerformanceRound(test.performance);
         const turnId = performance?.turn?.id || (test.mechanicId === "hot_potato" && test.advanced?.status === "running" ? String(test.advanced.passed ?? 0) : "");
         const clueIndex = Number(test.pasitoClueIndex) || 0;
+        const clueId = typeof test.pasitoClueId === "string" ? test.pasitoClueId : String(clueIndex);
         const clue = test.mechanicId === "silhouette" || test.isPasitoAPasito === true || isPasitoAPasitoTest(mechanicTitle);
-        const scope = turnId ? `t${turnId}` : clue ? `p${clueIndex}` : "";
+        const scope = turnId ? `t${turnId}` : clue ? `p${clueId}` : "";
         const key = [sessionId, auth.currentUser?.uid, nextTestId, scope].join(":");
         if (lastAnswerKey.current !== key) {
           lastAnswerKey.current = key;
@@ -480,6 +487,9 @@ export default function JoinPage() {
             typeof test.pasitoClueIndex === "number"
               ? test.pasitoClueIndex
               : 0,
+          pasitoClueId: clueId,
+          pasitoRoster: readPasitoRoster(test.pasitoRoster),
+          pasitoWinner: readPasitoWinner(test.pasitoWinner),
           isLaUnion:
             test.isLaUnion === true || isLaUnionTest(mechanicTitle || "", test.mechanicId),
           altoLetter: altoPrompt.letter,
@@ -500,8 +510,7 @@ export default function JoinPage() {
         });
         if (loadedTestIdRef.current !== nextTestId) {
           loadedTestIdRef.current = nextTestId;
-          lastPasitoClueRef.current =
-            typeof test.pasitoClueIndex === "number" ? test.pasitoClueIndex : 0;
+          lastPasitoClueRef.current = clueId;
           setAnswer("");
           setLaUnionAnswer(
             writeLaUnionPairs({ A: "1", B: "2", C: "3", D: "4", E: "5" }),
@@ -514,13 +523,9 @@ export default function JoinPage() {
         } else if (
           (test.mechanicId === "silhouette" || test.isPasitoAPasito === true ||
             isPasitoAPasitoTest(mechanicTitle || "")) &&
-          lastPasitoClueRef.current !==
-            (typeof test.pasitoClueIndex === "number"
-              ? test.pasitoClueIndex
-              : 0)
+          lastPasitoClueRef.current !== clueId
         ) {
-          lastPasitoClueRef.current =
-            typeof test.pasitoClueIndex === "number" ? test.pasitoClueIndex : 0;
+          lastPasitoClueRef.current = clueId;
           setAnswer("");
           setError("");
           setMessage("");
@@ -613,9 +618,9 @@ export default function JoinPage() {
     );
   }, [sessionId]);
 
-  async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
+  async function submitAnswer(event: React.SyntheticEvent, pasitoPass = false) {
     event.preventDefault();
-    if (busy || activePhase !== "test" || !canSendMobile) return;
+    if (busy || activePhase !== "test" || !canSendMobile || (pasitoPass && (!coordinatedPasito || answerSent))) return;
     if (performanceTurn?.endsAt && Date.now() >= performanceTurn.endsAt) {
       setError("Se acabó el turno.");
       return;
@@ -625,7 +630,7 @@ export default function JoinPage() {
       return;
     }
     if (
-      activeTest?.answerDeadline &&
+      !pasitoPass && activeTest?.answerDeadline &&
       Date.now() >= activeTest.answerDeadline
     ) {
       setError(
@@ -644,7 +649,7 @@ export default function JoinPage() {
       return;
     }
     if (cinemaPlaying || (cinemaActive && !isCompleteCinemaResponse(cinemaAnswers))) return;
-    const answerValue = cinemaActive ? writeCinemaResponse(cinemaAnswers) : milOjosActive
+    const answerValue = pasitoPass ? "Sin respuesta" : cinemaActive ? writeCinemaResponse(cinemaAnswers) : milOjosActive
       ? writeMilOjosResponse(milOjosAnswers)
       : orderingActive
       ? orderingAnswer
@@ -720,6 +725,8 @@ export default function JoinPage() {
         ...(clueRound
           ? { clueIndex: activeTest?.pasitoClueIndex ?? 0 }
           : {}),
+        ...(coordinatedPasito ? { pasitoClueId: activeTest?.pasitoClueId ?? "0" } : {}),
+        ...(pasitoPass ? { pasitoPass: true } : {}),
         ...(turnResponseId ? { turnId: turnResponseId } : {}),
       };
       if (multipleEntries) {
@@ -729,7 +736,7 @@ export default function JoinPage() {
         );
       } else {
         const owner = participationMode === "team" ? joinedTeamId : auth.currentUser.uid;
-        const scope = turnResponseId ? `_t${turnResponseId}` : clueRound ? `_p${activeTest?.pasitoClueIndex ?? 0}` : "";
+        const scope = turnResponseId ? `_t${turnResponseId}` : clueRound ? `_p${activeTest?.pasitoClueId ?? "0"}` : "";
         await setDoc(doc(db, "sessions", sessionId, "answers", `${activeTestId}${scope}_${owner}`), answerData);
         answerReceipt(receiptKey, true);
         if (lastAnswerKey.current === receiptKey) setSentAnswerKey(receiptKey);
@@ -1365,7 +1372,15 @@ export default function JoinPage() {
                 Mira el fragmento {CINEMA_LETTERS[cinemaPlaybackIndex]} en la TV. Podréis responder al terminar los siete.
               </p>
             )}
-            {activePhase === "test" && !cinemaPlaying &&
+            {coordinatedPasito && activePhase === "solution" && activeTest.pasitoWinner && (
+              <p className="mt-4 rounded-xl bg-white/70 p-3 text-center text-sm font-bold">
+                {activeTest.pasitoWinner.name} acertó en la pista {activeTest.pasitoClueIndex + 1}.
+              </p>
+            )}
+            {coordinatedPasito && activePhase === "test" && !pasitoEligible && (
+              <p className="mt-4 rounded-xl bg-white/70 p-3 text-sm font-bold">La prueba ya estaba en marcha. Podrás responder en la siguiente prueba.</p>
+            )}
+            {activePhase === "test" && !cinemaPlaying && pasitoEligible &&
               (!advancedRound || hotPotato) &&
               participationMode !== "oral" &&
               canAnswerTurn &&
@@ -1569,10 +1584,10 @@ export default function JoinPage() {
                   ) : (
                     <textarea
                       required
-                      maxLength={silhouetteActive || activeTest.mechanicId === "riddle" ? 500 : undefined}
+                      maxLength={coordinatedPasito || silhouetteActive || activeTest.mechanicId === "riddle" ? 500 : undefined}
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
-                      disabled={answerSent || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                      disabled={answerSent || (coordinatedPasito && responseTimeExpired) || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
                       placeholder={songGuessActive ? "Escribe el nombre de la canción..." : "Escribe tu respuesta..."}
                       className="mt-2 min-h-24 w-full rounded-xl border border-[#173F32]/15 bg-white px-3 py-3 text-sm text-[#173F32] outline-none focus:border-[#173F32] disabled:opacity-60"
                     />
@@ -1606,6 +1621,15 @@ export default function JoinPage() {
                             ? "Enviar las dos respuestas"
                           : "Enviar respuesta"}
                 </button>
+                {coordinatedPasito && canSendMobile && !answerSent && (
+                  <button type="button" disabled={busy} onClick={(event) => void submitAnswer(event, true)}
+                    className="mt-2 w-full rounded-xl border border-[#173F32]/20 px-4 py-2 text-sm font-bold disabled:opacity-40">
+                    {responseTimeExpired ? "Tiempo terminado · Pasar esta pista" : "Pasar esta pista"}
+                  </button>
+                )}
+                {coordinatedPasito && answerSent && (
+                  <p role="status" className="mt-2 text-center text-xs font-bold text-[#37664B]">Respuesta registrada. Espera al resto.</p>
+                )}
                 {(altoElLapizActive || multipleEntries) && message && (
                   <p role="status" className="mt-2 text-center text-xs font-bold text-[#37664B]">
                     {message}
