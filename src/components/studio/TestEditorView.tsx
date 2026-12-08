@@ -29,6 +29,7 @@ import {
   isAltoElLapizTest,
   isAnagramTest,
   isCinemaTest,
+  isCommonSenseTest,
   isImageGuessTest,
   isTestMechanicId,
   isLaPeruanadaTest,
@@ -308,6 +309,8 @@ export function TestEditorView({
     editingTestMechanicId === "multiple_choice";
   const performance = isPerformanceRound(editingTestMechanicId);
   const riddle = editingTestMechanicId === "riddle";
+  const commonSense = isCommonSenseTest(mechanicTitle) &&
+    (editingTestMechanicId === "short_answer" || editingTestMechanicId === "custom");
   const mathRound = editingTestMechanicId === "number";
   const silhouette = editingTestMechanicId === "silhouette";
   const topTen = editingTestMechanicId === "top_ten";
@@ -328,7 +331,7 @@ export function TestEditorView({
   const karaokeAudio = readAlPieDeLaLetraKaraoke(editingTestContent);
   const primaryMediaKind = songGuess || alPieDeLaLetra ? "audio"
     : milOjos || advertRound || whatNext ? "video"
-    : riddle || geoGuessr || mapRound || movieEmoji ? "image" : undefined;
+    : riddle || commonSense || geoGuessr || mapRound || movieEmoji ? "image" : undefined;
 
   return (
     <div className="space-y-6">
@@ -612,7 +615,7 @@ export function TestEditorView({
       {testTab === "Contenido" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>
-            {!advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
+            {!advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !commonSense && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
               {movieEmoji
                 ? "Emoticonos de la película"
                 : laPeruanada
@@ -663,9 +666,9 @@ export function TestEditorView({
                   Solo la persona elegida verá su consigna en el móvil.
                 </span>
               </label>
-            ) : topTen || mathRound || riddle ? (
+            ) : topTen || mathRound || riddle || commonSense ? (
               <label className="block text-sm font-bold">
-                {topTen ? "Temática del Top 10" : mathRound ? "Problema matemático" : "Texto de la adivinanza"}
+                {topTen ? "Temática del Top 10" : mathRound ? "Problema matemático" : riddle ? "Texto de la adivinanza" : "Texto de la pregunta (opcional si añades una imagen)"}
                 <textarea value={editingTestContent} onChange={(event) => onEditingTestContentChange(event.target.value)} className="mt-2 min-h-24 w-full rounded-xl border p-3 text-sm" />
               </label>
             ) : multipleChoice ? (
@@ -1260,6 +1263,7 @@ export function TestEditorView({
                 label={songGuess || alPieDeLaLetra ? "Fragmento de audio"
                   : milOjos ? "Vídeo para observar" : whatNext ? "Vídeo completo"
                   : movieEmoji ? "Portada de la película (solución)" : riddle ? "Imagen de la adivinanza"
+                  : commonSense ? "Imagen de la pregunta"
                   : mapRound ? "Foto del lugar" : advertRound ? "Vídeo del anuncio editado" : "Archivo de la prueba"}
                 value={editingTestMediaUrl} savedName={editingTestMediaName} kind={primaryMediaKind}
                 assets={mediaAssets} onUpload={onUploadMedia} onChange={onEditingTestMediaChange} />

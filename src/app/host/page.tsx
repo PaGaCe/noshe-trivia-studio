@@ -42,6 +42,7 @@ import {
   isAlPieDeLaLetraTest,
   isAnagramTest,
   isCinemaTest,
+  isCommonSenseTest,
   isImageGuessTest,
   isGeoGuessrTest,
   isElPrecioJustoTest,
@@ -287,6 +288,7 @@ function publicTestForPhase(
     ...round,
   };
   const movieEmojiTest = isMovieEmojiTest(test.mechanicTitle);
+  const commonSenseImage = isCommonSenseTest(test.mechanicTitle) && test.mediaType.startsWith("image/");
   const orderingTest = isOrderingTest(test.mechanicTitle, test.mechanicId);
   const songGuessTest = isSongGuessTest(test.mechanicTitle, test.mechanicId);
   const altoElLapizTest = isAltoElLapizTest(test.mechanicTitle);
@@ -352,11 +354,12 @@ function publicTestForPhase(
       (alPieTest && phase !== "test" && !karaokeStage) ||
       (milOjosTest && phase !== "test") ||
       (movieEmojiTest && phase !== "solution") ||
+      (commonSenseImage && phase !== "test" && phase !== "solution") ||
       (songGuessTest && phase !== "test")
         ? {}
         : {
             mediaUrl: test.mediaUrl,
-            mediaName: test.mediaName,
+            mediaName: commonSenseImage ? "Imagen de la pregunta" : test.mediaName,
             mediaType: test.mediaType,
           }
     )),

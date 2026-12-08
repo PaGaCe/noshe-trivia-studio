@@ -37,6 +37,7 @@ import {
   WHAT_NEXT_OPTIONS,
   CINEMA_LETTERS,
   isCinemaTest,
+  isCommonSenseTest,
   isAltoElLapizTest,
   isAlPieDeLaLetraTest,
   defaultImageGuessPrompt,
@@ -627,6 +628,7 @@ export default function TvPage() {
           ? test?.logoSolutionImageUrl
           : ""
       : test?.mediaUrl;
+  const largeQuestionImage = phase === "test" && Boolean(phaseMediaUrl) && test?.mediaType.startsWith("image/") && isCommonSenseTest(test.mechanicTitle);
   const phaseMediaName = orderingTest || whatNextTest
     ? ""
     : movieEmojiTest
@@ -1101,10 +1103,10 @@ export default function TvPage() {
             <p className="mx-auto max-w-4xl text-lg font-black whitespace-pre-wrap wrap-anywhere md:text-2xl">{phaseContent}</p>
           )}
           {phaseMediaUrl && (
-            <div className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-[2rem] p-3 shadow-2xl" style={{ ...panelStyle, ...(silhouetteRound && phase === "test" && test.clueIndex === 0 ? { backgroundColor: design.accentColor } : {}) }}>
+            <div className={`mx-auto mt-8 overflow-hidden rounded-[2rem] p-3 shadow-2xl ${largeQuestionImage ? "w-fit max-w-full" : "max-w-4xl"}`} style={{ ...panelStyle, ...(silhouetteRound && phase === "test" && test.clueIndex === 0 ? { backgroundColor: design.accentColor } : {}) }}>
               {imageGuess || test.mediaType.startsWith("image/") ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className="mx-auto max-h-[42vh] w-auto max-w-full rounded-2xl object-contain" />
+                <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className={`mx-auto w-auto max-w-full rounded-2xl object-contain ${largeQuestionImage ? "max-h-[60dvh]" : "max-h-[42vh]"}`} />
               ) : test.mediaType.startsWith("audio/") ? (
                     <audio
                       ref={(element) => { mediaRef.current = element; }}

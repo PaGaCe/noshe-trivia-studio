@@ -235,6 +235,11 @@ export function isLaPeruanadaTest(name: string) {
   return normalizedName === "la peruanada";
 }
 
+export function isCommonSenseTest(name: string) {
+  const normalizedName = name.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return normalizedName === "de sentido comun";
+}
+
 export function isSongGuessTest(name: string, mechanicId?: TestMechanicId) {
   if (mechanicId && mechanicId !== "custom") {
     return mechanicId === "audio_guess";
