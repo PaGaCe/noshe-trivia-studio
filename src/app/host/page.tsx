@@ -1904,69 +1904,107 @@ export default function HostPage() {
             </button>
           </form>
         ) : (
-          <div className="mt-8 grid gap-5 lg:grid-cols-[1fr_1.2fr]">
-            <section className="rounded-3xl bg-[#173F32] p-6 text-[#F6EEDC]">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#9BB6A0]">Sesión {sessionCode}</p>
-              <h2 className="mt-2 text-3xl font-black">
-                {sessionStatus === "waiting"
-                  ? { lobby: "Esperando jugadores", welcome: "Bienvenida en TV", rules: "Normas en TV" }[openingScreen]
-                  : sessionStatus === "live" ? intermissionNextTestId ? "Descansito en TV" : "En directo" : "Finalizada"}
-              </h2>
-              <p className="mt-2 text-sm text-[#D7E1D8]">
-                {activeTestProgress ? `Prueba ${activeTestProgress.number} de ${activeTestProgress.total}` : `${tests.length} pruebas disponibles.`}
-              </p>
-              <div className="mt-6 flex flex-wrap gap-2">
-                <button
-                  onClick={() => updateSession({ showJoinQr: !showJoinQr })}
-                  disabled={busy}
-                  aria-pressed={showJoinQr}
-                  className={`rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-40 ${
-                    showJoinQr
-                      ? "bg-[#E8BE50] text-[#173F32]"
-                      : "border border-white/20 hover:bg-white/10"
-                  }`}
-                >
-                  {showJoinQr ? "Ocultar QR en TV" : "Mostrar QR en TV"}
-                </button>
-                {sessionStatus === "waiting" && openingScreen === "lobby" && (
-                  <button type="button" onClick={() => void updateSession({ openingScreen: "welcome", showJoinQr: false }, "lobby")}
-                    disabled={busy} className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40">
-                    Mostrar bienvenida en TV
+          <div className="mt-8 grid items-start gap-5 lg:grid-cols-[1fr_1.2fr]">
+            <div className="grid min-w-0 gap-5">
+              <section className="rounded-3xl bg-[#173F32] p-6 text-[#F6EEDC]">
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#9BB6A0]">Sesión {sessionCode}</p>
+                <h2 className="mt-2 text-3xl font-black">
+                  {sessionStatus === "waiting"
+                    ? { lobby: "Esperando jugadores", welcome: "Bienvenida en TV", rules: "Normas en TV" }[openingScreen]
+                    : sessionStatus === "live" ? intermissionNextTestId ? "Descansito en TV" : "En directo" : "Finalizada"}
+                </h2>
+                <p className="mt-2 text-sm text-[#D7E1D8]">
+                  {activeTestProgress ? `Prueba ${activeTestProgress.number} de ${activeTestProgress.total}` : `${tests.length} pruebas disponibles.`}
+                </p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <button
+                    onClick={() => updateSession({ showJoinQr: !showJoinQr })}
+                    disabled={busy}
+                    aria-pressed={showJoinQr}
+                    className={`rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-40 ${
+                      showJoinQr
+                        ? "bg-[#E8BE50] text-[#173F32]"
+                        : "border border-white/20 hover:bg-white/10"
+                    }`}
+                  >
+                    {showJoinQr ? "Ocultar QR en TV" : "Mostrar QR en TV"}
                   </button>
-                )}
-                {sessionStatus === "waiting" && openingScreen === "welcome" && (
-                  <button type="button" onClick={() => void updateSession({ openingScreen: "rules", contestTestCount: tests.length, showJoinQr: false }, "welcome")}
-                    disabled={busy} className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40">
-                    Mostrar normas en TV
+                  {sessionStatus === "waiting" && openingScreen === "lobby" && (
+                    <button type="button" onClick={() => void updateSession({ openingScreen: "welcome", showJoinQr: false }, "lobby")}
+                      disabled={busy} className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40">
+                      Mostrar bienvenida en TV
+                    </button>
+                  )}
+                  {sessionStatus === "waiting" && openingScreen === "welcome" && (
+                    <button type="button" onClick={() => void updateSession({ openingScreen: "rules", contestTestCount: tests.length, showJoinQr: false }, "welcome")}
+                      disabled={busy} className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:opacity-40">
+                      Mostrar normas en TV
+                    </button>
+                  )}
+                  {sessionStatus === "waiting" && openingScreen !== "lobby" && (
+                    <button type="button" onClick={() => void updateSession({ openingScreen: "lobby" }, openingScreen)}
+                      disabled={busy} className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40">
+                      Volver a sala de espera
+                    </button>
+                  )}
+                  <button
+                    onClick={() => updateSession({
+                      status: "finished",
+                      openingScreen: "lobby",
+                      activeTestId: null,
+                      activePhase: null,
+                      activeTestData: {},
+                      testProgress: null,
+                      intermissionNextTestId: null,
+                      answerRevealIndex: 0,
+                    })}
+                    disabled={busy}
+                    className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40"
+                  >
+                    Finalizar sesión
                   </button>
-                )}
-                {sessionStatus === "waiting" && openingScreen !== "lobby" && (
-                  <button type="button" onClick={() => void updateSession({ openingScreen: "lobby" }, openingScreen)}
-                    disabled={busy} className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40">
-                    Volver a sala de espera
-                  </button>
-                )}
-                <button
-                  onClick={() => updateSession({
-                    status: "finished",
-                    openingScreen: "lobby",
-                    activeTestId: null,
-                    activePhase: null,
-                    activeTestData: {},
-                    testProgress: null,
-                    intermissionNextTestId: null,
-                    answerRevealIndex: 0,
-                  })}
-                  disabled={busy}
-                  className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40"
-                >
-                  Finalizar sesión
-                </button>
-                <Link href="/" className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10">
-                  Volver al Studio
-                </Link>
-              </div>
-            </section>
+                  <Link href="/" className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold hover:bg-white/10">
+                    Volver al Studio
+                  </Link>
+                </div>
+              </section>
+
+              <section aria-labelledby="host-scoreboard-heading" className="rounded-3xl bg-white/80 p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 id="host-scoreboard-heading" className="text-xl font-black">Marcador</h2>
+                    <p className="mt-1 text-xs text-[#536859]">
+                      {isPilotActive ? "La pregunta piloto no suma puntos." : "Suma o resta puntos al equipo."}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#DCE9DF] px-3 py-1 text-xs font-black text-[#37664B]">{teams.length} equipos</span>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {teams.map((team) => (
+                    <div key={team.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
+                      <div>
+                        <h3 className="font-black">{team.name}</h3>
+                        {team.captainName && <p className="mt-1 text-xs text-[#536859]">Anfitrión: {team.captainName}</p>}
+                        <p className="mt-1 text-2xl font-black text-[#9B4E3D]">{team.score} <span className="text-xs text-[#536859]">puntos</span></p>
+                      </div>
+                      {!isPilotActive && sessionStatus !== "finished" && <div className="flex flex-wrap gap-2">
+                        {quickScoreOptions.map((points) => (
+                          <div key={points} className="inline-flex overflow-hidden rounded-lg border border-[#173F32]/15">
+                            <button type="button" aria-label={`Restar ${points} a ${team.name}`} onClick={() => void assignPoints(team.id, -points)} disabled={busy} className="bg-white px-2.5 py-2 text-xs font-black text-[#9B4E3D] hover:bg-[#FBE5DF] disabled:opacity-40">
+                              −{points}
+                            </button>
+                            <button type="button" aria-label={`Sumar ${points} a ${team.name}`} onClick={() => void assignPoints(team.id, points)} disabled={busy} className="bg-[#E8BE50] px-2.5 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                              +{points}
+                            </button>
+                          </div>
+                        ))}
+                      </div>}
+                    </div>
+                  ))}
+                  {teams.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay equipos conectados.</p>}
+                </div>
+              </section>
+            </div>
 
             <section className="rounded-3xl bg-white/80 p-6">
               <h2 className="text-xl font-black">Pruebas</h2>
@@ -2335,60 +2373,22 @@ export default function HostPage() {
                 ))}
               </div>
             </section>
-            <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
-              <section className="rounded-3xl bg-white/80 p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-xl font-black">Marcador</h2>
-                    <p className="mt-1 text-xs text-[#536859]">
-                      {isPilotActive ? "La pregunta piloto no suma puntos." : "Suma o resta puntos al equipo."}
-                    </p>
+            <section className="rounded-3xl bg-white/80 p-6">
+              <h2 className="text-xl font-black">Participantes</h2>
+              <p className="mt-1 text-xs text-[#536859]">{participants.length} personas en la sesión.</p>
+              <div className="mt-4 space-y-2">
+                {participants.map((participant) => (
+                  <div key={participant.id} className="flex items-center justify-between rounded-xl bg-[#F6EEDC] px-3 py-3 text-sm">
+                    <span className="font-bold">{participant.displayName}</span>
+                    <span className={`text-[10px] font-black uppercase ${participant.connected ? "text-[#37664B]" : "text-[#9B4E3D]"}`}>
+                      {participant.connected ? "Conectado" : "Desconectado"}
+                    </span>
                   </div>
-                  <span className="rounded-full bg-[#DCE9DF] px-3 py-1 text-xs font-black text-[#37664B]">{teams.length} equipos</span>
-                </div>
-                <div className="mt-4 space-y-3">
-                  {teams.map((team) => (
-                    <div key={team.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
-                      <div>
-                        <h3 className="font-black">{team.name}</h3>
-                        {team.captainName && <p className="mt-1 text-xs text-[#536859]">Anfitrión: {team.captainName}</p>}
-                        <p className="mt-1 text-2xl font-black text-[#9B4E3D]">{team.score} <span className="text-xs text-[#536859]">puntos</span></p>
-                      </div>
-                      {!isPilotActive && sessionStatus !== "finished" && <div className="flex flex-wrap gap-2">
-                        {quickScoreOptions.map((points) => (
-                          <div key={points} className="inline-flex overflow-hidden rounded-lg border border-[#173F32]/15">
-                            <button type="button" aria-label={`Restar ${points} a ${team.name}`} onClick={() => void assignPoints(team.id, -points)} disabled={busy} className="bg-white px-2.5 py-2 text-xs font-black text-[#9B4E3D] hover:bg-[#FBE5DF] disabled:opacity-40">
-                              −{points}
-                            </button>
-                            <button type="button" aria-label={`Sumar ${points} a ${team.name}`} onClick={() => void assignPoints(team.id, points)} disabled={busy} className="bg-[#E8BE50] px-2.5 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
-                              +{points}
-                            </button>
-                          </div>
-                        ))}
-                      </div>}
-                    </div>
-                  ))}
-                  {teams.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay equipos conectados.</p>}
-                </div>
-              </section>
-
-              <section className="rounded-3xl bg-white/80 p-6">
-                <h2 className="text-xl font-black">Participantes</h2>
-                <p className="mt-1 text-xs text-[#536859]">{participants.length} personas en la sesión.</p>
-                <div className="mt-4 space-y-2">
-                  {participants.map((participant) => (
-                    <div key={participant.id} className="flex items-center justify-between rounded-xl bg-[#F6EEDC] px-3 py-3 text-sm">
-                      <span className="font-bold">{participant.displayName}</span>
-                      <span className={`text-[10px] font-black uppercase ${participant.connected ? "text-[#37664B]" : "text-[#9B4E3D]"}`}>
-                        {participant.connected ? "Conectado" : "Desconectado"}
-                      </span>
-                    </div>
-                  ))}
-                  {participants.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay participantes.</p>}
-                </div>
-              </section>
-            </div>
-            <section className="mt-5 rounded-3xl bg-white/80 p-6">
+                ))}
+                {participants.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay participantes.</p>}
+              </div>
+            </section>
+            <section className="rounded-3xl bg-white/80 p-6">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-black">{isPilotActive ? "Respuestas de la pregunta piloto" : "Respuestas recibidas"}</h2>
