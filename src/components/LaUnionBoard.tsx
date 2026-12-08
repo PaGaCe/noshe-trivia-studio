@@ -46,26 +46,40 @@ export function LaUnionBoard({ labels, solution, panelStyle }: Props) {
   );
 }
 
-export function LaUnionAnswers({ responses, panelStyle }: {
+export function LaUnionAnswers({ responses, labels, panelStyle }: {
   responses: readonly { id: string; name: string; value: string }[];
+  labels: LaUnionLabels;
   panelStyle: CSSProperties;
 }) {
+  const fewResponses = responses.length <= 2;
   return (
-    <section aria-label="Respuestas de los equipos" className="mx-auto mt-5 flex flex-wrap justify-center gap-3 md:mt-7">
-      {responses.length === 0 && <p className="text-center text-lg">Aún no hay respuestas.</p>}
+    <section aria-label="Respuestas recibidas"
+      className={`mx-auto mt-4 grid justify-center gap-x-3 gap-y-1.5 ${fewResponses
+        ? "grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),30rem))]"
+        : "grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),21rem))]"}`}>
+      {responses.length === 0 && <p className="col-span-full text-center text-lg">Aún no hay respuestas.</p>}
       {responses.map(({ id, name, value }) => {
         const pairs = readLaUnionPairs(value);
         return (
-          <article key={id} style={panelStyle} className="grid w-full max-w-[9.625rem] grid-rows-[1fr_auto] px-3 py-4 sm:max-w-[11.25rem]">
-            <h2 className="self-center text-lg leading-tight font-black wrap-anywhere md:text-xl">{name}</h2>
-            <ol className="mt-3 grid gap-1.5 text-xl leading-none font-black md:text-2xl">
-              {LA_UNION_LETTERS.map((letter) => (
-                <li key={letter} className="flex items-center justify-center gap-2 rounded-lg bg-black/10 p-1.5 md:gap-3">
-                  <span className={letterBadge}>{letter}</span>
-                  <span>→</span>
-                  <span className={numberBadge}>{pairs[letter] || "—"}</span>
-                </li>
-              ))}
+          <article key={id} style={panelStyle} className="row-span-6 grid min-w-0 grid-rows-subgrid p-2 md:p-3">
+            <h2 className="self-center px-1 text-lg leading-tight font-black wrap-anywhere">{name}</h2>
+            <ol className={`row-span-5 grid grid-rows-subgrid text-sm leading-tight font-bold ${fewResponses ? "md:text-xl" : "md:text-lg"}`}>
+              {LA_UNION_LETTERS.map((letter) => {
+                const number = pairs[letter];
+                return (
+                  <li key={letter} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 rounded-lg bg-black/10 px-2 py-1 text-left">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className={letterBadge}>{letter}</span>
+                      {labels.letters[letter].trim() !== letter && <span className="min-w-0 wrap-anywhere">{labels.letters[letter]}</span>}
+                    </span>
+                    <span aria-hidden="true">→</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className={numberBadge}>{number || "—"}</span>
+                      {number && labels.numbers[number].trim() !== number && <span className="min-w-0 wrap-anywhere">{labels.numbers[number]}</span>}
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           </article>
         );

@@ -446,7 +446,7 @@ export function isLaUnionTest(name: string, mechanicId?: TestMechanicId) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  return normalizedName === "la union";
+  return normalizedName === "la union" || normalizedName === "cada oveja con su pareja";
 }
 
 export type GeoGuessrAnswers = {

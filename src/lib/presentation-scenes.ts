@@ -21,6 +21,7 @@ const scenes = {
   "culturetas": "book",
   "al pie de la letra": "karaoke",
   "la union": "matching",
+  "cada oveja con su pareja": "matching",
   "pasito a pasito": "steps",
   "geoguessr": "map",
   "uno arriba uno abajo": "updown",

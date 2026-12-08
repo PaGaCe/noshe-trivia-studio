@@ -1,9 +1,9 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
-import { Volume2 } from "lucide-react";
+import { Check, Volume2 } from "lucide-react";
 import {
   collection,
   doc,
@@ -20,6 +20,7 @@ import { ContestLobby } from "@/components/ContestLobby";
 import { LaUnionAnswers, LaUnionBoard } from "@/components/LaUnionBoard";
 import { ContestOpening, ContestWelcomePlayback } from "@/components/ContestOpening";
 import { readContestTestProgress, type ContestTestProgress } from "@/lib/contest-progress";
+import { readResponseProgress, responseProgressScope } from "@/lib/response-progress";
 import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
 import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
@@ -94,6 +95,15 @@ type Phase = "introduction" | "test" | "answers" | "solution";
 
 const euroFormat = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
 
+function subscribeToVisibility(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+
+function isProjectionVisible() {
+  return !document.hidden;
+}
+
 function playChime(context: AudioContext, notes: number[], volume: number) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
@@ -146,6 +156,9 @@ export default function TvPage() {
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
   const [activeTestId, setActiveTestId] = useState("");
+  const [roundStartedAt, setRoundStartedAt] = useState(0);
+  const [remoteIntroductionReplay, setRemoteIntroductionReplay] = useState(0);
+  const [responseProgress, setResponseProgress] = useState(() => readResponseProgress(null));
   const [testProgress, setTestProgress] = useState<ContestTestProgress | null>(null);
   const [intermission, setIntermission] = useState(false);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
@@ -159,6 +172,7 @@ export default function TvPage() {
   const [introductionReplay, setIntroductionReplay] = useState(0);
   const [welcomeReplay, setWelcomeReplay] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
+  const projectionVisible = useSyncExternalStore(subscribeToVisibility, isProjectionVisible, () => true);
   const [soundReady, setSoundReady] = useState(false);
   const projectionRef = useRef<HTMLElement>(null);
   const audioContextRef = useRef<AudioContext>(null);
@@ -251,6 +265,9 @@ export default function TvPage() {
           setPhase(null);
         }
         setActiveTestId(data.activeTestId || "");
+        setRoundStartedAt(readTimestampMillis(data.roundStartedAt));
+        setRemoteIntroductionReplay(Number(data.introductionReplay) || 0);
+        setResponseProgress(readResponseProgress(data.responseProgress));
         setTestProgress(readContestTestProgress(data.testProgress));
         setIntermission(Boolean(data.intermissionNextTestId));
         setAccessCode(data.accessCode || "");
@@ -701,10 +718,42 @@ export default function TvPage() {
     : undefined;
   const leaderboardCount = fullLeaderboard ? teams.length : 3;
   const phaseTransitionClass = transitionClass(ambience);
-  const animateIntroduction = animationsEnabled && test?.presentation?.animation !== "ninguna";
-  const introductionKey = `${sessionId}-${activeTestId}-${introductionReplay}`;
-  const playIntroduction = status === "live" && phase === "introduction" && test && !mediaMuted
+  const animateIntroduction = projectionVisible && animationsEnabled && test?.presentation?.animation !== "ninguna";
+  const introductionRun = `${sessionId}/${activeTestId}/${roundStartedAt}/${remoteIntroductionReplay}`;
+  const introductionKey = `${introductionRun}/${introductionReplay}`;
+  const playIntroduction = projectionVisible && status === "live" && phase === "introduction" && test && !mediaMuted
     && mediaVolume > 0 && (soundEffectsEnabled || test.presentation?.soundMode === "file");
+  const currentResponseProgress = responseProgress.scope === responseProgressScope(activeTestId, roundStartedAt, test?.clueIndex ?? 0)
+    ? responseProgress : null;
+  const respondedTeamIds = new Set(currentResponseProgress?.teamIds);
+  const teamResponses = teams.filter(({ id }) => respondedTeamIds.has(id)).length;
+  const individualResponses = currentResponseProgress?.participantCount ?? 0;
+  const responseStatus = status === "live" && phase === "test" && !test?.advanced.auction && (
+    (test?.participationMode === "team" && teams.length > 0) || test?.participationMode === "individual"
+  ) && (
+    <aside aria-label="Estado de las respuestas" className="min-w-0 max-w-full px-3 py-1.5 text-left"
+      style={{ backgroundColor: softPanelColor, borderRadius: "var(--look-radius)" }}>
+      <p role="status" className="text-sm font-black">
+        {individualAnswers
+          ? `${individualResponses} ${individualResponses === 1 ? "participante ha respondido" : "participantes han respondido"}`
+          : `${teamResponses} de ${teams.length} equipos han respondido`}
+      </p>
+      {!individualAnswers && (
+        <ul className="mt-1 flex max-h-[16dvh] flex-wrap gap-1 overflow-y-auto">
+          {teams.map(({ id, name }) => {
+            const responded = respondedTeamIds.has(id);
+            return (
+              <li key={id} className="inline-flex max-w-full items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-sm font-bold wrap-anywhere"
+                style={responded ? { backgroundColor: design.accentColor, color: contrastInk(design.accentColor) } : undefined}>
+                {responded && <Check size={14} className="shrink-0" aria-hidden="true" />}
+                {name}<span className="sr-only">{responded ? " ha respondido" : " pendiente de responder"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </aside>
+  );
   const answerTimer = phase === "test" && test && test.answerDeadline > 0 && currentTime > 0 && (
     <div
       role="timer"
@@ -775,9 +824,9 @@ export default function TvPage() {
         </button>
       )}
       {status === "live" && intermission && <IntermissionPresentation animate={animationsEnabled} />}
-      {roundScreen && (progressBadge || scoreboard) ? (
+      {roundScreen && (progressBadge || responseStatus || scoreboard) ? (
         <div className="flex w-full max-w-screen-2xl flex-wrap items-start gap-2">
-          {progressBadge}{scoreboard}
+          {progressBadge}{responseStatus}{scoreboard}
         </div>
       ) : <>{progressBadge}{scoreboard}</>}
       {status === "live" && phase === "introduction" && test && (
@@ -793,7 +842,7 @@ export default function TvPage() {
       )}
       {playIntroduction && (
         <PresentationPlayback
-          key={`${sessionId}-${activeTestId}-audio`}
+          key={introductionRun}
           title={test.name}
           mechanicId={test.mechanicId}
           settings={test.presentation}
@@ -1242,7 +1291,7 @@ export default function TvPage() {
           ) : laUnionBoard ? (
             <LaUnionBoard labels={test.laUnionLabels} solution={phase === "solution" ? test.laUnionPairs : undefined} panelStyle={panelStyle} />
           ) : laUnionAnswers ? (
-            <LaUnionAnswers panelStyle={panelStyle} responses={answers
+            <LaUnionAnswers panelStyle={panelStyle} labels={test.laUnionLabels} responses={answers
               .filter((answer) => answer.testId === activeTestId)
               .map(({ id, teamId, participantName, value }) => ({
                 id,

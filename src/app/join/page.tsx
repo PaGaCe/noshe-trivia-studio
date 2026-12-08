@@ -64,7 +64,7 @@ import {
   readGeoGuessrAnswers,
   readLaUnionPairs,
   singleWord,
-  writeLaUnionPairs,
+  hasCompleteLaUnionPairs,
   writeMilOjosResponse,
   writeCinemaResponse,
 } from "@/lib/domain";
@@ -272,9 +272,7 @@ export default function JoinPage() {
   const [allowTeamCreation, setAllowTeamCreation] = useState(true);
   const [requireName, setRequireName] = useState(true);
   const [answer, setAnswer] = useState("");
-  const [laUnionAnswer, setLaUnionAnswer] = useState(() =>
-    writeLaUnionPairs({ A: "1", B: "2", C: "3", D: "4", E: "5" }),
-  );
+  const [laUnionAnswer, setLaUnionAnswer] = useState("");
   const [milOjosAnswers, setMilOjosAnswers] = useState({
     first: "",
     second: "",
@@ -292,7 +290,7 @@ export default function JoinPage() {
     : orderingActive
       ? isCompleteLetterSequence(orderingAnswer)
       : laUnionActive
-        ? true
+        ? hasCompleteLaUnionPairs(readLaUnionPairs(laUnionAnswer))
       : answer.trim().length > 0;
   const [showLeaderboard, setShowLeaderboard] = useState(true);
 
@@ -511,9 +509,7 @@ export default function JoinPage() {
           loadedTestIdRef.current = nextTestId;
           lastPasitoClueRef.current = clueId;
           setAnswer("");
-          setLaUnionAnswer(
-            writeLaUnionPairs({ A: "1", B: "2", C: "3", D: "4", E: "5" }),
-          );
+          setLaUnionAnswer("");
           setMilOjosAnswers({ first: "", second: "" });
           setCinemaAnswers({});
           setTopTenEntries([]);
@@ -620,6 +616,7 @@ export default function JoinPage() {
   async function submitAnswer(event: React.SyntheticEvent, pasitoPass = false) {
     event.preventDefault();
     if (busy || activePhase !== "test" || !canSendMobile || (pasitoPass && (!coordinatedPasito || answerSent))) return;
+    if (laUnionActive && !isAnswerReady) return;
     if (performanceTurn?.endsAt && Date.now() >= performanceTurn.endsAt) {
       setError("Se acabó el turno.");
       return;
@@ -1452,12 +1449,12 @@ export default function JoinPage() {
                 ) : laUnionActive ? (
                   <>
                     <p className="mb-3 text-sm font-bold">
-                      Mira las opciones en la TV. Arrastra los números o usa las flechas para colocarlos junto a la letra elegida.
+                      Mira las opciones en la TV y elige un número para cada letra. Usa cada número una sola vez.
                     </p>
                     <LaUnionInput
                       key={activeTestId}
                       value={laUnionAnswer}
-                      disabled={answerSent || responseTimeExpired || (participationMode === "team" && (!joinedTeamId || !isTeamCaptain))}
+                      disabled={busy || answerSent || responseTimeExpired || !canSendMobile}
                       onChange={setLaUnionAnswer}
                     />
                   </>

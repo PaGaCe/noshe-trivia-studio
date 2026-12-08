@@ -23,6 +23,7 @@ import {
 import { auth, db } from "@/lib/firebase";
 import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
 import { getContestTestProgress, readContestTestProgress, shouldShowIntermission } from "@/lib/contest-progress";
+import { readResponseProgress, responseProgressScope } from "@/lib/response-progress";
 import {
   isPerformanceRound, performancePromptError, projectRound, roundDuration, roundParticipation, parseRoundDuration,
   evaluatePasitoClue, pasitoClueKey, rankTopTen, readExactNumber, readPasitoRoster, readPasitoWinner, readPerformanceRound, readPrompts, readTopTen, readTopTenResults,
@@ -462,6 +463,7 @@ export default function HostPage() {
   const [sessionStatus, setSessionStatus] = useState<SessionState>("waiting");
   const [activeTestId, setActiveTestId] = useState("");
   const [activePhase, setActivePhase] = useState<Phase | null>(null);
+  const [roundStartedAt, setRoundStartedAt] = useState(0);
   const [intermissionNextTestId, setIntermissionNextTestId] = useState<string | null>(null);
   const [activeAnswerDeadline, setActiveAnswerDeadline] = useState(0);
   const [answerRevealIndex, setAnswerRevealIndex] = useState(0);
@@ -530,6 +532,7 @@ export default function HostPage() {
       setOpeningScreen(readOpeningScreen(session.openingScreen, session.showWelcomeScreen));
       setShowJoinQr(session.showJoinQr === true);
       setActiveTestId(session.activeTestId || "");
+      setRoundStartedAt(readTimestampMillis(session.roundStartedAt));
       setActivePhase(phase === "introduction" || phase === "test" || phase === "answers" || phase === "solution" ? phase : null);
       setPilotCompleted(session.pilotCompleted === true || Boolean(session.activeTestId && session.activeTestId !== MOBILE_PILOT_TEST_ID));
       setIntermissionNextTestId(typeof session.intermissionNextTestId === "string" ? session.intermissionNextTestId : null);
@@ -570,6 +573,53 @@ export default function HostPage() {
       ),
     [answers, activeTestId, pasitoActive, pasitoClueIndex, pasitoRunId, activePasitoClueId],
   );
+
+  useEffect(() => {
+    if (!sessionId || !userId || !activeTestId || sessionStatus !== "live" || activePhase !== "test" || activeMode === "oral") return;
+    const scope = responseProgressScope(activeTestId, roundStartedAt, pasitoClueIndex);
+    const respondentIds = new Set<string>();
+    for (const answer of activeAnswers) {
+      if (!answer.submittedAt || answer.pasitoPass ||
+          (silhouetteActive && answer.clueIndex !== pasitoClueIndex)) continue;
+      const id = activeMode === "team" ? answer.teamId : answer.authUid;
+      if (id) respondentIds.add(id);
+    }
+    if (!respondentIds.size) return;
+
+    const sessionRef = doc(db, "sessions", sessionId);
+    let active = true;
+    let retry: number | undefined;
+    async function publish() {
+      try {
+        await runTransaction(db, async (transaction) => {
+          const current = (await transaction.get(sessionRef)).data();
+          if (!active || current?.hostId !== userId || current.status !== "live" || current.activePhase !== "test" ||
+              scope !== responseProgressScope(current.activeTestId, readTimestampMillis(current.roundStartedAt),
+                Number(current.activeTestData?.pasitoClueIndex) || 0)) return;
+          const mode = current.activeTestData?.participationMode || current.settings?.participationMode || "team";
+          if (mode !== activeMode) return;
+          const previous = readResponseProgress(current.responseProgress);
+          const sameScope = previous.scope === scope;
+          const teamIds = new Set(sameScope ? previous.teamIds : []);
+          if (activeMode === "team") respondentIds.forEach((id) => teamIds.add(id));
+          const previousCount = sameScope ? previous.participantCount : 0;
+          const participantCount = activeMode === "individual" ? Math.max(previousCount, respondentIds.size) : 0;
+          if (sameScope && teamIds.size === previous.teamIds.length && participantCount === previousCount) return;
+          transaction.update(sessionRef, { responseProgress: { scope, teamIds: [...teamIds], participantCount } });
+        });
+      } catch {
+        if (active) retry = window.setTimeout(publish, 3000);
+      }
+    }
+
+    void publish();
+    return () => {
+      active = false;
+      window.clearTimeout(retry);
+    };
+  }, [sessionId, userId, sessionStatus, activeTestId, activePhase, activeMode, roundStartedAt,
+    pasitoClueIndex, silhouetteActive, activeAnswers]);
+
   usePublishTopTenProgress({
     sessionId,
     testId: activeTestId,
@@ -883,6 +933,7 @@ export default function HostPage() {
     contestTestCount?: number;
     pilotCompleted?: boolean;
     activeTestId?: string | null;
+    roundStartedAt?: ReturnType<typeof serverTimestamp>;
     activePhase?: Phase | null;
     activeTestData?: Record<string, unknown>;
     testProgress?: null;
@@ -1495,6 +1546,7 @@ export default function HostPage() {
           pilotCompleted: true,
           activeTestId: intermission ? null : test.id,
           activePhase: intermission ? null : "introduction",
+          roundStartedAt: serverTimestamp(),
           activeTestData: intermission ? {} : publicTestForPhase(test, "introduction", "preview", false, 0),
           testProgress: intermission ? null : nextProgress,
           intermissionNextTestId: intermission ? test.id : null,
@@ -1546,6 +1598,25 @@ export default function HostPage() {
     void activateTest(firstTest, { completingPilot: true });
   }
 
+  async function replayIntroduction() {
+    if (!sessionId || busy || activePhase !== "introduction") return;
+    setBusy(true);
+    setError("");
+    try {
+      const sessionRef = doc(db, "sessions", sessionId);
+      await runTransaction(db, async (transaction) => {
+        const current = (await transaction.get(sessionRef)).data();
+        if (current?.status === "live" && current.activePhase === "introduction" && current.activeTestId === activeTestId) {
+          transaction.update(sessionRef, { introductionReplay: increment(1) });
+        }
+      });
+    } catch {
+      setError("No se pudo repetir la introducción en la TV.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function startMobilePilot() {
     if (busy || sessionStatus !== "waiting" || openingScreen !== "rules") return;
     setBusy(true);
@@ -1571,6 +1642,7 @@ export default function HostPage() {
       showJoinQr: false,
       activeTestId: MOBILE_PILOT_TEST_ID,
       activePhase: "test",
+      roundStartedAt: serverTimestamp(),
       activeTestData: mobilePilotDataForPhase("test", [], pilot, duration ? Timestamp.fromMillis(Date.now() + duration) : undefined),
       answerRevealIndex: 0,
     }, "rules");
@@ -2112,6 +2184,12 @@ export default function HostPage() {
                             {phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución"}
                           </button>
                         ))}
+                        {activePhase === "introduction" && (
+                          <button type="button" disabled={busy} onClick={() => void replayIntroduction()}
+                            className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#536859] disabled:opacity-40">
+                            Repetir introducción en TV
+                          </button>
+                        )}
                         </div>
                         {isAdvancedRound(test.mechanicId) && (activePhase === "test" || activePhase === "solution") && (
                           <AdvancedRoundHost key={test.id} sessionId={sessionId} testId={test.id} kind={test.mechanicId} phase={activePhase}
