@@ -92,6 +92,26 @@ import type {
 
 type SessionStatus = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
+
+const euroFormat = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+
+function PriceProductGallery({ items, reveal = false }: { items: PriceImage[]; reveal?: boolean }) {
+  return (
+    <div className={`mx-auto grid max-w-5xl grid-cols-2 ${reveal ? "mt-4 gap-2 md:grid-cols-4" : "mt-8 gap-4 md:grid-cols-3"}`}>
+      {items.map(({ mediaUrl, mediaName, price }, index) => (
+        <figure key={`${mediaUrl}-${index}`} className="min-w-0 overflow-hidden rounded-2xl bg-black/10 p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={mediaUrl} alt={mediaName || `Producto ${index + 1}`}
+            className={`w-full rounded-xl object-contain ${reveal ? "h-[clamp(4rem,14dvh,9rem)]" : "h-36 md:h-48"}`} />
+          {reveal && price !== undefined && (
+            <figcaption className="mt-1 wrap-anywhere text-lg font-black tabular-nums md:text-2xl">{euroFormat.format(price)}</figcaption>
+          )}
+        </figure>
+      ))}
+    </div>
+  );
+}
+
 export default function TvPage() {
   const [sessionCode, setSessionCode] = useState("");
   const [autoConnectCode, setAutoConnectCode] = useState("");
@@ -1226,18 +1246,7 @@ export default function TvPage() {
               }))}
             />
           ) : phase === "test" && elPrecioJustoTest ? (
-            <div className={`mx-auto mt-8 grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-3`}>
-              {test.priceItems.map((item, index) => (
-                <article key={`${item.mediaUrl}-${index}`} className="overflow-hidden rounded-2xl bg-black/10 p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={item.mediaUrl}
-                    alt={item.mediaName || `Producto ${index + 1}`}
-                    className="h-36 w-full rounded-xl object-contain md:h-48"
-                  />
-                </article>
-              ))}
-            </div>
+            <PriceProductGallery items={test.priceItems} />
           ) : phase === "answers" && elPrecioJustoTest && !individualAnswers ? (
             <div className={`mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8 text-left`} style={panelStyle}>
               <h2 className="text-center text-3xl font-black md:text-5xl">Estimaciones recibidas</h2>
@@ -1258,19 +1267,15 @@ export default function TvPage() {
               )}
             </div>
           ) : phase === "solution" && elPrecioJustoTest ? (
-            <div className={`mx-auto mt-10 max-w-4xl rounded-3xl px-8 py-8`} style={panelStyle}>
+            <div className="mx-auto mt-6 max-w-5xl rounded-3xl p-4 md:px-8 md:py-5" style={panelStyle}>
               <p className="text-center text-lg font-bold">El precio total era</p>
-              <p className="mt-3 text-center text-6xl font-black md:text-8xl" style={{ color: panelHighlight }}>
-                {test.priceTotal === null
-                  ? "—"
-                  : new Intl.NumberFormat("es-ES", {
-                      style: "currency",
-                      currency: "EUR",
-                    }).format(test.priceTotal)}
+              <p className="mt-1 text-center text-[clamp(2.5rem,9dvh,5rem)] leading-none font-black" style={{ color: panelHighlight }}>
+                {test.priceTotal === null ? "—" : euroFormat.format(test.priceTotal)}
               </p>
-              <div className="mt-8 border-t border-current/15 pt-6">
+              {test.priceItems.some(({ price }) => price !== undefined) && <PriceProductGallery items={test.priceItems} reveal />}
+              <div className="mt-4 border-t border-current/15 pt-3">
                 <p className="text-center text-sm font-black uppercase tracking-wider">Ganador{priceWinnerTeamIds.length === 1 ? "" : "es"}</p>
-                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
                   {priceWinnerTeamIds.map((teamId) => (
                     <span key={teamId} className="rounded-full bg-black/10 px-5 py-3 text-lg font-black">
                       {teams.find((team) => team.id === teamId)?.name || "Equipo"}

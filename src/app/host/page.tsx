@@ -78,6 +78,7 @@ import {
   readLaUnionPairs,
   readLaUnionLabels,
   readPriceProducts,
+  priceProductCents,
   priceProductsTotal,
   closestPriceGuessTeamIds,
   normalizeAltoElLapizAnswer,
@@ -333,9 +334,10 @@ function publicTestForPhase(
     ...(priceTest
       ? {
           isElPrecioJusto: true,
-          priceItems: priceProducts.map(({ mediaUrl, mediaName }) => ({
+          priceItems: priceProducts.map(({ mediaUrl, mediaName, price }) => ({
             mediaUrl,
             mediaName,
+            ...(phase === "solution" && priceTotal !== null ? { price: priceProductCents(price) / 100 } : {}),
           })),
           ...(phase === "solution" && priceTotal !== null
             ? { priceTotal }

@@ -483,7 +483,7 @@ export type PriceProduct = {
   mediaName: string;
   price: string;
 };
-export type PriceImage = Pick<PriceProduct, "mediaUrl" | "mediaName">;
+export type PriceImage = Pick<PriceProduct, "mediaUrl" | "mediaName"> & { price?: number };
 
 export function isElPrecioJustoTest(name: string) {
   const normalizedName = name
@@ -528,8 +528,13 @@ export function readPriceImages(value: unknown): PriceImage[] {
     return [{
       mediaUrl: image.mediaUrl,
       mediaName: typeof image.mediaName === "string" ? image.mediaName : "",
+      ...(typeof image.price === "number" && Number.isFinite(image.price) && image.price >= 0 ? { price: image.price } : {}),
     }];
   });
+}
+
+export function priceProductCents(price: string) {
+  return Math.round(Number(price) * 100);
 }
 
 export function priceProductsTotal(products: PriceProduct[]): number | null {
@@ -546,7 +551,7 @@ export function priceProductsTotal(products: PriceProduct[]): number | null {
     return null;
   }
   const cents = products.reduce(
-    (sum, product) => sum + Math.round(Number(product.price) * 100),
+    (sum, product) => sum + priceProductCents(product.price),
     0,
   );
   return cents / 100;
