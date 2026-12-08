@@ -656,7 +656,8 @@ export function TestEditorView({
               <SilhouetteEditor key={selectedTest?.id} value={editingTestContent} onChange={onEditingTestContentChange} />
             ) : advanced ? (
               <AdvancedRoundEditor kind={editingTestMechanicId} content={editingTestContent} solution={editingTestSolution}
-                setContent={onEditingTestContentChange} setSolution={onEditingTestSolutionChange} />
+                setContent={onEditingTestContentChange} setSolution={onEditingTestSolutionChange}
+                mediaAssets={mediaAssets} onUploadMedia={onUploadMedia} uploadingMedia={uploadingMedia} />
             ) : performance ? (
               <label className="block text-sm font-bold">
                 {editingTestMechanicId === "drawing" ? "Palabras o frases para dibujar" : "Películas para representar"}

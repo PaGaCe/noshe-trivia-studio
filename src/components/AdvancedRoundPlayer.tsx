@@ -1,11 +1,12 @@
 import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { MapPin, RotateCcw } from "lucide-react";
-import { CODE_ATTEMPTS, lines, readConnectionBoard, readMapPoint, writeMapPoint, type AdvancedState, type MapPoint } from "@/lib/advanced-rounds";
+import { CODE_ATTEMPTS, readConnectionBoard, readMapPoint, writeMapPoint, type AdvancedState, type MapPoint } from "@/lib/advanced-rounds";
 import type { TestMechanicId } from "@/lib/domain";
 import { db } from "@/lib/firebase";
 import { TriviaMap } from "./TriviaMap";
 import { AuctionTurnPlayer } from "./AuctionTurn";
+import { CodeClueList } from "./CodeClueList";
 
 const button = "rounded-xl bg-[var(--look-primary,#173F32)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary,white)] disabled:opacity-40";
 
@@ -80,9 +81,12 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
     <p className="mt-2 text-sm">{state.status === "done" ? state.teamId === teamId ? "¡Os ha explotado la patata!" : "La patata ha explotado." :
       state.status === "running" && state.teamId === teamId ? "¡Tenéis la patata!" : "Mira la TV para seguir el turno."}</p>
   </div>;
-  if (oral) return <p className="mt-4 rounded-xl bg-white/70 p-3 text-sm font-bold">
-    {auction && active ? "Dile tu puja al presentador." : "Responded en voz alta. El presentador dirige la prueba."}
-  </p>;
+  if (oral) return <div className="mt-4 space-y-3">
+    {code && <CodeClueList content={content} />}
+    <p className="rounded-xl bg-white/70 p-3 text-sm font-bold">
+      {auction && active ? "Dile tu puja al presentador." : "Responded en voz alta. El presentador dirige la prueba."}
+    </p>
+  </div>;
 
   const board = connections ? readConnectionBoard(content) : [];
   return <form onSubmit={send} className="mt-4 space-y-3">
@@ -113,7 +117,7 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
       </div>
     </>}
     {code && <>
-      <ol className="grid list-decimal gap-2 rounded-xl bg-[#F6EEDC] py-3 pl-9 pr-3 text-sm font-bold">{lines(content).map((clue, index) => <li key={index}>{clue}</li>)}</ol>
+      <CodeClueList content={content} />
       <label className="block text-sm font-bold">Código de cuatro dígitos
         <input disabled={disabled} inputMode="numeric" maxLength={4} value={answer} onChange={(event) => setAnswer(event.target.value.replace(/\D/g, ""))}
           className="mt-2 w-full rounded-xl border bg-white p-3 text-center font-mono text-2xl tracking-[.5em]" />

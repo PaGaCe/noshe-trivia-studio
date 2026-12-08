@@ -1,15 +1,20 @@
 import { TriviaMap } from "@/components/TriviaMap";
-import { readMapPoint, writeMapPoint } from "@/lib/advanced-rounds";
+import { CODE_CLUE_COUNT, readCodeClues, readMapPoint, writeMapPoint, type CodeClue } from "@/lib/advanced-rounds";
 import type { TestMechanicId } from "@/lib/domain";
+import { MediaField } from "./MediaField";
+import type { MediaAsset, UploadMedia } from "./types";
 
 const field = "mt-1 w-full rounded-xl border bg-white p-3 text-sm text-[#173F32]";
 
-export function AdvancedRoundEditor({ kind, content, solution, setContent, setSolution }: {
+export function AdvancedRoundEditor({ kind, content, solution, setContent, setSolution, mediaAssets, onUploadMedia, uploadingMedia }: {
   kind: TestMechanicId;
   content: string;
   solution: string;
   setContent: (value: string) => void;
   setSolution: (value: string) => void;
+  mediaAssets: MediaAsset[];
+  onUploadMedia: UploadMedia;
+  uploadingMedia: boolean;
 }) {
   if (kind === "connections") {
     const groups = Array.from({ length: 4 }, (_, index) => {
@@ -29,20 +34,40 @@ export function AdvancedRoundEditor({ kind, content, solution, setContent, setSo
       </fieldset>)}
     </div>;
   }
-  if (kind === "secret_code") return <div className="grid gap-3">
-    {Array.from({ length: 4 }, (_, index) => <label key={index} className="text-sm font-bold">
-      Acertijo {index + 1}
-      <input value={content.split("\n")[index] ?? ""} onChange={(event) => {
-        const clues = Array.from({ length: 4 }, (_, i) => content.split("\n")[i] ?? "");
-        clues[index] = event.target.value;
-        setContent(clues.join("\n"));
-      }} className={field} />
-    </label>)}
-    <label className="block text-sm font-bold">Código correcto en orden
-      <input inputMode="numeric" maxLength={4} value={solution} onChange={(event) => setSolution(event.target.value.replace(/\D/g, ""))} placeholder="0042" className={field} />
-    </label>
-    <p className="text-xs">Hay cinco intentos. El tiempo y la modalidad se configuran en General.</p>
-  </div>;
+  if (kind === "secret_code") {
+    const saved = readCodeClues(content);
+    const clues = Array.from({ length: CODE_CLUE_COUNT }, (_, index): CodeClue =>
+      saved[index] ?? { text: "", imageUrl: "", imageName: "", imageAlt: "" });
+    function updateClue(index: number, patch: Partial<CodeClue>) {
+      setContent(JSON.stringify({ clues: clues.map((clue, position) => position === index ? { ...clue, ...patch } : clue) }));
+    }
+    return <div className="grid gap-3">
+      <p className="text-sm">Añade una pregunta, una imagen o ambas para cada dígito.</p>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {clues.map((clue, index) => <fieldset key={index} disabled={uploadingMedia} className="min-w-0 space-y-3 rounded-xl border border-[#173F32]/15 p-4">
+          <legend className="px-1 text-sm font-black">Acertijo {index + 1}</legend>
+          <label className="block text-sm font-bold">Pregunta del acertijo {index + 1}
+            <textarea value={clue.text} onChange={(event) => updateClue(index, { text: event.target.value })} className={field} />
+          </label>
+          <MediaField label={`Imagen del acertijo ${index + 1}`} value={clue.imageUrl} savedName={clue.imageName}
+            emptyLabel="Sin imagen" kind="image" assets={mediaAssets} onUpload={onUploadMedia}
+            onChange={(asset) => updateClue(index, asset ? { imageUrl: asset.url, imageName: asset.name, imageAlt: "" }
+              : { imageUrl: "", imageName: "", imageAlt: "" })} />
+          {clue.imageUrl && <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={clue.imageUrl} alt={clue.imageAlt || `Vista previa del acertijo ${index + 1}`} className="max-h-44 w-full rounded-xl object-contain" />
+            <label className="block text-sm font-bold">Texto alternativo (opcional)
+              <input value={clue.imageAlt} onChange={(event) => updateClue(index, { imageAlt: event.target.value })} className={field} />
+            </label>
+          </>}
+        </fieldset>)}
+      </div>
+      <label className="block text-sm font-bold">Código correcto en orden
+        <input inputMode="numeric" maxLength={CODE_CLUE_COUNT} value={solution} onChange={(event) => setSolution(event.target.value.replace(/\D/g, ""))} placeholder="0042" className={field} />
+      </label>
+      <p className="text-xs">Hay cinco intentos. El tiempo y la modalidad se configuran en General.</p>
+    </div>;
+  }
   if (kind === "geo_pin") return <div className="space-y-3">
     <label className="block text-sm font-bold">Nombre del lugar (opcional, se muestra al resolver)
       <input value={content} onChange={(event) => setContent(event.target.value)} className={field} />

@@ -4,6 +4,7 @@ import { connectionGroups, lines, readConnectionBoard, readMapPoint, type Advanc
 import type { TestMechanicId } from "@/lib/domain";
 import { TurnCountdown } from "./PerformanceStage";
 import { TriviaMap, type MapMarker } from "./TriviaMap";
+import { CodeClueList } from "./CodeClueList";
 
 const markerColors = ["#ae3245", "#3b60b1", "#945814", "#087580", "#72409b", "#af496d", "#425c36", "#7d3e2e"];
 
@@ -68,9 +69,7 @@ export function AdvancedRoundScreen({ kind, content, solution, state, reveal, te
         <div className="mx-auto my-3 flex w-fit gap-2" aria-label={reveal ? "Código " + solution : "Caja fuerte cerrada"}>
           {Array.from(reveal ? solution : "????", (digit, index) => <span aria-hidden key={index} className={"grid size-12 place-items-center rounded-lg border-2 font-mono text-3xl font-black md:size-16 " + (reveal ? "bg-[var(--look-accent,#E8BE50)] text-[color:var(--look-on-accent,#173F32)]" : "bg-[#173F32] text-white")}>{digit}</span>)}
         </div>
-        <ol className="mx-auto grid max-w-4xl list-decimal gap-2 text-left md:grid-cols-2">
-          {lines(content).map((clue, index) => <li key={index} className="ml-6 rounded-xl bg-white/90 p-3 font-bold text-[#173F32]">{clue}</li>)}
-        </ol>
+        <CodeClueList content={content} projection />
       </>}
       {kind === "hidden_ad" && <>
         <Tv aria-hidden className="mx-auto size-9" />

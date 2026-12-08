@@ -1,6 +1,7 @@
 import type { LivePhase, TestMechanicId } from "./domain";
 
 export const CODE_ATTEMPTS = ["0", "1", "2", "3", "4"] as const;
+export const CODE_CLUE_COUNT = 4;
 export const CODE_MS = 90_000;
 export const AUCTION_CHALLENGE_MS = 30_000;
 export const MAX_AUCTION_BID = 30;
@@ -35,6 +36,27 @@ export function isAdvancedRound(kind?: TestMechanicId) {
 
 export function lines(value: string) {
   return value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+export type CodeClue = { text: string; imageUrl: string; imageName: string; imageAlt: string };
+
+export function readCodeClues(content: string): CodeClue[] {
+  try {
+    const data = JSON.parse(content) as { clues?: unknown } | null;
+    if (Array.isArray(data?.clues)) {
+      return data.clues.map((clue: Partial<Record<keyof CodeClue, unknown>> | null) => ({
+        text: typeof clue?.text === "string" ? clue.text : "",
+        imageUrl: typeof clue?.imageUrl === "string" ? clue.imageUrl.trim() : "",
+        imageName: typeof clue?.imageName === "string" ? clue.imageName : "",
+        imageAlt: typeof clue?.imageAlt === "string" ? clue.imageAlt : "",
+      }));
+    }
+  } catch {
+    // Older rounds store one question per line.
+  }
+  const legacy = content.split(/\r?\n/);
+  return (legacy.length <= CODE_CLUE_COUNT ? legacy : lines(content))
+    .map((text) => ({ text, imageUrl: "", imageName: "", imageAlt: "" }));
 }
 
 export function answerKey(value: string) {
@@ -202,8 +224,11 @@ export function advancedContentError(test: AdvancedContent) {
         words.every(Boolean) && new Set(words).size === 16 && new Set(groups.map(({ label }) => answerKey(label))).size === 4
         ? "" : "Configura cuatro grupos distintos con cuatro palabras diferentes en cada uno.";
     }
-    case "secret_code":
-      return lines(test.content).length === 4 && /^\d{4}$/.test(test.solution) ? "" : "Escribe cuatro acertijos y un código de cuatro dígitos, en el mismo orden.";
+    case "secret_code": {
+      const clues = readCodeClues(test.content);
+      return clues.length === CODE_CLUE_COUNT && clues.every(({ text, imageUrl }) => text.trim() || imageUrl) && /^\d{4}$/.test(test.solution)
+        ? "" : "Completa los cuatro acertijos con una pregunta o imagen y escribe el código de cuatro dígitos en el mismo orden.";
+    }
     case "hidden_ad":
       return test.mediaUrl && test.mediaType.startsWith("video/") && lines(test.solution).some(answerKey) ? "" : "Elige un vídeo y escribe la respuesta del anuncio.";
     case "geo_pin":
