@@ -56,7 +56,7 @@ import { DEFAULT_AMBIENCE, DEFAULT_DESIGN, readAmbienceSettings, readDesignSetti
 import { readContestStatus, readContestSubtitle } from "@/lib/contest-opening";
 import { auth, db } from "@/lib/firebase";
 import { listStudioMedia, uploadStudioMedia, type UploadMedia } from "@/lib/studio-media";
-import { defaultRoundDuration, readDurationSeconds, roundParticipation, storeDurationFromSeconds } from "@/lib/rounds";
+import { defaultRoundDuration, readDurationSeconds, readTopTenDescription, roundParticipation, storeDurationFromSeconds, TOP_TEN_FULL_POINTS } from "@/lib/rounds";
 import {
   isAltoElLapizTest,
   isCinemaTest,
@@ -109,9 +109,9 @@ function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrde
     type: data.type || "Nueva mecánica",
     mechanicId,
     icon: data.icon || "🎯",
-    description: data.description || "",
+    description: mechanicId === "top_ten" ? readTopTenDescription(data.description || "") : data.description || "",
     duration: data.duration == null ? "" : String(data.duration),
-    points: readTestPoints(data.points),
+    points: mechanicId === "top_ten" ? TOP_TEN_FULL_POINTS : readTestPoints(data.points),
     content: data.content || "",
     solution: data.solution || "",
     mediaUrl: data.mediaUrl || "",
@@ -370,7 +370,7 @@ export default function HomePage() {
     }
 
     const storedDuration = storeDurationFromSeconds(editingTestDuration);
-    const points = Number(editingTestPoints);
+    const points = editingTestMechanicId === "top_ten" ? TOP_TEN_FULL_POINTS : Number(editingTestPoints);
 
     if (!editingTestName.trim()) {
       setAuthError("La prueba necesita un nombre.");
@@ -380,7 +380,7 @@ export default function HomePage() {
       setAuthError("Introduce una duración de al menos 1 segundo, usa 0 o deja el campo vacío.");
       return false;
     }
-    if (!editingTestPoints || !Number.isSafeInteger(points) || points < 1) {
+    if (!Number.isSafeInteger(points) || points < 1) {
       setAuthError("El valor de la prueba debe ser un número entero de al menos 1 punto.");
       return false;
     }

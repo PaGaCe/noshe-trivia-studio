@@ -26,7 +26,8 @@ import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { auth, db } from "@/lib/firebase";
-import { isPerformanceRound, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
+import { TopTenReviewScreen } from "@/components/TopTenReviewScreen";
+import { isPerformanceRound, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, TOP_TEN_FULL_POINTS, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
 import { contrastInk, readableAccent, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, motionTiming, phaseLayout, phasePanelStyle, presentationBackdrop, presentationBackgroundImage, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundScreen } from "@/components/AdvancedRoundScreen";
 import { formatConnectionAnswer, isAdvancedRound, readConnectionBoard, type AdvancedState } from "@/lib/advanced-rounds";
@@ -125,7 +126,8 @@ export default function TvPage() {
   const previousPhaseRef = useRef<Phase | null>(null);
   const autoConnectStartedRef = useRef("");
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
-  const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; participantName: string; submittedAt: number }[]>([]);
+  const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; authUid: string; participantName: string; submittedAt: number }[]>([]);
+  const [answersLoadedFor, setAnswersLoadedFor] = useState("");
   const [test, setTest] = useState<{
     name: string;
     mechanicTitle: string;
@@ -172,7 +174,8 @@ export default function TvPage() {
     laUnionLabels: ReturnType<typeof readLaUnionLabels>;
     performance: PerformanceRound | null;
     advanced: AdvancedState;
-    topTenResults: TopTenResult[];
+    topTenResults: TopTenResult[] | null;
+    topTenReview: TopTenResult[] | null;
     clueIndex: number;
   } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -265,7 +268,8 @@ export default function TvPage() {
           participationMode: activeTest.participationMode || data.settings?.participationMode || "team",
           performance: readPerformanceRound(activeTest.performance),
           advanced: activeTest.advanced ?? {},
-          topTenResults: readTopTenResults(activeTest.topTenResults),
+          topTenResults: Array.isArray(activeTest.topTenResults) ? readTopTenResults(activeTest.topTenResults) : null,
+          topTenReview: Array.isArray(activeTest.topTenReview) ? readTopTenResults(activeTest.topTenReview) : null,
           clueIndex: Number(activeTest.pasitoClueIndex) || 0,
           isWhatNext:
             activeTest.isWhatNext === true || isWhatNextTest(mechanicTitle || ""),
@@ -337,7 +341,8 @@ export default function TvPage() {
         collection(db, "sessions", sessionId, "answers"),
         where("testId", "==", activeTestId),
       ),
-      (snapshot) =>
+      { includeMetadataChanges: true },
+      (snapshot) => {
         setAnswers(
           snapshot.docs
             .map((answer) => ({
@@ -345,11 +350,14 @@ export default function TvPage() {
               testId: answer.data().testId || "",
               value: answer.data().value || "",
               teamId: answer.data().teamId || null,
+              authUid: answer.data().authUid || "",
               participantName: answer.data().participantName || "",
               submittedAt: answer.data().submittedAt?.toMillis?.() || 0,
             }))
             .sort((first, second) => first.submittedAt - second.submittedAt),
-        ),
+        );
+        if (!snapshot.metadata.fromCache) setAnswersLoadedFor(`${sessionId}/${activeTestId}`);
+      },
       () => setError("No se pudieron mostrar las respuestas de los equipos."),
     );
   }, [sessionId, phase, activeTestId]);
@@ -582,7 +590,8 @@ export default function TvPage() {
   const correctWhatNextOption =
     isWhatNextOption(test?.solution || "") ? test?.solution : null;
   const phaseContent =
-    ((advancedRound || choiceRound || performanceRound || topTenRound || mathRound || riddleRound || milOjosTest) && (phase === "test" || phase === "solution"))
+    ((topTenRound && phase !== "introduction") ||
+      ((advancedRound || choiceRound || performanceRound || mathRound || riddleRound || milOjosTest) && (phase === "test" || phase === "solution")))
       ? ""
       : (geoGuessrTest && phase === "solution")
         ? ""
@@ -714,7 +723,8 @@ export default function TvPage() {
   const pointsBadge = test && !isMobilePilot && !titleOnlyIntroduction && !laUnionAnswers && (
     <p className={`w-fit rounded-full px-4 py-1.5 text-sm font-black ${roundScreen ? "" : "mx-auto mt-4"}`}
       style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
-      {topTenRound || cinemaTest ? "Hasta 3 puntos" : `${test.points} ${test.points === 1 ? "punto" : "puntos"}`}
+      {topTenRound ? `Hasta ${TOP_TEN_FULL_POINTS} puntos`
+        : cinemaTest ? "Hasta 3 puntos" : `${test.points} ${test.points === 1 ? "punto" : "puntos"}`}
     </p>
   );
 
@@ -947,7 +957,7 @@ export default function TvPage() {
               {readPrompts(test.solution).map((prompt) => <li key={prompt}>{prompt}</li>)}
             </ol>
           )}
-          {topTenRound && (phase === "test" || phase === "solution") && (
+          {topTenRound && (phase === "test" || phase === "answers" || phase === "solution") && (
             <section className="mx-auto mt-8 max-w-5xl space-y-5 p-6" style={panelStyle}>
               <p className="text-3xl font-black md:text-5xl">{test.content}</p>
               {phase === "solution" ? (
@@ -955,11 +965,20 @@ export default function TvPage() {
                   <ol className="grid list-inside list-decimal gap-2 text-start font-bold md:grid-flow-col md:grid-rows-5 md:grid-cols-2 md:text-2xl">
                     {readTopTen(test.solution).map(([name]) => <li key={name} className="rounded-xl bg-black/10 p-2">{name}</li>)}
                   </ol>
-                  {test.topTenResults.length > 0 && <ul className="grid gap-2 text-lg font-black sm:grid-cols-2">{test.topTenResults.map((team) => (
+                  {!test.topTenReview && Boolean(test.topTenResults?.length) && <ul className="grid gap-2 text-lg font-black sm:grid-cols-2">{test.topTenResults?.map((team) => (
                     <li key={team.teamId} className="rounded-xl p-2" style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>{team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}</li>
                   ))}</ul>}
                 </>
-              ) : <p className="font-bold">Añadid los nombres uno a uno desde el móvil del equipo.</p>}
+              ) : phase === "answers" ? (
+                test.participationMode === "oral" ? <p className="font-bold">El presentador revisa las respuestas.</p> : (
+                  <TopTenReviewScreen
+                    results={answersLoadedFor === `${sessionId}/${activeTestId}` ? test.topTenReview : null}
+                    answers={answers.filter((answer) => answer.testId === activeTestId)}
+                    individual={individualAnswers}
+                    scored={test.topTenResults !== null}
+                  />
+                )
+              ) : <p className="font-bold">Añadid los nombres uno a uno desde el móvil {individualAnswers ? "del concursante" : "del equipo"}.</p>}
             </section>
           )}
           {phase === "test" && altoElLapizTest && (
@@ -1396,7 +1415,7 @@ export default function TvPage() {
                 </div>
               ))}
             </dl>
-          ) : phase === "answers" ? (
+          ) : phase === "answers" && !topTenRound ? (
             <section aria-label="Respuestas recibidas" className="mx-auto mt-7 max-w-5xl space-y-3 rounded-3xl p-5 md:p-8" style={panelStyle}>
               {test.mechanicId === "auction" && (test.advanced.auction || test.participationMode === "oral") ? (
                 (test.advanced.bids ?? test.advanced.oralBids ?? []).map(({ teamId, name, bid }) => (

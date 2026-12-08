@@ -12,6 +12,14 @@ import { advancedContentError, AUCTION_CHALLENGE_MS, CODE_MS, isAdvancedRound, p
 export const DRAWING_TURN_MS = 60_000;
 export const MATH_ROUND_MS = 150_000;
 export const TOP_TEN_SIZE = 10;
+export const TOP_TEN_FULL_POINTS = 2;
+export const TOP_TEN_BEST_POINTS = 1;
+export const TOP_TEN_INSTRUCTIONS = "Completar el Top 10 vale 2 puntos. Si nadie lo completa, el mejor resultado suma 1 punto.";
+
+export function readTopTenDescription(description: string) {
+  return description === "Añade nombres del Top 10. Diez aciertos dan 3 puntos. Si nadie llega a diez, el mejor equipo suma 2 o 1 por equipo si hay empate."
+    ? TOP_TEN_INSTRUCTIONS : description;
+}
 
 type RoundContent = {
   mechanicId: TestMechanicId;
@@ -154,8 +162,9 @@ export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: nu
   switch (test.mechanicId) {
     case "multiple_choice":
     case "number":
-    case "top_ten":
       return { content: playing || reveal ? test.content : "", ...solution };
+    case "top_ten":
+      return { content: playing || reveal || phase === "answers" ? test.content : "", ...solution };
     case "riddle":
       return {
         content: playing || reveal ? test.content : "",
@@ -216,10 +225,10 @@ export function rankTopTen(
   const foundByTeam = collectTopTenHits(list, answers);
   const counts = teams.map((team) => ({ teamId: team.id, name: team.name, hits: foundByTeam.get(team.id)?.size ?? 0 }));
   const best = Math.max(0, ...counts.map(({ hits }) => hits));
-  const tied = counts.filter(({ hits }) => hits === best).length > 1;
+  const winningPoints = best === TOP_TEN_SIZE ? TOP_TEN_FULL_POINTS : TOP_TEN_BEST_POINTS;
   return counts.map((result) => ({
     ...result,
-    points: result.hits === TOP_TEN_SIZE ? 3 : result.hits === best && best > 0 ? (tied ? 1 : 2) : 0,
+    points: best > 0 && result.hits === best ? winningPoints : 0,
   })).sort((first, second) => second.hits - first.hits || first.name.localeCompare(second.name, "es"));
 }
 

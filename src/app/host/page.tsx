@@ -18,14 +18,15 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type DocumentReference,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
 import { getContestTestProgress, readContestTestProgress, shouldShowIntermission } from "@/lib/contest-progress";
 import {
   isPerformanceRound, performancePromptError, projectRound, roundDuration, roundParticipation, parseRoundDuration,
-  rankTopTen, readExactNumber, readPerformanceRound, readPrompts, readTopTen,
-  roundContentError, type PerformanceRound,
+  rankTopTen, readExactNumber, readPerformanceRound, readPrompts, readTopTen, readTopTenResults,
+  roundContentError, readTopTenDescription, TOP_TEN_FULL_POINTS, type PerformanceRound, type TopTenResult,
 } from "@/lib/rounds";
 import { readMechanicTitle } from "@/components/studio/data";
 import { AdvancedRoundHost } from "@/components/AdvancedRoundHost";
@@ -244,6 +245,28 @@ function canActivateTest(test: HostTest) {
   );
 }
 
+async function fetchTopTenResults(sessionRef: DocumentReference, testId: string, solution: string, individual: boolean) {
+  const [roster, responses] = await Promise.all([
+    getDocsFromServer(collection(sessionRef, individual ? "participants" : "teams")),
+    getDocsFromServer(query(collection(sessionRef, "answers"), where("testId", "==", testId))),
+  ]);
+  const contestants = roster.docs.map((entry) => ({
+    id: entry.id,
+    name: individual ? entry.data().displayName || "Participante" : entry.data().name || "Equipo",
+  }));
+  return rankTopTen(readTopTen(solution), contestants, responses.docs.map((response) => {
+    const data = response.data();
+    const owner = individual ? data.authUid : data.teamId;
+    return { teamId: typeof owner === "string" ? owner : null, value: typeof data.value === "string" ? data.value : "" };
+  }));
+}
+
+function canChangeTopTenPhase(current: Phase | null, next: Phase, mayReveal: boolean) {
+  return (current === "introduction" && next === "test") ||
+    (current === "test" && next === "answers") ||
+    (current === "answers" && next === "solution" && mayReveal);
+}
+
 function publicTestForPhase(
   test: HostTest,
   phase: Phase,
@@ -254,7 +277,9 @@ function publicTestForPhase(
 ) {
   const round = projectRound(test, phase, pasitoClueIndex);
   if (round) return {
-    name: test.name, mechanicTitle: test.mechanicTitle, type: test.type, description: test.description, points: test.points,
+    name: test.name, mechanicTitle: test.mechanicTitle, type: test.type,
+    description: test.mechanicId === "top_ten" ? readTopTenDescription(test.description) : test.description,
+    points: test.mechanicId === "top_ten" ? TOP_TEN_FULL_POINTS : test.points,
     mechanicId: test.mechanicId,
     participationMode: roundParticipation(test.mechanicId, test.participationMode),
     ...(test.presentation ? { presentation: test.presentation } : {}),
@@ -441,6 +466,7 @@ export default function HostPage() {
   const [sessionMode, setSessionMode] = useState<ParticipationMode>("team");
   const [performance, setPerformance] = useState<PerformanceRound | null>(null);
   const [topTenScored, setTopTenScored] = useState(false);
+  const [topTenReview, setTopTenReview] = useState<TopTenResult[] | null>(null);
   const [karaokeStage, setKaraokeStage] = useState(false);
   const [whatNextStage, setWhatNextStage] = useState<WhatNextStage>("preview");
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
@@ -472,6 +498,8 @@ export default function HostPage() {
   const pasitoClues = pasitoActive && activeTest ? readPlayablePasitoClues(activeTest.content) : [];
   const pasitoPoints = Math.max(1, 4 - pasitoClueIndex);
   const topTenActive = activeTest?.mechanicId === "top_ten";
+  const oralRound = activeMode === "oral";
+  const topTenReviewPending = topTenActive && !oralRound && activePhase === "answers" && topTenReview === null;
   const silhouetteActive = activeTest?.mechanicId === "silhouette";
   const individualRound = activeMode === "individual";
   const roundContestants = useMemo(() => individualRound
@@ -502,6 +530,7 @@ export default function HostPage() {
       setSessionMode(mode === "individual" || mode === "oral" ? mode : "team");
       setActiveAnswerDeadline(readTimestampMillis(active?.answerDeadline));
       setTopTenScored(Array.isArray(active?.topTenResults));
+      setTopTenReview(Array.isArray(active?.topTenReview) ? readTopTenResults(active.topTenReview) : null);
       setOrderingPlaybackIndex(Number(session.orderingPlaybackIndex) || 0);
       setOrderingPlaybackStartedAt(Number(session.orderingPlaybackStartedAt) || 0);
       setCinemaPlaybackIndex(Number(session.cinemaPlaybackIndex) || 0);
@@ -716,6 +745,7 @@ export default function HostPage() {
       setPerformance(readPerformanceRound(session.activeTestData?.performance));
       setAdvanced(session.activeTestData?.advanced ?? {});
       setTopTenScored(Array.isArray(session.activeTestData?.topTenResults));
+      setTopTenReview(Array.isArray(session.activeTestData?.topTenReview) ? readTopTenResults(session.activeTestData.topTenReview) : null);
       setActivePhase(session.activePhase || null);
       setActiveAnswerDeadline(
         readTimestampMillis(session.activeTestData?.answerDeadline),
@@ -761,7 +791,7 @@ export default function HostPage() {
                 data.duration == null
                   ? ""
                   : String(data.duration),
-              points: readTestPoints(data.points),
+              points: mechanicId === "top_ten" ? TOP_TEN_FULL_POINTS : readTestPoints(data.points),
               content: data.content || "",
               solution: data.solution || "",
               logoMysteryImageUrl: data.logoMysteryImageUrl || "",
@@ -938,6 +968,36 @@ export default function HostPage() {
       ...(answerDeadline ? { answerDeadline } : {}),
       ...(isWhatNextTest(test.mechanicTitle) ? { whatNextStage } : {}),
     } : {};
+    if (test.mechanicId === "top_ten") {
+      if (!sessionId || !canChangeTopTenPhase(activePhase, phase, oralRound || topTenScored)) return;
+      setBusy(true);
+      setError("");
+      try {
+        const sessionRef = doc(db, "sessions", sessionId);
+        await runTransaction(db, async (transaction) => {
+          const session = (await transaction.get(sessionRef)).data();
+          if (session?.status !== "live" || session.activeTestId !== test.id || session.activePhase !== activePhase) return;
+          const previous = session.activeTestData ?? {};
+          if (!canChangeTopTenPhase(activePhase, phase, oralRound || Array.isArray(previous.topTenResults))) return;
+          transaction.update(sessionRef, {
+            activePhase: phase,
+            updatedAt: new Date().toISOString(),
+            ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
+            activeTestData: {
+              ...publicTestForPhase(test, phase, "preview", false, 0, answerDeadline),
+              ...reviewFields,
+              ...(phase === "solution" && Array.isArray(previous.topTenReview) ? { topTenReview: previous.topTenReview } : {}),
+              ...(phase === "solution" && Array.isArray(previous.topTenResults) ? { topTenResults: previous.topTenResults } : {}),
+            },
+          });
+        });
+      } catch {
+        setError("No se pudo actualizar la fase del Top 10.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const storedPerformance = performance && {
       ...performance,
       turn: performance.turn && { ...performance.turn, endsAt: performance.turn.endsAt ? Timestamp.fromMillis(performance.turn.endsAt) : null },
@@ -1019,7 +1079,7 @@ export default function HostPage() {
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
     if (updated) setKaraokeStage(false);
-  }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, roundContestants, individualRound, advanced.status, sessionId, reviewFromTest, whatNextStage]);
+  }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, roundContestants, individualRound, oralRound, topTenScored, advanced.status, sessionId, reviewFromTest, whatNextStage]);
 
   async function showNextPasitoClue() {
     if (!sessionId || !activeTest || !pasitoActive || activePhase !== "test" || busy) return;
@@ -1062,29 +1122,59 @@ export default function HostPage() {
     });
   }
 
+  const topTenSolution = topTenActive ? String(activeTest.solution) : "";
+  const prepareTopTenReview = useCallback(async () => {
+    if (!sessionId || !topTenReviewPending) return;
+    try {
+      const sessionRef = doc(db, "sessions", sessionId);
+      const results = await fetchTopTenResults(sessionRef, activeTestId, topTenSolution, individualRound);
+      await runTransaction(db, async (transaction) => {
+        const session = (await transaction.get(sessionRef)).data();
+        if (session?.status === "live" && session.activeTestId === activeTestId && session.activePhase === "answers" &&
+            !Array.isArray(session.activeTestData?.topTenReview)) {
+          transaction.update(sessionRef, { "activeTestData.topTenReview": results });
+        }
+      });
+    } catch {
+      setError("No se pudieron cargar los resultados del Top 10.");
+    }
+  }, [sessionId, topTenReviewPending, activeTestId, topTenSolution, individualRound]);
+
+  useEffect(() => {
+    if (!topTenReviewPending) return;
+    const timer = window.setTimeout(() => void prepareTopTenReview(), 0);
+    return () => window.clearTimeout(timer);
+  }, [topTenReviewPending, prepareTopTenReview]);
+
   async function applyTopTen() {
-    if (!sessionId || !activeTest || !topTenActive || activePhase !== "solution" || busy) return;
+    const legacy = activePhase === "solution" && topTenReview === null;
+    if (!sessionId || !topTenActive || oralRound || busy || (!legacy && (activePhase !== "answers" || !topTenReview))) return;
     setBusy(true);
     setError("");
     try {
-      const responses = await getDocsFromServer(query(collection(db, "sessions", sessionId, "answers"), where("testId", "==", activeTestId)));
-      const results = rankTopTen(readTopTen(activeTest.solution), roundContestants, responses.docs.map((response) => {
-        const data = response.data();
-        const owner = activeMode === "individual" ? data.authUid : data.teamId;
-        return { teamId: typeof owner === "string" ? owner : null, value: typeof data.value === "string" ? data.value : "" };
-      }));
       const sessionRef = doc(db, "sessions", sessionId);
       const awardRef = doc(sessionRef, "scores", `top-ten-${activeTestId}`);
+      const legacyResults = legacy ? await fetchTopTenResults(sessionRef, activeTestId, topTenSolution, individualRound) : null;
       await runTransaction(db, async (transaction) => {
-        const [session, award] = await Promise.all([transaction.get(sessionRef), transaction.get(awardRef)]);
-        if (session.data()?.activeTestId !== activeTestId || session.data()?.activePhase !== "solution") throw new Error("Vuelve a la solución del Top 10 antes de puntuar.");
+        const [snapshot, award] = await Promise.all([transaction.get(sessionRef), transaction.get(awardRef)]);
+        const session = snapshot.data();
+        if (session?.status !== "live" || session.activeTestId !== activeTestId || session.activePhase !== activePhase) return;
         if (award.exists()) {
           transaction.update(sessionRef, { "activeTestData.topTenResults": award.data().results });
           return;
         }
-        for (const result of results) {
-          const teamId = activeMode === "individual" ? participants.find(({ id }) => id === result.teamId)?.teamId : result.teamId;
-          if (result.points && teamId) transaction.update(doc(sessionRef, "teams", teamId), { score: increment(result.points) });
+        const stored = session.activeTestData?.topTenReview;
+        const results = Array.isArray(stored) ? readTopTenResults(stored) : legacyResults;
+        if (!results) throw new Error("Vuelve a cargar los resultados antes de puntuar.");
+        const winners = results.filter(({ points }) => points > 0);
+        const recipients = await Promise.all(winners.map(async (result) => ({
+          points: result.points,
+          teamId: individualRound
+            ? (await transaction.get(doc(sessionRef, "participants", result.teamId))).data()?.teamId
+            : result.teamId,
+        })));
+        for (const { points, teamId } of recipients) {
+          if (teamId) transaction.update(doc(sessionRef, "teams", teamId), { score: increment(points) });
         }
         transaction.set(awardRef, { testId: activeTestId, results, assignedBy: userId, createdAt: serverTimestamp() });
         transaction.update(sessionRef, { "activeTestData.topTenResults": results });
@@ -1315,6 +1405,18 @@ export default function HostPage() {
       answerRevealIndex: 0,
     }, "rules");
   }
+
+  useEffect(() => {
+    if (!topTenActive || sessionStatus !== "live" || activePhase !== "test" || !activeAnswerDeadline) return;
+    let timer: number | undefined;
+    function closeAtDeadline() {
+      const remaining = activeAnswerDeadline - Date.now();
+      if (remaining <= 0) void changePhase("answers");
+      else timer = window.setTimeout(closeAtDeadline, Math.min(remaining, 2_147_483_647));
+    }
+    timer = window.setTimeout(closeAtDeadline, Math.min(Math.max(0, activeAnswerDeadline - Date.now()), 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [topTenActive, sessionStatus, activePhase, activeAnswerDeadline, changePhase]);
 
   useEffect(() => {
     if (
@@ -1824,6 +1926,7 @@ export default function HostPage() {
                             onClick={() => void changePhase(phase)}
                             disabled={busy || phase === activePhase ||
                               (phase === "test" && Boolean(performanceSetupError)) ||
+                              (test.mechanicId === "top_ten" && !canChangeTopTenPhase(activePhase, phase, oralRound || topTenScored)) ||
                               (isAdvancedRound(test.mechanicId) && (
                                 phase === "introduction" ||
                                 (phase === "test" && activePhase !== "introduction" && activePhase !== "answers") ||
@@ -1857,13 +1960,20 @@ export default function HostPage() {
                             </button>
                           </div>
                         )}
-                        {test.mechanicId === "top_ten" && activePhase === "solution" && activeMode !== "oral" && (
+                        {test.mechanicId === "top_ten" && !oralRound &&
+                          (activePhase === "answers" || (activePhase === "solution" && topTenReview === null)) && (
                           <div className="mt-3 space-y-3 rounded-xl bg-[#DCE9DF] p-3 text-sm">
                             <p className="font-bold">Resultado del Top 10</p>
-                            <ul className="space-y-1">{topTenResults.map((team) => <li key={team.teamId}>{team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}</li>)}</ul>
-                            <button type="button" onClick={() => void applyTopTen()} disabled={busy || topTenScored} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
-                              {topTenScored ? "Puntos publicados" : "Confirmar y publicar puntos"}
-                            </button>
+                            {topTenReviewPending ? (
+                              <button type="button" onClick={() => void prepareTopTenReview()} className="rounded-lg bg-white px-3 py-2 text-xs font-bold">Cargar resultados</button>
+                            ) : <>
+                              <ul className="space-y-1">{(topTenReview ?? topTenResults).map((team) => (
+                                <li key={team.teamId}>{team.name} · {team.hits}/10 · +{team.points} {team.points === 1 ? "punto" : "puntos"}</li>
+                              ))}</ul>
+                              <button type="button" onClick={() => void applyTopTen()} disabled={busy || topTenScored} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
+                                {topTenScored ? "Puntos publicados" : "Confirmar y publicar puntos"}
+                              </button>
+                            </>}
                           </div>
                         )}
                         {isWhatNextTest(test.mechanicTitle) && activePhase === "test" && (

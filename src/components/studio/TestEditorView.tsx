@@ -7,7 +7,7 @@ import { getPresentationScene, isPresentationScene } from "@/lib/presentation-sc
 import { initialTests, readMechanicTitle } from "./data";
 import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
 import { isAdvancedRound } from "@/lib/advanced-rounds";
-import { isPerformanceRound } from "@/lib/rounds";
+import { isPerformanceRound, TOP_TEN_FULL_POINTS, TOP_TEN_INSTRUCTIONS } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
 import { MediaField } from "./MediaField";
 import { PasitoCluesEditor } from "./PasitoCluesEditor";
@@ -555,15 +555,15 @@ export function TestEditorView({
               type="number"
               min="1"
               step="1"
-              value={editingTestPoints}
+              value={topTen ? TOP_TEN_FULL_POINTS : editingTestPoints}
+              disabled={topTen}
               onChange={(event) =>
                 onEditingTestPointsChange(event.target.value)
               }
               className="w-full rounded-xl border p-3 text-sm"
             />
             <p className="mt-1 text-xs text-[#829487]">
-              Se mostrará durante la prueba. El presentador seguirá asignando
-              los puntos manualmente.
+              {topTen ? TOP_TEN_INSTRUCTIONS : "Se mostrará durante la prueba. El presentador seguirá asignando los puntos manualmente."}
             </p>
           </div>
 
