@@ -18,21 +18,33 @@ export function AdvancedRoundScreen({ kind, content, solution, state, reveal, te
       point: result.point, label: String(index + 1), caption: result.name + " · " + result.detail, color: markerColors[index % markerColors.length],
     }] : []),
   ] : [];
+  const auctionContestant = state.auction?.queue[0];
+  const winningBid = state.bids?.[0];
   return (
     <div className="advanced-stage mx-auto mt-6 w-full max-w-6xl rounded-[2rem] bg-[#F6EEDC] p-4 text-[#173F32] shadow-xl md:p-6" data-round={kind} style={style}>
       {kind === "auction" && <>
         <Gavel aria-hidden className="mx-auto mb-2 size-9" />
         <p className="text-xl font-black md:text-4xl">{content}</p>
-        <div className="mx-auto mt-4 grid max-w-3xl gap-2">
+        {state.auction && winningBid && (
+          <p className="mx-auto mt-4 w-fit max-w-full rounded-xl bg-[#DCE9DF] px-4 py-2 text-lg font-black md:text-2xl">
+            Puja vigente · {winningBid.name} · {winningBid.bid}
+          </p>
+        )}
+        {!state.auction && <div className="mx-auto mt-4 grid max-w-3xl gap-2">
           {state.bids?.map(({ teamId, name, bid }) => <div key={teamId} className="grid grid-cols-[minmax(5rem,1fr)_2fr_auto] items-center gap-2 text-sm font-black md:text-xl">
             <span className="truncate text-left">{name}</span><div className="h-3 rounded-full bg-[#173F32]/10 md:h-5">
               <div className={"advanced-bid h-full rounded-full " + (teamId === state.teamId ? "bg-[var(--look-accent,#45875C)]" : "bg-[#C4A66B]")} style={{ "--bid": (100 * bid / (state.bids?.[0]?.bid || 30)) + "%" } as React.CSSProperties} />
             </div><span className="min-w-8">{bid}</span>
           </div>)}
-        </div>
-        <p className="mt-4 text-lg font-black md:text-2xl">{state.status === "ready" ? "Pujad desde el móvil" : state.status === "closed" ? "Pujas cerradas" :
-          state.outcome === "won" ? name + " ha cumplido la puja" : state.outcome === "lost" ? name + " no ha cumplido la puja" :
-            state.teamId ? "Adjudicada a " + name : "Sin pujas"}</p>
+        </div>}
+        {(state.status === "bidding" || state.status === "awarded") && state.auction?.lastWithdrawal && (
+          <p className="mt-2 text-sm font-bold md:text-lg">{state.auction.lastWithdrawal} se retira.</p>
+        )}
+        <p className="mt-4 text-lg font-black md:text-2xl">{auctionContestant
+          ? `Turno de ${auctionContestant.name} · ${winningBid ? "Sube la puja o retírate" : "¿Cuántas respuestas puedes dar?"}`
+          : state.status === "ready" ? "Pujad desde el móvil" : state.status === "closed" ? "Pujas cerradas" :
+            state.outcome === "won" ? name + " ha cumplido la puja" : state.outcome === "lost" ? name + " no ha cumplido la puja" :
+              state.teamId ? "Adjudicada a " + (winningBid?.name || name) : "Sin pujas"}</p>
         {state.status === "challenge" && <div className="mt-3"><TurnCountdown endsAt={state.endsAt ?? 0} /><p className="mt-2 font-black">{state.hits ?? 0} de {state.bids?.[0]?.bid} respuestas válidas</p></div>}
       </>}
       {kind === "hot_potato" && <>

@@ -1398,7 +1398,7 @@ export default function TvPage() {
             </dl>
           ) : phase === "answers" ? (
             <section aria-label="Respuestas recibidas" className="mx-auto mt-7 max-w-5xl space-y-3 rounded-3xl p-5 md:p-8" style={panelStyle}>
-              {test.mechanicId === "auction" && test.participationMode === "oral" ? (
+              {test.mechanicId === "auction" && (test.advanced.auction || test.participationMode === "oral") ? (
                 (test.advanced.bids ?? test.advanced.oralBids ?? []).map(({ teamId, name, bid }) => (
                   <p key={teamId} className="rounded-xl bg-black/10 p-3 text-xl font-bold">{name} · {bid}</p>
                 ))

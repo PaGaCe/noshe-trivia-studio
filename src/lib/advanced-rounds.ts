@@ -3,19 +3,23 @@ import type { LivePhase, TestMechanicId } from "./domain";
 export const CODE_ATTEMPTS = ["0", "1", "2", "3", "4"] as const;
 export const CODE_MS = 90_000;
 export const AUCTION_CHALLENGE_MS = 30_000;
+export const MAX_AUCTION_BID = 30;
 
 export type RoundTeam = { id: string; name: string };
 export type RoundResponse = { teamId: string | null; authUid?: string; value: string; submittedAt: number };
 export type MapPoint = { lat: number; lng: number };
 export type RoundResult = { teamId: string; name: string; points: number; detail: string; point?: MapPoint };
+type AuctionBid = { teamId: string; name: string; bid: number };
+
 export type AdvancedState = {
-  status?: "ready" | "running" | "closed" | "awarded" | "challenge" | "done";
+  status?: "ready" | "bidding" | "running" | "closed" | "awarded" | "challenge" | "done";
+  auction?: { turnId: string; queue: RoundTeam[]; lastWithdrawal?: string };
   teamIds?: string[];
   turn?: number;
   passed?: number;
   hits?: number;
   teamId?: string;
-  bids?: { teamId: string; name: string; bid: number }[];
+  bids?: AuctionBid[];
   endsAt?: number;
   outcome?: "won" | "lost";
   results?: RoundResult[];
@@ -81,6 +85,43 @@ export function mapDistance(a: MapPoint, b: MapPoint) {
 export function distanceLabel(meters: number) {
   return meters < 1000 ? Math.round(meters).toLocaleString("es") + " m"
     : (meters / 1000).toLocaleString("es", { maximumFractionDigits: 2 }) + " km";
+}
+
+export function startAuction(contestants: RoundTeam[], first: number, turnId: string): AdvancedState {
+  return {
+    status: "bidding",
+    bids: [],
+    auction: { turnId, queue: [...contestants.slice(first), ...contestants.slice(0, first)] },
+  };
+}
+
+export function advanceAuction(state: AdvancedState, value: number, nextTurnId: string): AdvancedState | null {
+  const auction = state.auction;
+  const current = auction?.queue[0];
+  const bids = state.bids ?? [];
+  const leader = bids[0];
+  if (state.status !== "bidding" || !auction || !current ||
+      !Number.isInteger(value) || value < 0 || value > MAX_AUCTION_BID || (value > 0 && value <= (leader?.bid ?? 0))) return null;
+
+  const queue = auction.queue.slice(1);
+  if (value > 0 && leader) queue.push({ id: leader.teamId, name: leader.name });
+  const nextBids = value > 0
+    ? [{ teamId: current.id, name: current.name, bid: value }, ...bids.filter(({ teamId }) => teamId !== current.id)]
+    : bids;
+  const winner = nextBids[0];
+  const finished = queue.length === 0 || winner?.bid === MAX_AUCTION_BID;
+
+  return {
+    ...state,
+    status: finished ? winner ? "awarded" : "done" : "bidding",
+    bids: nextBids,
+    teamId: winner?.teamId ?? "",
+    auction: {
+      turnId: nextTurnId,
+      queue: finished ? [] : queue,
+      ...(value === 0 ? { lastWithdrawal: current.name } : {}),
+    },
+  };
 }
 
 export function roundBids(teams: RoundTeam[], responses: RoundResponse[]) {

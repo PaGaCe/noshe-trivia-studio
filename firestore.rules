@@ -282,6 +282,38 @@ service cloud.firestore {
         && request.resource.data.hits.keys().hasOnly(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
     }
 
+    match /sessions/{sessionId}/auctionMoves/{turnId} {
+      function currentBidder() {
+        let session = sessionDocument(sessionId);
+        let active = session.get('activeTestData', {});
+        let advanced = active.get('advanced', {});
+        let auction = advanced.get('auction', {});
+        let queue = auction.get('queue', []);
+        let mode = activeParticipationMode(sessionId);
+        let participant = get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid));
+        return session.status == 'live' && session.activePhase == 'test'
+          && active.get('mechanicId', '') == 'auction' && advanced.get('status', '') == 'bidding'
+          && auction.get('turnId', '') == turnId && queue.size() > 0
+          && participant.data.authUid == request.auth.uid
+          && ((mode == 'individual' && queue[0].id == request.auth.uid)
+            || (mode == 'team' && participant.data.teamId == queue[0].id
+              && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(queue[0].id)).data.captainUid == request.auth.uid));
+      }
+
+      function minimumBid() {
+        let bids = sessionDocument(sessionId).get('activeTestData', {}).get('advanced', {}).get('bids', []);
+        return bids.size() > 0 ? bids[0].bid + 1 : 1;
+      }
+
+      allow get: if signedIn() && (isOwner(sessionDocument(sessionId).hostId) || currentBidder());
+      allow create: if signedIn() && currentBidder()
+        && request.resource.data.keys().hasOnly(['testId', 'value'])
+        && request.resource.data.testId == sessionDocument(sessionId).activeTestId
+        && request.resource.data.value is int
+        && (request.resource.data.value == 0
+          || (request.resource.data.value >= minimumBid() && request.resource.data.value <= 30));
+    }
+
     match /sessions/{sessionId}/performancePrompts/{turnId} {
       allow get: if isCurrentPerformer(sessionId, turnId) || isOwner(sessionDocument(sessionId).hostId);
       allow create: if isOwner(sessionDocument(sessionId).hostId)

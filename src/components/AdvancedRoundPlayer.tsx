@@ -5,6 +5,7 @@ import { CODE_ATTEMPTS, lines, readConnectionBoard, readMapPoint, writeMapPoint,
 import type { TestMechanicId } from "@/lib/domain";
 import { db } from "@/lib/firebase";
 import { TriviaMap } from "./TriviaMap";
+import { AuctionTurnPlayer } from "./AuctionTurn";
 
 const button = "rounded-xl bg-[var(--look-primary,#173F32)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary,white)] disabled:opacity-40";
 
@@ -28,7 +29,7 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
   const oral = mode === "oral";
   const canAnswer = !oral && (individual ? Boolean(userId) : Boolean(captain && teamId));
   const responseId = individual ? userId : teamId;
-  const active = kind !== "hot_potato" && (!auction || state.status === "ready");
+  const active = kind !== "hot_potato" && (!auction || (state.status === "ready" && !state.auction));
   const nextAttempt = CODE_ATTEMPTS.find((slot) => !submitted.some(({ attempt }) => attempt === slot));
   const finished = code ? nextAttempt === undefined : submitted.length > 0;
   const disabled = !canAnswer || !ready || !active || expired || finished || busy;
@@ -68,6 +69,11 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
       setError("No se pudo enviar. Comprueba si la ronda sigue abierta.");
     } finally { setBusy(false); }
   }
+
+  if (auction && state.auction) return (
+    <AuctionTurnPlayer key={state.auction.turnId} sessionId={sessionId} testId={testId}
+      state={state} ownerId={responseId} canAnswer={canAnswer} content={content} oral={oral} />
+  );
 
   if (kind === "hot_potato") return <div className="mt-4 rounded-2xl bg-[#F6EEDC] p-4 text-center">
     <strong>{content}</strong>

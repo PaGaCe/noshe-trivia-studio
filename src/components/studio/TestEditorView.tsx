@@ -534,14 +534,16 @@ export function TestEditorView({
             <label className="block text-sm font-bold">
               {performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
               <input type="number" min="0" step="any" value={editingTestDuration}
-                placeholder={editingTestMechanicId === "hot_potato" ? "Aleatoria de 25 a 50 segundos" : "Sin límite de tiempo"}
+                placeholder={editingTestMechanicId === "hot_potato" ? "Aleatoria de 25 a 50 segundos"
+                  : editingTestMechanicId === "auction" ? "30 segundos" : "Sin límite de tiempo"}
                 onChange={(event) => onEditingTestDurationChange(event.target.value)}
                 className="mt-2 w-full rounded-xl border p-3 text-sm" />
             </label>
             <p className="mt-1 text-xs text-[#50665A]">
               {editingTestMechanicId === "hot_potato"
                 ? "Vacío para un tiempo aleatorio. Escribe 0 para terminar la ronda manualmente."
-                : "Déjalo vacío o escribe 0 para jugar sin límite."}
+                : editingTestMechanicId === "auction" ? "Déjalo vacío para usar 30 segundos. Escribe 0 para jugar sin límite."
+                  : "Déjalo vacío o escribe 0 para jugar sin límite."}
             </p>
           </div>
 

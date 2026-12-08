@@ -1,9 +1,10 @@
 import { collection, doc, getDocsFromServer, increment, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, where } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { firstCodeTeam, rankAdvancedRound, roundBids, type AdvancedState, type RoundResponse, type RoundTeam } from "@/lib/advanced-rounds";
+import { advanceAuction, firstCodeTeam, rankAdvancedRound, roundBids, startAuction, type AdvancedState, type RoundResponse, type RoundTeam } from "@/lib/advanced-rounds";
 import { readTimestampMillis, type LivePhase, type TestMechanicId } from "@/lib/domain";
 import { db } from "@/lib/firebase";
 import { TurnCountdown } from "./PerformanceStage";
+import { AuctionMoveForm } from "./AuctionTurn";
 
 const button = "rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40";
 
@@ -35,6 +36,9 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
   const identify = useCallback((entries: RoundResponse[]) => individual
     ? entries.map((answer) => ({ ...answer, teamId: answer.authUid || null })) : entries, [individual]);
   const stateStatus = state.status;
+  const auctionTurnId = kind === "auction" && phase === "test" && stateStatus === "bidding" ? state.auction?.turnId : undefined;
+  const auctionContestant = auctionTurnId ? state.auction?.queue[0] : undefined;
+  const winningBid = state.bids?.[0];
   const codeSolved = kind === "secret_code" && Boolean(firstCodeTeam(solution, identify(answers)));
 
   useEffect(() => {
@@ -126,6 +130,62 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
     return () => window.clearTimeout(timeout);
   }, [advance, kind, phase, potatoDeadline, stateStatus]);
 
+  const processAuctionMove = useCallback(async (turnId: string, manualValue?: number) => {
+    const sessionRef = doc(db, "sessions", sessionId);
+    const moveRef = doc(sessionRef, "auctionMoves", turnId);
+    const nextTurnId = crypto.randomUUID();
+
+    if (manualValue !== undefined) setBusy(true);
+    setError("");
+    try {
+      await runTransaction(db, async (transaction) => {
+        const [sessionSnapshot, move] = await Promise.all([transaction.get(sessionRef), transaction.get(moveRef)]);
+        const session = sessionSnapshot.data();
+        const current: AdvancedState = session?.activeTestData?.advanced ?? {};
+        if (session?.status !== "live" || session.activeTestId !== testId || session.activePhase !== "test" ||
+            current.auction?.turnId !== turnId) return;
+        const value: unknown = move.exists() ? move.data().value : manualValue;
+        if (typeof value !== "number") return;
+        const next = advanceAuction(current, value, nextTurnId);
+        if (!next) throw new Error("La puja debe ser mayor que la actual.");
+        transaction.update(sessionRef, { "activeTestData.advanced": next });
+      });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "No se pudo registrar la decisión del turno.");
+    } finally {
+      if (manualValue !== undefined) setBusy(false);
+    }
+  }, [sessionId, testId]);
+
+  useEffect(() => {
+    if (!auctionTurnId) return;
+    return onSnapshot(doc(db, "sessions", sessionId, "auctionMoves", auctionTurnId), { includeMetadataChanges: true }, (snapshot) => {
+      if (snapshot.exists() && !snapshot.metadata.fromCache) void processAuctionMove(auctionTurnId);
+    }, () => setError("No se pudo leer la puja del móvil. Puedes registrarla desde Presentador."));
+  }, [auctionTurnId, processAuctionMove, sessionId]);
+
+  async function sortAuction() {
+    if (!contestants.length) return;
+    const initial = startAuction(contestants.map(({ id, name }) => ({ id, name })),
+      Math.floor(Math.random() * contestants.length), crypto.randomUUID());
+    setBusy(true);
+    setError("");
+    try {
+      const sessionRef = doc(db, "sessions", sessionId);
+      await runTransaction(db, async (transaction) => {
+        const session = (await transaction.get(sessionRef)).data();
+        if (session?.status === "live" && session.activeTestId === testId && session.activePhase === "test" &&
+            session.activeTestData?.advanced?.status === "ready") {
+          transaction.update(sessionRef, { "activeTestData.advanced": initial });
+        }
+      });
+    } catch {
+      setError("No se pudo sortear el primer turno.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const auctionDeadline = state.endsAt;
   useEffect(() => {
     if (kind !== "auction" || phase !== "test" || stateStatus !== "challenge" || !auctionDeadline) return;
@@ -173,11 +233,15 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
     return () => window.clearTimeout(timeout);
   }, [phase, hasResults, publish]);
 
-  const teamName = contestants.find((team) => team.id === state.teamId)?.name ?? (individual ? "Participante" : "Equipo");
+  const teamName = winningBid?.name ?? contestants.find((team) => team.id === state.teamId)?.name ?? (individual ? "Participante" : "Equipo");
+  const legacyBidding = Boolean(state.oralBids?.length || answers.length);
   return (
     <div className="mt-3 space-y-3 rounded-xl bg-[#DCE9DF] p-3 text-sm text-[#173F32]">
       {phase === "test" && kind === "auction" && <>
-        {(stateStatus === "ready" || stateStatus === "closed") && <>
+        {stateStatus === "ready" && !legacyBidding && (
+          <button type="button" className={button} disabled={busy || !contestants.length} onClick={() => void sortAuction()}>Sortear primer turno</button>
+        )}
+        {((stateStatus === "ready" && legacyBidding) || stateStatus === "closed") && <>
           <p className="font-bold">{mode === "oral" ? state.oralBids?.length ?? 0 : answers.length} pujas recibidas</p>
           {mode === "oral" && stateStatus === "ready" && <form onSubmit={recordBid} className="flex flex-wrap items-end gap-2">
             <label className="grid gap-1 font-bold">Equipo
@@ -193,8 +257,18 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
           </form>}
           <button type="button" className={button} disabled={busy} onClick={() => void advance("close")}>{stateStatus === "closed" ? "Reintentar adjudicación" : "Cerrar pujas y adjudicar"}</button>
         </>}
-        {(stateStatus === "awarded" || stateStatus === "challenge") && <p className="font-bold">{teamName} · {state.bids?.[0]?.bid} respuestas válidas</p>}
-        {stateStatus === "awarded" && <button type="button" className={button} disabled={busy} onClick={() => void advance("challenge")}>Iniciar reto</button>}
+        {auctionTurnId && auctionContestant && (
+          <div className="space-y-2">
+            {winningBid && <p>Puja vigente: <strong>{winningBid.name} · {winningBid.bid}</strong></p>}
+            {state.auction?.lastWithdrawal && <p>{state.auction.lastWithdrawal} se retira.</p>}
+            <p className="font-black">Turno de {auctionContestant.name}</p>
+            <AuctionMoveForm key={auctionTurnId} minimum={(winningBid?.bid ?? 0) + 1} busy={busy}
+              onMove={(value) => void processAuctionMove(auctionTurnId, value)} />
+            {mode !== "oral" && <p className="text-xs">Puedes registrar la decisión aquí o esperar a que llegue del móvil.</p>}
+          </div>
+        )}
+        {(stateStatus === "awarded" || stateStatus === "challenge") && <p className="font-bold">{teamName} · {winningBid?.bid} respuestas válidas</p>}
+        {stateStatus === "awarded" && <button type="button" className={button} disabled={busy} onClick={() => void advance("challenge")}>Empezar prueba</button>}
         {stateStatus === "challenge" && <>
           <TurnCountdown endsAt={state.endsAt ?? 0} />
           <div className="flex flex-wrap gap-2">

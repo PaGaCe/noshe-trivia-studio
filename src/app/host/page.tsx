@@ -29,7 +29,7 @@ import {
 } from "@/lib/rounds";
 import { readMechanicTitle } from "@/components/studio/data";
 import { AdvancedRoundHost } from "@/components/AdvancedRoundHost";
-import { connectionBoard, formatConnectionAnswer, isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
+import { connectionBoard, formatConnectionAnswer, isAdvancedRound, startAuction, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformanceControls } from "@/components/PerformanceControls";
 import { usePublishTopTenProgress } from "@/components/TopTenProgress";
 import {
@@ -473,8 +473,11 @@ export default function HostPage() {
   const pasitoPoints = Math.max(1, 4 - pasitoClueIndex);
   const topTenActive = activeTest?.mechanicId === "top_ten";
   const silhouetteActive = activeTest?.mechanicId === "silhouette";
-  const topTenContestants = activeMode === "individual" ? participants.map(({ id, displayName }) => ({ id, name: displayName || "Participante" })) : teams;
-  const topTenResults = topTenActive && activeTest ? rankTopTen(readTopTen(activeTest.solution), topTenContestants,
+  const individualRound = activeMode === "individual";
+  const roundContestants = useMemo(() => individualRound
+    ? participants.map(({ id, displayName }) => ({ id, name: displayName || "Participante" }))
+    : teams, [individualRound, participants, teams]);
+  const topTenResults = topTenActive && activeTest ? rankTopTen(readTopTen(activeTest.solution), roundContestants,
     answers.filter((answer) => answer.testId === activeTestId).map((answer) => ({ ...answer, teamId: activeMode === "individual" ? answer.authUid : answer.teamId }))) : [];
   const activeConnectionBoard = activeTest?.mechanicId === "connections" ? connectionBoard(activeTest.solution).map(({ word }) => word) : [];
 
@@ -945,6 +948,15 @@ export default function HostPage() {
         setError("Se necesitan al menos dos equipos para jugar a la patata caliente.");
         return;
       }
+      let initialState: AdvancedState = { status: "ready" };
+      if (test.mechanicId === "auction" && phase === "test" && !resume) {
+        const roster = roundContestants.map(({ id, name }) => ({ id, name }));
+        if (!roster.length) {
+          setError(individualRound ? "Se necesita al menos un participante." : "Se necesita al menos un equipo.");
+          return;
+        }
+        initialState = startAuction(roster, Math.floor(Math.random() * roster.length), crypto.randomUUID());
+      }
       setBusy(true);
       setError("");
       try {
@@ -961,7 +973,7 @@ export default function HostPage() {
               ...publicTestForPhase(test, phase, "preview", false, 0, answerDeadline),
               ...reviewFields,
               ...(resume ? { resumedReview: true } : {}),
-              advanced: phase === "test" && !resume ? { status: "ready" } : state,
+              advanced: phase === "test" && !resume ? initialState : state,
             },
           });
         });
@@ -1007,7 +1019,7 @@ export default function HostPage() {
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
     if (updated) setKaraokeStage(false);
-  }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, advanced.status, sessionId, reviewFromTest, whatNextStage]);
+  }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, roundContestants, individualRound, advanced.status, sessionId, reviewFromTest, whatNextStage]);
 
   async function showNextPasitoClue() {
     if (!sessionId || !activeTest || !pasitoActive || activePhase !== "test" || busy) return;
@@ -1056,7 +1068,7 @@ export default function HostPage() {
     setError("");
     try {
       const responses = await getDocsFromServer(query(collection(db, "sessions", sessionId, "answers"), where("testId", "==", activeTestId)));
-      const results = rankTopTen(readTopTen(activeTest.solution), topTenContestants, responses.docs.map((response) => {
+      const results = rankTopTen(readTopTen(activeTest.solution), roundContestants, responses.docs.map((response) => {
         const data = response.data();
         const owner = activeMode === "individual" ? data.authUid : data.teamId;
         return { teamId: typeof owner === "string" ? owner : null, value: typeof data.value === "string" ? data.value : "" };
