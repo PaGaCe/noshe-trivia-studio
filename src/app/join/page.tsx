@@ -18,12 +18,14 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import type { ParticipationMode } from "@/lib/domain";
 import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPerformanceRound, readTopTen, type PerformanceRound } from "@/lib/rounds";
 import { contrastInk, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, mobilePanelStyle, motionTiming, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundPlayer } from "@/components/AdvancedRoundPlayer";
 import { isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformancePlayer } from "@/components/PerformanceStage";
 import { RoundChoices } from "@/components/RoundChoices";
+import { TopTenProgress } from "@/components/TopTenProgress";
 import {
   WHAT_NEXT_OPTIONS,
   CINEMA_LETTERS,
@@ -194,8 +196,8 @@ export default function JoinPage() {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [sessionParticipationMode, setSessionParticipationMode] =
-    useState("team");
-  const [testParticipationMode, setTestParticipationMode] = useState("");
+    useState<ParticipationMode>("team");
+  const [testParticipationMode, setTestParticipationMode] = useState<ParticipationMode | "">("");
   const participationMode = testParticipationMode || (activeTestId === MOBILE_PILOT_TEST_ID ? "team" : sessionParticipationMode);
   const isTeamCaptain = Boolean(
     auth.currentUser && teamCaptainUid === auth.currentUser.uid,
@@ -1615,6 +1617,15 @@ export default function JoinPage() {
                   </ul>
                 )}
               </form>
+            )}
+            {topTenActive && participationMode !== "oral" && (activePhase === "test" || activePhase === "answers") && (
+              <TopTenProgress
+                key={`${sessionId}/${activeTestId}/${participationMode}/${joinedTeamId ?? ""}`}
+                sessionId={sessionId}
+                testId={activeTestId}
+                mode={participationMode}
+                ownerId={(participationMode === "team" ? joinedTeamId : auth.currentUser?.uid) || ""}
+              />
             )}
             {activePhase === "test" && performanceTurn && (
               <PerformancePlayer key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} taboo={activeTest.mechanicId === "taboo"} oral={participationMode === "oral"} />

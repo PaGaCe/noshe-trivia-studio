@@ -154,7 +154,9 @@ service cloud.firestore {
       allow read, update, delete: if signedIn() && resource.data.ownerId == request.auth.uid;
 
       match /tests/{testId} {
-        allow read, write: if contestOwner(contestId);
+        allow read, update, delete: if contestOwner(contestId);
+        allow create: if signedIn()
+          && getAfter(/databases/$(database)/documents/contests/$(contestId)).data.ownerId == request.auth.uid;
       }
     }
 
@@ -165,7 +167,9 @@ service cloud.firestore {
           || resource.data.status == 'waiting'
           || resource.data.status == 'live'
           || resource.data.status == 'finished');
-      allow update, delete: if signedIn() && resource.data.hostId == request.auth.uid;
+      allow update: if isOwner(resource.data.hostId)
+        && (resource.data.status != 'finished' || request.resource.data.status == 'finished');
+      allow delete: if isOwner(resource.data.hostId);
     }
 
     match /sessions/{sessionId}/teams/{teamId} {
@@ -210,12 +214,17 @@ service cloud.firestore {
             && resource.data.teamId != null
             && resource.data.teamId
               == get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId));
-      allow create: if signedIn()
+      allow create: if isOwner(participantId)
         && canJoinSession(sessionId)
         && request.resource.data.authUid == request.auth.uid;
-      allow update, delete: if signedIn()
-        && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
-          || resource.data.authUid == request.auth.uid);
+      allow update: if isOwner(sessionDocument(sessionId).hostId)
+        || (isOwner(participantId) && resource.data.authUid == request.auth.uid
+          && request.resource.data.authUid == request.auth.uid
+          && (sessionDocument(sessionId).status == 'waiting'
+            || request.resource.data.get('teamId', null) == resource.data.get('teamId', null)));
+      allow delete: if isOwner(sessionDocument(sessionId).hostId)
+        || (isOwner(participantId) && resource.data.authUid == request.auth.uid
+          && sessionDocument(sessionId).status == 'waiting');
     }
 
     match /sessions/{sessionId}/answers/{answerId} {
@@ -249,6 +258,28 @@ service cloud.firestore {
         );
       allow update, delete: if signedIn()
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;
+    }
+
+    match /sessions/{sessionId}/topTen/{testId}/{audience}/{ownerId} {
+      function activeBoard() {
+        let session = sessionDocument(sessionId);
+        return session.status == 'live' && session.activeTestId == testId
+          && session.activePhase in ['test', 'answers']
+          && session.get('activeTestData', {}).get('mechanicId', '') == 'top_ten'
+          && ((audience == 'teams' && activeParticipationMode(sessionId) == 'team')
+            || (audience == 'players' && activeParticipationMode(sessionId) == 'individual'));
+      }
+
+      allow get: if signedIn() && (isOwner(sessionDocument(sessionId).hostId)
+        || (activeBoard()
+          && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
+          && ((audience == 'players' && request.auth.uid == ownerId)
+            || (audience == 'teams'
+              && get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId == ownerId))));
+      allow create, update: if isOwner(sessionDocument(sessionId).hostId) && activeBoard()
+        && request.resource.data.keys().hasOnly(['hits'])
+        && request.resource.data.hits is map
+        && request.resource.data.hits.keys().hasOnly(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
     }
 
     match /sessions/{sessionId}/performancePrompts/{turnId} {

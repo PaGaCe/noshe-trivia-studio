@@ -195,20 +195,25 @@ export function readTopTenResults(value: unknown): TopTenResult[] {
   });
 }
 
+export function collectTopTenHits(list: string[][], answers: { teamId: string | null; value: string }[]) {
+  const positions = new Map(list.flatMap((names, index) => names.map((name) => [normalizeRoundAnswer(name), index + 1] as const)));
+  const foundByTeam = new Map<string, Map<number, string>>();
+  for (const answer of answers) {
+    const position = positions.get(normalizeRoundAnswer(answer.value));
+    if (!answer.teamId || position === undefined) continue;
+    const found = foundByTeam.get(answer.teamId) ?? new Map<number, string>();
+    found.set(position, list[position - 1][0]);
+    foundByTeam.set(answer.teamId, found);
+  }
+  return foundByTeam;
+}
+
 export function rankTopTen(
   list: string[][],
   teams: { id: string; name: string }[],
   answers: { teamId: string | null; value: string }[],
 ): TopTenResult[] {
-  const positions = new Map(list.flatMap((names, index) => names.map((name) => [normalizeRoundAnswer(name), index] as const)));
-  const foundByTeam = new Map<string, Set<number>>();
-  for (const answer of answers) {
-    const position = positions.get(normalizeRoundAnswer(answer.value));
-    if (!answer.teamId || position === undefined) continue;
-    const found = foundByTeam.get(answer.teamId) ?? new Set<number>();
-    found.add(position);
-    foundByTeam.set(answer.teamId, found);
-  }
+  const foundByTeam = collectTopTenHits(list, answers);
   const counts = teams.map((team) => ({ teamId: team.id, name: team.name, hits: foundByTeam.get(team.id)?.size ?? 0 }));
   const best = Math.max(0, ...counts.map(({ hits }) => hits));
   const tied = counts.filter(({ hits }) => hits === best).length > 1;

@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import Link from "next/link";
-import { Image, Library, Sparkles, Users } from "lucide-react";
+import { Copy, Image, Library, Sparkles, Users } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { AmbienceTab } from "./AmbienceTab";
 import { DesignTab } from "./DesignTab";
@@ -75,6 +75,7 @@ type ContestEditorViewProps = {
   onSaveLook: () => void;
   onSaveContest: () => void;
   onSaveAndExit: () => void;
+  onCloneContest: () => void;
   onDeleteContest: () => void;
 };
 
@@ -130,6 +131,7 @@ export function ContestEditorView({
   onSaveLook,
   onSaveContest,
   onSaveAndExit,
+  onCloneContest,
   onDeleteContest,
 }: ContestEditorViewProps) {
   return (
@@ -158,15 +160,20 @@ export function ContestEditorView({
 
         <div className="flex flex-wrap gap-2">
           <button
+            type="button"
+            onClick={onCloneContest}
+            disabled={authBusy || sessionBusy || saving || uploadingMedia || !featured?.firestoreId}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#173F32]/20 px-4 py-3 text-sm font-bold text-[#173F32] hover:bg-white disabled:opacity-40"
+          >
+            <Copy size={16} aria-hidden="true" /> Clonar concurso
+          </button>
+          <button
+            type="button"
             onClick={onCreateSession}
-            disabled={sessionBusy || saving || uploadingMedia || !settingsReady || !featured?.firestoreId || Boolean(liveSession)}
+            disabled={sessionBusy || authBusy || saving || uploadingMedia || !settingsReady || !featured?.firestoreId}
             className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {liveSession
-              ? "Sesión abierta"
-              : sessionBusy
-                ? "Abriendo..."
-                : "Abrir sesión"}
+            {sessionBusy ? "Abriendo..." : liveSession ? "Abrir sesión nueva" : "Abrir sesión"}
           </button>
           <button
             onClick={onSaveAndExit}

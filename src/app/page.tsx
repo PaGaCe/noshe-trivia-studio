@@ -14,6 +14,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   getDocsFromServer,
   onSnapshot,
@@ -999,7 +1000,7 @@ export default function HomePage() {
   }
 
   async function createSession() {
-    if (liveSession || contestSaving || sessionBusy || mediaUploads > 0 || !settingsReady) return;
+    if (contestSaving || sessionBusy || mediaUploads > 0 || !settingsReady) return;
 
     if (!authUser || !featured?.firestoreId) {
       setAuthError("Inicia sesión y guarda el concurso antes de abrir una sesión.");
@@ -1010,11 +1011,23 @@ export default function HomePage() {
     setAuthError("");
 
     try {
+      const contestId = featured.firestoreId;
+      const sessionList = await getDocsFromServer(hostSessions(authUser.uid));
+      const openSessions = sessionList.docs.filter((session) => isOpenContestSession(session.data(), contestId));
+      if (openSessions.length && !window.confirm("¿Cerrar la sesión anterior y abrir una nueva con equipos y marcador desde cero?")) return;
+
+      const usedCodes = new Set(sessionList.docs.map((session) => session.data().accessCode));
       const randomValues = new Uint32Array(1);
-      crypto.getRandomValues(randomValues);
-      const accessCode = String((randomValues[0] % 900000) + 100000);
+      let accessCode: string;
+      do {
+        crypto.getRandomValues(randomValues);
+        accessCode = String((randomValues[0] % 900000) + 100000);
+      } while (usedCodes.has(accessCode));
+
       const teamSize = participantSettings.teamSize.match(/\d+/);
-      const session = await addDoc(collection(db, "sessions"), {
+      const sessionRef = doc(collection(db, "sessions"));
+      const contestRef = doc(db, "contests", contestId);
+      const sessionData = {
         contestId: featured.firestoreId,
         contestName: featured.name,
         contestSubtitle: featured.subtitle,
@@ -1044,12 +1057,31 @@ export default function HomePage() {
         },
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
+      };
+      await runTransaction(db, async (transaction) => {
+        const contest = await transaction.get(contestRef);
+        if (!contest.exists() || contest.data().ownerId !== authUser.uid) throw new Error("El concurso ya no está disponible.");
+        const latestSessionId = contest.data().latestSessionId;
+        if (typeof latestSessionId === "string" && !sessionList.docs.some((session) => session.id === latestSessionId)) {
+          throw new Error("Ya se abrió otra sesión de este concurso. Revisa la sesión más reciente.");
+        }
+
+        const current = await Promise.all(openSessions.map((session) => transaction.get(session.ref)));
+        for (const session of current) {
+          const data = session.data();
+          if (data?.hostId === authUser.uid && isOpenContestSession(data, contestId)) {
+            transaction.update(session.ref, { status: "finished", showJoinQr: false, updatedAt: serverTimestamp() });
+          }
+        }
+        transaction.set(sessionRef, sessionData);
+        transaction.update(contestRef, { latestSessionId: sessionRef.id });
       });
 
-      setOpenSession({ id: session.id, contestId: featured.firestoreId, accessCode, status: "waiting" });
+      setLinkCopied(false);
+      setOpenSession({ id: sessionRef.id, contestId, accessCode, status: "waiting" });
     } catch (error) {
       console.error(error);
-      setAuthError("No se pudo crear la sesión del concurso.");
+      setAuthError(error instanceof Error && error.message.startsWith("Ya se abrió") ? error.message : "No se pudo crear la sesión del concurso.");
     } finally {
       setSessionBusy(false);
     }
@@ -1068,6 +1100,62 @@ export default function HomePage() {
     } catch (error) {
       console.error(error);
       setAuthError("No se pudo copiar el enlace. Cópialo manualmente desde la barra del navegador.");
+    }
+  }
+
+  async function cloneContest() {
+    if (!authUser || !featured?.firestoreId || authBusy || contestSaving || sessionBusy || mediaUploads > 0) return;
+    setAuthBusy(true);
+    setAuthError("");
+
+    try {
+      const sourceRef = doc(db, "contests", featured.firestoreId);
+      const [source, testsSnapshot] = await Promise.all([
+        getDocFromServer(sourceRef),
+        getDocsFromServer(collection(sourceRef, "tests")),
+      ]);
+      const sourceData = source.data();
+      if (!sourceData || sourceData.ownerId !== authUser.uid) throw new Error("El concurso original ya no está disponible.");
+
+      const copyRef = doc(collection(db, "contests"));
+      const name = `${sourceData.name || featured.name} (copia)`;
+      const subtitle = readContestSubtitle(sourceData.subtitle, sourceData.description);
+      const batch = writeBatch(db);
+      batch.set(copyRef, {
+        ownerId: authUser.uid,
+        name,
+        subtitle,
+        status: "draft",
+        settings: sourceData.settings ?? {},
+        testCount: testsSnapshot.size,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      const orderedTests = testsSnapshot.docs.map((test, index) => {
+        const order: unknown = test.data().order;
+        return { test, order: typeof order === "number" && Number.isFinite(order) ? order : index };
+      }).sort((first, second) => first.order - second.order || first.test.id.localeCompare(second.test.id));
+      for (const [order, { test }] of orderedTests.entries()) {
+        batch.set(doc(collection(copyRef, "tests")), {
+          ...test.data(),
+          order,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+
+      const copy: Contest = {
+        ...featured, id: Date.now(), firestoreId: copyRef.id, name, subtitle, status: "draft", tests: testsSnapshot.size,
+      };
+      setContests((previous) => [copy, ...previous]);
+      setEditorTab("Pruebas");
+      openContest(copy);
+    } catch (error) {
+      console.error(error);
+      setAuthError("No se pudo clonar el concurso.");
+    } finally {
+      setAuthBusy(false);
     }
   }
 
@@ -1690,6 +1778,7 @@ export default function HomePage() {
                   const saved = await saveContest();
                   if (saved) setActiveSection("Inicio");
                 }}
+                onCloneContest={cloneContest}
                 onDeleteContest={deleteContest}
               />
             ) : activeSection === "Editor de prueba" ? (

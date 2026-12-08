@@ -4,7 +4,6 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "firebase/auth";
 import {
-  addDoc,
   collection,
   doc,
   getDoc,
@@ -32,6 +31,7 @@ import { readMechanicTitle } from "@/components/studio/data";
 import { AdvancedRoundHost } from "@/components/AdvancedRoundHost";
 import { connectionBoard, formatConnectionAnswer, isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformanceControls } from "@/components/PerformanceControls";
+import { usePublishTopTenProgress } from "@/components/TopTenProgress";
 import {
   CINEMA_CLIP_DURATION_MS,
   CINEMA_LETTERS,
@@ -91,6 +91,7 @@ import type {
   CinemaLetter,
   MobilePilotResponse,
   OrderingVideo,
+  ParticipationMode,
 } from "@/lib/domain";
 
 type HostTest = {
@@ -437,7 +438,7 @@ export default function HostPage() {
   const [pasitoClueIndex, setPasitoClueIndex] = useState(0);
   const [advanced, setAdvanced] = useState<AdvancedState>({});
   const [reviewFromTest, setReviewFromTest] = useState(false);
-  const [sessionMode, setSessionMode] = useState("team");
+  const [sessionMode, setSessionMode] = useState<ParticipationMode>("team");
   const [performance, setPerformance] = useState<PerformanceRound | null>(null);
   const [topTenScored, setTopTenScored] = useState(false);
   const [karaokeStage, setKaraokeStage] = useState(false);
@@ -494,7 +495,8 @@ export default function HostPage() {
       setPerformance(readPerformanceRound(active?.performance));
       setAdvanced(active?.advanced ?? {});
       setReviewFromTest(active?.reviewFromTest === true);
-      setSessionMode(session.settings?.participationMode || "team");
+      const mode = session.settings?.participationMode;
+      setSessionMode(mode === "individual" || mode === "oral" ? mode : "team");
       setActiveAnswerDeadline(readTimestampMillis(active?.answerDeadline));
       setTopTenScored(Array.isArray(active?.topTenResults));
       setOrderingPlaybackIndex(Number(session.orderingPlaybackIndex) || 0);
@@ -520,6 +522,14 @@ export default function HostPage() {
       ),
     [answers, activeTestId, pasitoActive, pasitoClueIndex],
   );
+  usePublishTopTenProgress({
+    sessionId,
+    testId: activeTestId,
+    mode: activeMode,
+    solution: topTenActive && sessionStatus === "live" && (activePhase === "test" || activePhase === "answers")
+      ? activeTest.solution : "",
+    answers: activeAnswers,
+  });
   const priceWinnerTeamIds =
     priceTotal === null
       ? []
@@ -557,9 +567,7 @@ export default function HostPage() {
     (isMilOjosTest(activeTest.mechanicTitle) || isAltoElLapizTest(activeTest.mechanicTitle))
       ? [0, 1, 2]
       : [...new Set([0, 1, 2, 5, activeTest?.points ?? 1])];
-  const quickScoreOptions = [
-    ...new Set([1, 2, 5, 10, activeTest?.points ?? 1]),
-  ];
+  const quickScoreOptions = [...new Set([1, 2, 5, 10, activeTest?.points ?? 1])].filter((points) => points > 0);
 
   useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid || "")), []);
 
@@ -1404,6 +1412,7 @@ export default function HostPage() {
   }, [sessionId, activePhase, activeTest, isPilotActive, pilotSettings.participationMode, activeMode, orderedTeamAnswers.length, answerRevealIndex, changePhase, updateSession]);
 
   async function assignPoints(teamId: string, points: number) {
+    if (busy || sessionStatus === "finished") return;
     if (isPilotActive) {
       setError("La pregunta piloto no puntúa.");
       return;
@@ -1413,18 +1422,19 @@ export default function HostPage() {
     setBusy(true);
     setError("");
     try {
-      await addDoc(collection(db, "sessions", sessionId, "scores"), {
+      const session = doc(db, "sessions", sessionId);
+      const batch = writeBatch(db);
+      batch.set(doc(collection(session, "scores")), {
         sessionId,
         teamId,
         testId: activeTestId || null,
         points,
-        note: "Asignación manual del presentador",
+        note: points < 0 ? "Resta manual del presentador" : "Asignación manual del presentador",
         assignedBy: userId,
         createdAt: serverTimestamp(),
       });
-      await updateDoc(doc(db, "sessions", sessionId, "teams", teamId), {
-        score: increment(points),
-      });
+      batch.update(doc(session, "teams", teamId), { score: increment(points) });
+      await batch.commit();
     } catch (scoreError) {
       console.error(scoreError);
       setError("No se pudieron asignar los puntos.");
@@ -1949,7 +1959,7 @@ export default function HostPage() {
                   <div>
                     <h2 className="text-xl font-black">Marcador</h2>
                     <p className="mt-1 text-xs text-[#536859]">
-                      {isPilotActive ? "La pregunta piloto no suma puntos." : "Asigna puntos manualmente al equipo seleccionado."}
+                      {isPilotActive ? "La pregunta piloto no suma puntos." : "Suma o resta puntos al equipo."}
                     </p>
                   </div>
                   <span className="rounded-full bg-[#DCE9DF] px-3 py-1 text-xs font-black text-[#37664B]">{teams.length} equipos</span>
@@ -1962,11 +1972,16 @@ export default function HostPage() {
                         {team.captainName && <p className="mt-1 text-xs text-[#536859]">Anfitrión: {team.captainName}</p>}
                         <p className="mt-1 text-2xl font-black text-[#9B4E3D]">{team.score} <span className="text-xs text-[#536859]">puntos</span></p>
                       </div>
-                      {!isPilotActive && <div className="flex gap-2">
+                      {!isPilotActive && sessionStatus !== "finished" && <div className="flex flex-wrap gap-2">
                         {quickScoreOptions.map((points) => (
-                          <button key={points} onClick={() => assignPoints(team.id, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
-                            +{points}
-                          </button>
+                          <div key={points} className="inline-flex overflow-hidden rounded-lg border border-[#173F32]/15">
+                            <button type="button" aria-label={`Restar ${points} a ${team.name}`} onClick={() => void assignPoints(team.id, -points)} disabled={busy} className="bg-white px-2.5 py-2 text-xs font-black text-[#9B4E3D] hover:bg-[#FBE5DF] disabled:opacity-40">
+                              −{points}
+                            </button>
+                            <button type="button" aria-label={`Sumar ${points} a ${team.name}`} onClick={() => void assignPoints(team.id, points)} disabled={busy} className="bg-[#E8BE50] px-2.5 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                              +{points}
+                            </button>
+                          </div>
                         ))}
                       </div>}
                     </div>

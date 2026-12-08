@@ -3,6 +3,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
+import { Volume2 } from "lucide-react";
 import { signInAnonymously } from "firebase/auth";
 import {
   collection,
@@ -116,6 +117,9 @@ export default function TvPage() {
   const [introductionReplay, setIntroductionReplay] = useState(0);
   const [welcomeReplay, setWelcomeReplay] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
+  const [soundReady, setSoundReady] = useState(false);
+  const projectionRef = useRef<HTMLElement>(null);
+  const audioContextRef = useRef<AudioContext>(null);
   const mediaRef = useRef<HTMLMediaElement>(null);
   const backgroundMusicRef = useRef<HTMLAudioElement>(null);
   const previousPhaseRef = useRef<Phase | null>(null);
@@ -374,13 +378,41 @@ export default function TvPage() {
     };
   }, [phase, test?.answerDeadline]);
 
+  useEffect(() => () => {
+    const context = audioContextRef.current;
+    audioContextRef.current = null;
+    if (context) {
+      context.onstatechange = null;
+      if (context.state !== "closed") void context.close().catch(() => undefined);
+    }
+  }, []);
+
+  function activateSound() {
+    const autoplayMedia = projectionRef.current?.querySelectorAll<HTMLMediaElement>(
+      "audio[autoplay], video[autoplay], audio[data-tv-sound]",
+    );
+    for (const media of autoplayMedia ?? []) {
+      if (!media.muted && media.paused && !media.ended) void media.play().catch(() => undefined);
+    }
+
+    try {
+      const context = audioContextRef.current ??= new window.AudioContext();
+      const updateSoundState = () => setSoundReady(context.state === "running");
+      context.onstatechange = updateSoundState;
+      void context.resume().then(updateSoundState).catch(() => setSoundReady(false));
+    } catch {
+      setSoundReady(false);
+    }
+  }
+
   useEffect(() => {
     const previousPhase = previousPhaseRef.current;
     previousPhaseRef.current = phase;
-    if (!phase || !previousPhase || phase === "introduction" || phase === previousPhase || !soundEffectsEnabled || mediaMuted) return;
+    const audioContext = audioContextRef.current;
+    if (!phase || !previousPhase || phase === "introduction" || phase === previousPhase ||
+        !soundEffectsEnabled || mediaMuted || !mediaVolume || audioContext?.state !== "running") return;
 
     try {
-      const audioContext = new window.AudioContext();
       const oscillator = audioContext.createOscillator();
       const gain = audioContext.createGain();
       const notes = phase === "solution" ? [523.25, 659.25, 783.99] : phase === "test" ? [440, 554.37] : [392, 493.88];
@@ -391,17 +423,20 @@ export default function TvPage() {
         oscillator.frequency.setValueAtTime(note, now + (index + 1) * 0.11);
       });
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.12 * mediaVolume, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
       oscillator.connect(gain);
       gain.connect(audioContext.destination);
       oscillator.start(now);
       oscillator.stop(now + 0.45);
-      window.setTimeout(() => void audioContext.close(), 600);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        gain.disconnect();
+      };
     } catch (soundError) {
       console.warn("No se pudo reproducir el efecto de fase.", soundError);
     }
-  }, [phase, soundEffectsEnabled, mediaMuted]);
+  }, [phase, soundEffectsEnabled, mediaMuted, mediaVolume]);
 
   const connectToSession = useCallback(async (codeOverride?: string) => {
     const code = codeOverride || sessionCode;
@@ -455,6 +490,7 @@ export default function TvPage() {
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            activateSound();
             void connectToSession();
           }}
           className="w-full max-w-md rounded-3xl bg-white/10 p-8 text-center backdrop-blur"
@@ -684,6 +720,7 @@ export default function TvPage() {
 
   return (
     <main
+      ref={projectionRef}
       data-presentation-root
       data-contest-motion={animationsEnabled ? "on" : "off"}
       data-layout={activeLayout}
@@ -692,6 +729,12 @@ export default function TvPage() {
       style={{ ...lookColors(design), ...motionTiming(ambience), backgroundColor: stageBackground, color: mainTextColor,
         backgroundImage: presentationBackgroundImage(activePresentation), backgroundSize: "cover", backgroundPosition: "center" }}
     >
+      {!soundReady && !mediaMuted && mediaVolume > 0 && status !== "finished" && (
+        <button type="button" onClick={activateSound}
+          className="fixed right-3 bottom-3 z-[110] inline-flex items-center gap-2 rounded-full bg-[#F6EEDC] px-4 py-2 text-sm font-black text-[#173F32] shadow-lg">
+          <Volume2 size={16} aria-hidden="true" /> Activar sonido en la TV
+        </button>
+      )}
       {status === "live" && intermission && <IntermissionPresentation animate={animationsEnabled} />}
       {roundScreen && (progressBadge || scoreboard) ? (
         <div className="flex w-full max-w-screen-2xl flex-wrap items-start gap-2">
@@ -718,7 +761,10 @@ export default function TvPage() {
           animate={animateIntroduction}
           volume={mediaVolume}
           autoPlay
-          onReplay={() => setIntroductionReplay((value) => value + 1)}
+          onReplay={() => {
+            if (!soundReady) activateSound();
+            setIntroductionReplay((value) => value + 1);
+          }}
         />
       )}
       {joinAccess && !isLobby && (
@@ -757,7 +803,10 @@ export default function TvPage() {
       )}
       {status === "waiting" && openingScreen === "welcome" && (
         <ContestWelcomePlayback key={sessionId} ambience={ambience} autoPlay
-          onReplay={() => setWelcomeReplay((value) => value + 1)} />
+          onReplay={() => {
+            if (!soundReady) activateSound();
+            setWelcomeReplay((value) => value + 1);
+          }} />
       )}
 
       {isLobby && (

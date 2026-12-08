@@ -88,6 +88,7 @@ export function PresentationPlayback({ title, mechanicId, settings, animate, vol
       <audio
         ref={audioRef}
         src={source || undefined}
+        data-tv-sound={autoPlay && !swapSound ? true : undefined}
         preload={soundMode === "file" ? "metadata" : "auto"}
         onPlaying={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
