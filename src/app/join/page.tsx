@@ -1,7 +1,6 @@
 "use client";
 
 import { startTransition, useEffect, useRef, useState } from "react";
-import { signInAnonymously } from "firebase/auth";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { LetterOrderInput } from "@/components/LetterOrderInput";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
@@ -17,7 +16,7 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { auth, db, getSessionUser } from "@/lib/firebase";
 import type { ParticipationMode } from "@/lib/domain";
 import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPasitoRoster, readPasitoWinner, readPerformanceRound, readTopTen, type PasitoWinner, type PerformanceRound } from "@/lib/rounds";
 import { contrastInk, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, mobilePanelStyle, motionTiming, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
@@ -328,7 +327,7 @@ export default function JoinPage() {
 
     async function loadAvailableTeams() {
       try {
-        const { user } = await signInAnonymously(auth);
+        const user = await getSessionUser();
         const sessionSnapshot = await getDocs(
           query(
             collection(db, "sessions"),
@@ -816,7 +815,7 @@ export default function JoinPage() {
     setMessage("");
 
     try {
-      const credential = await signInAnonymously(auth);
+      const user = await getSessionUser();
       const sessionQuery = query(
         collection(db, "sessions"),
         where("accessCode", "==", sessionCode),
@@ -858,21 +857,21 @@ export default function JoinPage() {
             sessionId: sessionDocument.id,
             name: teamName.trim(),
             score: 0,
-            createdBy: credential.user.uid,
+            createdBy: user.uid,
             captainUid: "",
             captainName: "",
             createdAt: serverTimestamp(),
           },
         );
         teamId = team.id;
-        teamCreatorId = credential.user.uid;
+        teamCreatorId = user.uid;
       }
 
       await setDoc(
-        doc(db, "sessions", sessionDocument.id, "participants", credential.user.uid),
+        doc(db, "sessions", sessionDocument.id, "participants", user.uid),
         {
           sessionId: sessionDocument.id,
-          authUid: credential.user.uid,
+          authUid: user.uid,
           displayName: displayName.trim(),
           teamId,
           connected: true,
@@ -883,7 +882,7 @@ export default function JoinPage() {
       saveSessionCode(sessionCode);
       setSessionId(sessionDocument.id);
       setJoinedTeamId(teamId);
-      setIsJoinedTeamCreator(Boolean(teamId && teamCreatorId === credential.user.uid));
+      setIsJoinedTeamCreator(Boolean(teamId && teamCreatorId === user.uid));
       setTeamCaptainUid(teamCaptain.uid);
       setTeamCaptainName(teamCaptain.name);
       setSelectedCaptainUid(teamCaptain.uid);

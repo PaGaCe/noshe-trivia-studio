@@ -4,7 +4,6 @@ import { startTransition, useCallback, useEffect, useRef, useState } from "react
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { Volume2 } from "lucide-react";
-import { signInAnonymously } from "firebase/auth";
 import {
   collection,
   doc,
@@ -25,7 +24,7 @@ import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/li
 import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
-import { auth, db } from "@/lib/firebase";
+import { db, getSessionUser } from "@/lib/firebase";
 import { TopTenReviewScreen } from "@/components/TopTenReviewScreen";
 import { isPerformanceRound, readPasitoWinner, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, TOP_TEN_FULL_POINTS, type PasitoWinner, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
 import { contrastInk, readableAccent, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, motionTiming, phaseLayout, phasePanelStyle, presentationBackdrop, presentationBackgroundImage, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
@@ -94,6 +93,27 @@ type SessionStatus = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
 
 const euroFormat = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+
+function playChime(context: AudioContext, notes: number[], volume: number) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const now = context.currentTime;
+  oscillator.type = "sine";
+  notes.forEach((note, index) => {
+    oscillator.frequency.setValueAtTime(note, now + index * 0.11);
+  });
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.12 * volume), now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.45);
+  oscillator.onended = () => {
+    oscillator.disconnect();
+    gain.disconnect();
+  };
+}
 
 function PriceProductGallery({ items, reveal = false }: { items: PriceImage[]; reveal?: boolean }) {
   return (
@@ -388,7 +408,7 @@ export default function TvPage() {
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
     if (backgroundMusicRef.current) backgroundMusicRef.current.volume = mediaVolume;
-  }, [mediaVolume, test?.mediaUrl, orderingPlaybackIndex, cinemaPlaybackIndex, activeTestId, phase]);
+  }, [mediaVolume, backgroundMusicUrl, backgroundMusicEnabled, test?.mediaUrl, orderingPlaybackIndex, cinemaPlaybackIndex, activeTestId, phase]);
 
   useEffect(() => {
     if (
@@ -418,7 +438,7 @@ export default function TvPage() {
     }
   }, []);
 
-  function activateSound() {
+  function activateSound(testSound = false) {
     const autoplayMedia = projectionRef.current?.querySelectorAll<HTMLMediaElement>(
       "audio[autoplay], video[autoplay], audio[data-tv-sound]",
     );
@@ -430,7 +450,10 @@ export default function TvPage() {
       const context = audioContextRef.current ??= new window.AudioContext();
       const updateSoundState = () => setSoundReady(context.state === "running");
       context.onstatechange = updateSoundState;
-      void context.resume().then(updateSoundState).catch(() => setSoundReady(false));
+      void context.resume().then(() => {
+        updateSoundState();
+        if (testSound && context.state === "running") playChime(context, [523.25, 659.25], mediaVolume);
+      }).catch(() => setSoundReady(false));
     } catch {
       setSoundReady(false);
     }
@@ -444,26 +467,8 @@ export default function TvPage() {
         !soundEffectsEnabled || mediaMuted || !mediaVolume || audioContext?.state !== "running") return;
 
     try {
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
       const notes = phase === "solution" ? [523.25, 659.25, 783.99] : phase === "test" ? [440, 554.37] : [392, 493.88];
-      const now = audioContext.currentTime;
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(notes[0], now);
-      notes.slice(1).forEach((note, index) => {
-        oscillator.frequency.setValueAtTime(note, now + (index + 1) * 0.11);
-      });
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.12 * mediaVolume, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start(now);
-      oscillator.stop(now + 0.45);
-      oscillator.onended = () => {
-        oscillator.disconnect();
-        gain.disconnect();
-      };
+      playChime(audioContext, notes, mediaVolume);
     } catch (soundError) {
       console.warn("No se pudo reproducir el efecto de fase.", soundError);
     }
@@ -477,7 +482,7 @@ export default function TvPage() {
     setError("");
 
     try {
-      await signInAnonymously(auth);
+      await getSessionUser();
       const sessionSnapshot = await getDocs(
         query(
           collection(db, "sessions"),
@@ -763,10 +768,10 @@ export default function TvPage() {
       style={{ ...lookColors(design), ...motionTiming(ambience), backgroundColor: stageBackground, color: mainTextColor,
         backgroundImage: presentationBackgroundImage(activePresentation), backgroundSize: "cover", backgroundPosition: "center" }}
     >
-      {!soundReady && !mediaMuted && mediaVolume > 0 && status !== "finished" && (
-        <button type="button" onClick={activateSound}
+      {(!soundReady || isLobby) && !mediaMuted && mediaVolume > 0 && status !== "finished" && (
+        <button type="button" onClick={() => activateSound(isLobby)}
           className="fixed right-3 bottom-3 z-[110] inline-flex items-center gap-2 rounded-full bg-[#F6EEDC] px-4 py-2 text-sm font-black text-[#173F32] shadow-lg">
-          <Volume2 size={16} aria-hidden="true" /> Activar sonido en la TV
+          <Volume2 size={16} aria-hidden="true" /> {soundReady ? "Probar sonido en la TV" : "Activar sonido en la TV"}
         </button>
       )}
       {status === "live" && intermission && <IntermissionPresentation animate={animationsEnabled} />}

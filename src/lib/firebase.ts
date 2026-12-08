@@ -1,6 +1,6 @@
 import { getAnalytics, isSupported } from "firebase/analytics";
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getAuth, signInAnonymously, type User } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
@@ -37,6 +37,19 @@ export const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(fireb
 export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);
+
+let sessionUserRequest: Promise<User> | undefined;
+
+export async function getSessionUser() {
+  await auth.authStateReady();
+  // Anonymous sign-in replaces an existing Google session in all tabs.
+  if (auth.currentUser) return auth.currentUser;
+
+  sessionUserRequest ??= signInAnonymously(auth)
+    .then(({ user }) => user)
+    .finally(() => { sessionUserRequest = undefined; });
+  return sessionUserRequest;
+}
 
 export const analyticsPromise =
   typeof window === "undefined" || !firebaseConfig.measurementId
