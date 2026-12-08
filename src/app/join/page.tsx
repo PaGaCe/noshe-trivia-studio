@@ -18,7 +18,7 @@ import {
 } from "firebase/firestore";
 import { auth, db, getSessionUser } from "@/lib/firebase";
 import type { ParticipationMode } from "@/lib/domain";
-import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPasitoRoster, readPasitoWinner, readPerformanceRound, readTopTen, type PasitoWinner, type PerformanceRound } from "@/lib/rounds";
+import { isPerformanceRound, normalizeRoundAnswer, readExactNumber, readPasitoRoster, readPasitoWinners, readPerformanceRound, readTopTen, type PasitoWinner, type PerformanceRound } from "@/lib/rounds";
 import { contrastInk, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, mobilePanelStyle, motionTiming, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundPlayer } from "@/components/AdvancedRoundPlayer";
 import { isAdvancedRound, type AdvancedState } from "@/lib/advanced-rounds";
@@ -176,7 +176,7 @@ export default function JoinPage() {
     pasitoClueIndex: number;
     pasitoClueId: string;
     pasitoRoster: string[] | null;
-    pasitoWinner: PasitoWinner | null;
+    pasitoWinners: PasitoWinner[];
     isLaUnion: boolean;
     altoLetter: AltoElLapizLetter;
     altoTheme: string;
@@ -486,7 +486,7 @@ export default function JoinPage() {
               : 0,
           pasitoClueId: clueId,
           pasitoRoster: readPasitoRoster(test.pasitoRoster),
-          pasitoWinner: readPasitoWinner(test.pasitoWinner),
+          pasitoWinners: readPasitoWinners(test.pasitoWinners, test.pasitoWinner),
           isLaUnion:
             test.isLaUnion === true || isLaUnionTest(mechanicTitle || "", test.mechanicId),
           altoLetter: altoPrompt.letter,
@@ -1368,10 +1368,14 @@ export default function JoinPage() {
                 Mira el fragmento {CINEMA_LETTERS[cinemaPlaybackIndex]} en la TV. Podréis responder al terminar los siete.
               </p>
             )}
-            {coordinatedPasito && activePhase === "solution" && activeTest.pasitoWinner && (
-              <p className="mt-4 rounded-xl bg-white/70 p-3 text-center text-sm font-bold">
-                {activeTest.pasitoWinner.name} acertó en la pista {activeTest.pasitoClueIndex + 1}.
-              </p>
+            {coordinatedPasito && activePhase === "answers" && (
+              <p className="mt-4 rounded-xl bg-white/70 p-3 text-center text-sm font-bold">Mira las respuestas de la pista {activeTest.pasitoClueIndex + 1} en la TV.</p>
+            )}
+            {coordinatedPasito && activePhase === "solution" && activeTest.pasitoWinners.length > 0 && (
+              <section className="mt-4 rounded-xl bg-white/70 p-3 text-center text-sm font-bold">
+                <h3>Aciertos en la pista {activeTest.pasitoClueIndex + 1}</h3>
+                <ul>{activeTest.pasitoWinners.map(({ answerId, name }) => <li key={answerId}>{name}</li>)}</ul>
+              </section>
             )}
             {coordinatedPasito && activePhase === "test" && !pasitoEligible && (
               <p className="mt-4 rounded-xl bg-white/70 p-3 text-sm font-bold">La prueba ya estaba en marcha. Podrás responder en la siguiente prueba.</p>

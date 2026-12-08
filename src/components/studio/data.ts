@@ -317,7 +317,7 @@ export const initialTests: Test[] = [
     type: "Pistas progresivas",
     icon: "👣",
     description:
-      "Adivina de quién o de qué se habla. Si nadie acierta, aparece otra pista cuando todos hayan respondido o pasado. El primer acierto termina la prueba.",
+      "Adivina de quién o de qué se habla. Al cerrar cada pista se muestran las respuestas. Si hay aciertos, todos los que acertaron en esa pista puntúan. Si nadie acierta, se pasa a la siguiente pista.",
     duration: "5",
     points: 4,
     content: "",

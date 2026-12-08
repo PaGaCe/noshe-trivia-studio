@@ -27,7 +27,7 @@ import { LetterSequencePresentation } from "@/components/LetterSequencePresentat
 import { WordChainPresentation } from "@/components/WordChainPresentation";
 import { db, getSessionUser } from "@/lib/firebase";
 import { TopTenReviewScreen } from "@/components/TopTenReviewScreen";
-import { isPerformanceRound, readPasitoWinner, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, TOP_TEN_FULL_POINTS, type PasitoWinner, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
+import { isPerformanceRound, readPasitoReplies, readPasitoWinners, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, TOP_TEN_FULL_POINTS, type PasitoReply, type PasitoWinner, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
 import { contrastInk, readableAccent, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, motionTiming, phaseLayout, phasePanelStyle, presentationBackdrop, presentationBackgroundImage, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundScreen } from "@/components/AdvancedRoundScreen";
 import { formatConnectionAnswer, isAdvancedRound, readConnectionBoard, type AdvancedState } from "@/lib/advanced-rounds";
@@ -94,6 +94,7 @@ type SessionStatus = "waiting" | "live" | "finished";
 type Phase = "introduction" | "test" | "answers" | "solution";
 
 const euroFormat = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+const videoLabelClass = "pointer-events-none absolute top-3 left-3 rounded-lg bg-black/80 px-3 py-1.5 text-sm font-bold text-white md:text-lg";
 
 function subscribeToVisibility(onChange: () => void) {
   document.addEventListener("visibilitychange", onChange);
@@ -232,7 +233,8 @@ export default function TvPage() {
     topTenResults: TopTenResult[] | null;
     topTenReview: TopTenResult[] | null;
     clueIndex: number;
-    pasitoWinner: PasitoWinner | null;
+    pasitoWinners: PasitoWinner[];
+    pasitoReplies: PasitoReply[] | null;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -330,7 +332,8 @@ export default function TvPage() {
           topTenResults: Array.isArray(activeTest.topTenResults) ? readTopTenResults(activeTest.topTenResults) : null,
           topTenReview: Array.isArray(activeTest.topTenReview) ? readTopTenResults(activeTest.topTenReview) : null,
           clueIndex: Number(activeTest.pasitoClueIndex) || 0,
-          pasitoWinner: readPasitoWinner(activeTest.pasitoWinner),
+          pasitoWinners: readPasitoWinners(activeTest.pasitoWinners, activeTest.pasitoWinner),
+          pasitoReplies: readPasitoReplies(activeTest.pasitoReplies),
           isWhatNext:
             activeTest.isWhatNext === true || isWhatNextTest(mechanicTitle || ""),
           whatNextStage:
@@ -393,8 +396,9 @@ export default function TvPage() {
     };
   }, [sessionId]);
 
+  const hasPasitoReplies = Boolean(test?.pasitoReplies);
   useEffect(() => {
-    if (!sessionId || phase !== "answers" || !activeTestId) return;
+    if (!sessionId || phase !== "answers" || !activeTestId || hasPasitoReplies) return;
 
     return onSnapshot(
       query(
@@ -420,12 +424,13 @@ export default function TvPage() {
       },
       () => setError("No se pudieron mostrar las respuestas de los equipos."),
     );
-  }, [sessionId, phase, activeTestId]);
+  }, [sessionId, phase, activeTestId, hasPasitoReplies]);
 
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
     if (backgroundMusicRef.current) backgroundMusicRef.current.volume = mediaVolume;
-  }, [mediaVolume, backgroundMusicUrl, backgroundMusicEnabled, test?.mediaUrl, orderingPlaybackIndex, cinemaPlaybackIndex, activeTestId, phase]);
+  }, [mediaVolume, backgroundMusicUrl, backgroundMusicEnabled, test?.mediaUrl, test?.whatNextStage,
+    orderingPlaybackIndex, cinemaPlaybackIndex, activeTestId, phase]);
 
   useEffect(() => {
     if (
@@ -588,11 +593,17 @@ export default function TvPage() {
   const cinemaTest = isCinemaTest(test?.mechanicTitle || "");
   const cinemaClip = phase === "test" && cinemaTest ? test?.cinemaItems[cinemaPlaybackIndex] : undefined;
   const playingClip = orderingClip || cinemaClip;
+  const orderingMosaic = phase === "test" && orderingTest && !playingClip;
   const altoElLapizTest =
     test?.isAltoElLapiz === true || isAltoElLapizTest(test?.mechanicTitle || "");
   const laListaTest = test?.isLaLista === true || isLaListaTest(test?.mechanicTitle || "");
   const whatNextTest =
     test?.isWhatNext === true || isWhatNextTest(test?.mechanicTitle || "");
+  const whatNextVideo = phase === "test" && whatNextTest && test && test.whatNextStage !== "question"
+    ? test.whatNextStage === "preview"
+      ? { url: test.whatNextPreviewUrl, label: "Fragmento" }
+      : { url: test.mediaUrl, label: "Vídeo completo" }
+    : null;
   const songGuessTest = isSongGuessTest(test?.mechanicTitle || "", test?.mechanicId);
   const alPieDeLaLetraTest = test?.isAlPieDeLaLetra === true;
   const milOjosTest = test?.isMilOjos === true;
@@ -670,6 +681,10 @@ export default function TvPage() {
           ? test?.logoSolutionImageUrl
           : ""
       : test?.mediaUrl;
+  const phaseMediaIsImage = imageGuess || test?.mediaType.startsWith("image/");
+  const phaseMediaIsAudio = test?.mediaType.startsWith("audio/");
+  const phaseVideoUrl = !phaseMediaIsImage && !phaseMediaIsAudio ? phaseMediaUrl : "";
+  const videoPhase = status === "live" && Boolean(playingClip || whatNextVideo || phaseVideoUrl);
   const largeQuestionImage = phase === "test" && Boolean(phaseMediaUrl) && test?.mediaType.startsWith("image/") && isCommonSenseTest(test.mechanicTitle);
   const phaseMediaName = orderingTest || whatNextTest
     ? ""
@@ -813,7 +828,9 @@ export default function TvPage() {
       data-contest-motion={animationsEnabled ? "on" : "off"}
       data-layout={activeLayout}
       data-tv-round={roundScreen ? phase : undefined}
-      className={`relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden text-center ${roundScreen ? "gap-3 px-4 py-3 md:px-8" : "px-8 py-12"}`}
+      className={`relative flex min-h-dvh w-full flex-col items-center text-center ${videoPhase
+        ? "h-dvh gap-2 overflow-auto px-3 py-2 md:px-4 md:py-3"
+        : `justify-center overflow-hidden ${roundScreen ? "gap-3 px-4 py-3 md:px-8" : "px-8 py-12"}`}`}
       style={{ ...lookColors(design), ...motionTiming(ambience), backgroundColor: stageBackground, color: mainTextColor,
         backgroundImage: presentationBackgroundImage(activePresentation), backgroundSize: "cover", backgroundPosition: "center" }}
     >
@@ -825,7 +842,7 @@ export default function TvPage() {
       )}
       {status === "live" && intermission && <IntermissionPresentation animate={animationsEnabled} />}
       {roundScreen && (progressBadge || responseStatus || scoreboard) ? (
-        <div className="flex w-full max-w-screen-2xl flex-wrap items-start gap-2">
+        <div className="flex w-full max-w-screen-2xl shrink-0 flex-wrap items-start gap-2">
           {progressBadge}{responseStatus}{scoreboard}
         </div>
       ) : <>{progressBadge}{scoreboard}</>}
@@ -903,11 +920,12 @@ export default function TvPage() {
       )}
 
       {status === "live" && test && (
-        <div className={`relative w-full ${roundScreen ? "my-auto" : ""} ${playingClip ? "" : laUnionBoard || laUnionAnswers ? "max-w-6xl" : "max-w-5xl"}`}>
+        <div className={`relative w-full ${videoPhase
+          ? "flex min-h-0 flex-1 flex-col"
+          : `${roundScreen ? "my-auto " : ""}${orderingMosaic ? "max-w-screen-2xl" : laUnionBoard || laUnionAnswers ? "max-w-6xl" : "max-w-5xl"}`}`}>
           {backgroundMusicUrl && backgroundMusicEnabled && !motherEyesIntroduction && (
-            <div className={`mx-auto flex max-w-md items-center gap-3 rounded-xl px-4 text-left backdrop-blur ${
-              playingClip ? "fixed inset-x-4 bottom-1 z-10 py-1" : "mb-3 py-1"
-            }`} style={{ backgroundColor: softPanelColor }}>
+            <div className={`mx-auto flex max-w-md shrink-0 items-center gap-3 rounded-xl px-4 text-left backdrop-blur ${videoPhase ? "mb-2 w-full" : "mb-3 py-1"}`}
+              style={{ backgroundColor: softPanelColor }}>
               <span className="text-xl" aria-hidden="true">🎵</span>
               <audio
                 ref={backgroundMusicRef}
@@ -916,12 +934,12 @@ export default function TvPage() {
                 controls
                 muted={mediaMuted}
                 src={backgroundMusicUrl}
-                className="min-w-0 flex-1"
+                className={`min-w-0 flex-1 ${videoPhase ? "h-8" : ""}`}
               />
             </div>
           )}
           {playingClip ? (
-            <div className="relative mx-auto aspect-video w-full max-w-[calc(80dvh*16/9)] overflow-hidden rounded-xl bg-black shadow-2xl">
+            <div className="tv-featured-video">
               <h1 className="sr-only">{test.name}</h1>
               {playingClip.mediaUrl ? (
                 <video
@@ -933,26 +951,25 @@ export default function TvPage() {
                   playsInline
                   muted={mediaMuted}
                   aria-label={`Fragmento de vídeo ${playingClip.letter}`}
-                  className="size-full object-contain"
                 />
               ) : (
-                <p className="grid size-full place-items-center px-4 text-xl font-bold text-white">
+                <p className="absolute inset-0 grid place-items-center px-4 text-xl font-bold text-white">
                   Falta configurar el vídeo {playingClip.letter}
                 </p>
               )}
-              <p className="pointer-events-none absolute top-3 left-3 rounded-lg bg-black/80 px-3 py-1.5 text-sm font-bold text-white md:text-lg">
+              <p className={videoLabelClass}>
                 Fragmento {playingClip.letter} · {cinemaClip ? cinemaPlaybackIndex + 1 : orderingPlaybackIndex + 1} de {cinemaClip ? CINEMA_LETTERS.length : test.orderingItems.length}
               </p>
               {answerTimer}
             </div>
           ) : (
-          <div key={activeTestId + "/" + phase} className={`${phaseTransitionClass} ${roundScreen ? "tv-round-content" : ""}`}>
+          <div key={activeTestId + "/" + phase} className={`${phaseTransitionClass} ${videoPhase ? "tv-video-content" : roundScreen ? "tv-round-content" : ""}`}>
           {roundScreen ? (
             <header className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
               {!(isMobilePilot && phase === "test") && (
                 <div className="min-w-0">
                   {phase !== "test" && <p className="text-xs font-black uppercase tracking-widest">{phaseLabel}</p>}
-                  <h1 className="text-[clamp(1.75rem,4vw,3.75rem)] leading-tight font-black wrap-anywhere">{test.name}</h1>
+                  <h1 className={`leading-tight font-black wrap-anywhere ${videoPhase ? "text-[clamp(1.25rem,2.4vw,2.5rem)]" : "text-[clamp(1.75rem,4vw,3.75rem)]"}`}>{test.name}</h1>
                 </div>
               )}
               {answerTimer}
@@ -1017,8 +1034,16 @@ export default function TvPage() {
           {pasitoRound && phase === "test" && (
             <p className="text-sm font-black uppercase tracking-widest">Pista {test.clueIndex + 1}</p>
           )}
-          {pasitoRound && phase === "solution" && test.pasitoWinner && (
-            <p className="text-xl font-black md:text-3xl">{test.pasitoWinner.name} acertó en la pista {test.clueIndex + 1}</p>
+          {pasitoRound && phase === "solution" && test.pasitoWinners.length > 0 && (
+            <section className="mx-auto max-w-5xl">
+              <h2 className="text-xl font-black md:text-3xl">Aciertos en la pista {test.clueIndex + 1}</h2>
+              <ul className="mt-3 flex flex-wrap justify-center gap-2">
+                {test.pasitoWinners.map(({ answerId, name }) => (
+                  <li key={answerId} className="rounded-full px-4 py-2 text-lg font-black wrap-anywhere md:text-2xl"
+                    style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>{name}</li>
+                ))}
+              </ul>
+            </section>
           )}
           {performanceRound && phase === "test" && (
             <section className="mx-auto mt-6 max-w-4xl space-y-3 rounded-[2rem] p-5" style={panelStyle}>
@@ -1096,44 +1121,34 @@ export default function TvPage() {
               </div>
             </div>
           )}
-          {phase === "test" && whatNextTest && (
-            <div className="mx-auto mt-8 w-full max-w-6xl">
-              {test.whatNextStage === "question" ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {WHAT_NEXT_OPTIONS.map((option) => (
-                    <article
-                      key={option}
-                      className="rounded-2xl p-5 text-left text-xl font-black md:p-7 md:text-3xl"
-                      style={panelStyle}
-                    >
-                      <span className="mr-3 inline-flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-[#173F32]" style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
-                        {option}
-                      </span>
-                      {whatNextOptions[option]}
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-[2rem] p-5 md:p-8" style={panelStyle}>
-                  <p className="mb-4 text-lg font-black md:text-2xl">
-                    {test.whatNextStage === "preview" ? "Fragmento" : "Vídeo completo"}
-                  </p>
-                  <video
-                    key={`${activeTestId}-${test.whatNextStage}`}
-                    ref={(element) => { mediaRef.current = element; }}
-                    src={test.whatNextStage === "preview" ? test.whatNextPreviewUrl : test.mediaUrl}
-                    autoPlay
-                    controls
-                    playsInline
-                    muted={mediaMuted}
-                    className="mx-auto max-h-[57dvh] w-full rounded-2xl bg-black object-contain"
-                  />
-                </div>
-              )}
+          {whatNextVideo ? (
+            <div className="tv-featured-video">
+              <video
+                key={`${activeTestId}-${test.whatNextStage}`}
+                ref={(element) => { mediaRef.current = element; }}
+                src={whatNextVideo.url || undefined}
+                autoPlay
+                controls
+                playsInline
+                muted={mediaMuted}
+                aria-label={whatNextVideo.label}
+              />
+              <p className={videoLabelClass}>{whatNextVideo.label}</p>
+            </div>
+          ) : phase === "test" && whatNextTest && (
+            <div className="mx-auto mt-8 grid w-full max-w-6xl gap-4 sm:grid-cols-2">
+              {WHAT_NEXT_OPTIONS.map((option) => (
+                <article key={option} className="rounded-2xl p-5 text-left text-xl font-black md:p-7 md:text-3xl" style={panelStyle}>
+                  <span className="mr-3 inline-flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-[#173F32]" style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
+                    {option}
+                  </span>
+                  {whatNextOptions[option]}
+                </article>
+              ))}
             </div>
           )}
-          {phase === "test" && orderingTest && (
-              <div className="mx-auto mt-8 w-full max-w-6xl">
+          {orderingMosaic && (
+              <div className="mx-auto mt-8 w-full">
                 <p className="mb-4 text-base font-bold md:text-xl" style={{ opacity: .8 }}>
                   Ya están todos. Recordad los fragmentos y ordenadlos de más antiguo a más nuevo.
                 </p>
@@ -1161,10 +1176,10 @@ export default function TvPage() {
                           loop
                           playsInline
                           aria-label={`Fragmento de vídeo ${item.letter}`}
-                          className="aspect-video w-full rounded-xl object-cover"
+                          className="aspect-[4/3] w-full rounded-xl bg-black object-contain"
                         />
                       ) : (
-                        <div className="flex aspect-video items-center justify-center rounded-xl bg-black/10 px-2 text-center text-xs">
+                        <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-black/10 px-2 text-center text-xs">
                           Falta configurar este vídeo
                         </div>
                       )}
@@ -1174,14 +1189,19 @@ export default function TvPage() {
               </div>
           )}
           {phaseMediaUrl && phaseContent && phase === "test" && (
-            <p className="mx-auto max-w-4xl text-lg font-black whitespace-pre-wrap wrap-anywhere md:text-2xl">{phaseContent}</p>
+            <p className={`mx-auto max-w-4xl font-black whitespace-pre-wrap wrap-anywhere ${videoPhase ? "text-base md:text-lg" : "text-lg md:text-2xl"}`}>{phaseContent}</p>
           )}
-          {phaseMediaUrl && (
+          {phaseVideoUrl ? (
+            <div className="tv-featured-video">
+              <video ref={(element) => { mediaRef.current = element; }} controls playsInline autoPlay={test.mechanicId === "hidden_ad"}
+                src={phaseVideoUrl} muted={mediaMuted} aria-label={phaseMediaName || "Vídeo de la prueba"} />
+            </div>
+          ) : phaseMediaUrl && (
             <div className={`mx-auto mt-8 overflow-hidden rounded-[2rem] p-3 shadow-2xl ${largeQuestionImage ? "w-fit max-w-full" : "max-w-4xl"}`} style={{ ...panelStyle, ...(silhouetteRound && phase === "test" && test.clueIndex === 0 ? { backgroundColor: design.accentColor } : {}) }}>
-              {imageGuess || test.mediaType.startsWith("image/") ? (
+              {phaseMediaIsImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={phaseMediaUrl} alt={phaseMediaName || (phase === "solution" ? "Imagen de la solución" : "Imagen por descubrir")} className={`mx-auto w-auto max-w-full rounded-2xl object-contain ${largeQuestionImage ? "max-h-[60dvh]" : "max-h-[42vh]"}`} />
-              ) : test.mediaType.startsWith("audio/") ? (
+              ) : (
                     <audio
                       ref={(element) => { mediaRef.current = element; }}
                       controls
@@ -1194,12 +1214,24 @@ export default function TvPage() {
                       src={phaseMediaUrl}
                       muted={mediaMuted}
                     />
-              ) : (
-                <video ref={(element) => { mediaRef.current = element; }} controls playsInline autoPlay={test.mechanicId === "hidden_ad"} className="mx-auto max-h-[42vh] max-w-full rounded-2xl" src={phaseMediaUrl} muted={mediaMuted} />
               )}
             </div>
           )}
-          {isMobilePilot && phase === "test" ? (
+          {pasitoRound && phase === "answers" && test.pasitoReplies ? (
+            <section className="mx-auto grid max-w-6xl gap-3">
+              <h2 className="text-xl font-black md:text-3xl">Respuestas de la pista {test.clueIndex + 1}</h2>
+              <ul className="grid gap-3 text-left sm:grid-cols-2 lg:grid-cols-3">
+                {test.pasitoReplies.map(({ ownerId, name, value, pass }) => (
+                  <li key={ownerId} className="min-w-0 px-4 py-3" style={panelStyle}>
+                    <p className="text-base font-black wrap-anywhere md:text-xl">{name}</p>
+                    <p className="mt-1 text-lg font-bold wrap-anywhere md:text-2xl">
+                      {pass ? "Pasó la pista" : value || "Sin respuesta"}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : isMobilePilot && phase === "test" ? (
             <div className={`relative isolate mx-auto mt-10 max-w-3xl overflow-hidden rounded-[2rem] px-8 py-8`} style={panelStyle}>
               <Image
                 aria-hidden="true"
@@ -1369,13 +1401,13 @@ export default function TvPage() {
               )}
             </div>
           ) : phase === "test" && milOjosTest ? (
-            <div className={`mx-auto mt-8 grid max-w-4xl gap-4 text-left md:grid-cols-2`}>
+            <div className={`mx-auto mt-8 grid text-left md:grid-cols-2 ${videoPhase ? "max-w-5xl gap-3" : "max-w-4xl gap-4"}`}>
               {([milOjosQuestions.first, milOjosQuestions.second] as const).map((question, index) => (
-                <article key={index} className="rounded-2xl bg-black/10 p-5">
+                <article key={index} className={`rounded-2xl bg-black/10 ${videoPhase ? "px-4 py-2" : "p-5"}`}>
                   <p className="text-sm font-black uppercase tracking-wider" style={{ color: panelHighlight }}>
                     Pregunta {index + 1}
                   </p>
-                  <p className="mt-2 text-xl font-black md:text-2xl">{question}</p>
+                  <p className={`font-black ${videoPhase ? "text-base md:text-xl" : "mt-2 text-xl md:text-2xl"}`}>{question}</p>
                 </article>
               ))}
             </div>
@@ -1558,7 +1590,7 @@ export default function TvPage() {
               </article>
             </div>
           ) : phaseContent && !titleOnlyIntroduction && !(phase === "test" && (phaseMediaUrl || cinemaTest)) ? (
-            <div key={phase} className={`mx-auto mt-12 max-w-4xl px-8 py-12 text-3xl font-black md:text-5xl`} style={panelStyle}>
+            <div key={phase} className={`mx-auto max-w-4xl font-black ${videoPhase ? "px-4 py-2 text-lg md:text-xl" : "mt-12 px-8 py-12 text-3xl md:text-5xl"}`} style={panelStyle}>
               {phaseContent}
             </div>
           ) : null}
