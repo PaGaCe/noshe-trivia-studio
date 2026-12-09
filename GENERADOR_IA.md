@@ -16,7 +16,7 @@ El catálogo de Studio contiene 37 pruebas y una piloto móvil. `src/lib/domain.
 
 El registro `originalCatalog` toma los nombres y los identificadores directamente de las 37 entradas de `initialTests`, aplicando `readTestMechanicId` para las plantillas antiguas sin identificador explícito. Para guardar una prueba manual, Studio usa el tipo `Test` de `src/components/studio/types.ts` y escribe sus campos en `contests/{id}/tests/{id}`. `TestDocument` describe otro modelo y no representa por sí solo todos los campos del editor, como `mediaUrl`, `logoMysteryImageUrl`, `whatNextPreviewUrl` y `orderingItems`.
 
-Según la aclaración del autor, «¿Cómo decIA?» reproduce aproximadamente un minuto de una canción existente reinterpretada con un estilo diferente, hasta el estribillo. La obtención de la letra y la producción del fragmento requieren derechos y un servicio autorizado. Siguen por concretar la respuesta que se pide a los equipos, la puntuación y la revelación exacta.
+Según la aclaración del autor, «¿Cómo decIA?» reproduce aproximadamente un minuto de una canción existente reinterpretada con un estilo diferente, hasta el estribillo. Los equipos deben identificar el nombre de la canción original. La ficha de Studio fija un punto por esta prueba. La obtención de la letra y la producción del fragmento requieren derechos y un servicio autorizado. El detalle de la revelación visual sigue por concretar.
 
 | Identificadores reales | Implementación en el generador |
 | --- | --- |

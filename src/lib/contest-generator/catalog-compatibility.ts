@@ -15,6 +15,10 @@ export const originalCatalog = initialTests.map(test => {
     name: test.name,
     mechanicTitle,
     mechanicId: readTestMechanicId(test.mechanicId, mechanicTitle),
+    points: test.points,
+    duration: test.duration,
+    participationMode: test.participationMode,
+    type: test.type,
   };
 });
 
