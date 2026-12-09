@@ -286,9 +286,9 @@ export function TestEditorView({
   onDiscard,
 }: TestEditorViewProps) {
   const [presentationReplay, setPresentationReplay] = useState(0);
-  const [generatingUnion, setGeneratingUnion] = useState(false);
-  const [unionDifficulty, setUnionDifficulty] = useState<"easy" | "medium" | "hard">("medium");
-  const [unionMessage, setUnionMessage] = useState("");
+  const [generatingCatalog, setGeneratingCatalog] = useState(false);
+  const [catalogDifficulty, setCatalogDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  const [catalogMessage, setCatalogMessage] = useState("");
   const mechanicTitle = selectedTest ? readMechanicTitle(selectedTest.mechanicTitle, selectedTest.name, selectedTest.libraryId) : editingTestName;
   const previewBackground = presentationBackdrop(presentationContestColor, editingPresentation);
   const previewInk = editingPresentation.backgroundImageUrl ? "#FFFFFF" : contrastInk(previewBackground);
@@ -298,6 +298,7 @@ export function TestEditorView({
   const laPeruanada = isLaPeruanadaTest(mechanicTitle);
   const laLista = isLaListaTest(mechanicTitle);
   const laUnion = isLaUnionTest(mechanicTitle, editingTestMechanicId);
+  const catalogLibraryId = laUnion ? 19 : mechanicTitle === "La vuelta al cole" && editingTestMechanicId === "number" ? 27 : null;
   const pasitoAPasito = isPasitoAPasitoTest(mechanicTitle);
   const mapRound = editingTestMechanicId === "geo_pin";
   const advertRound = editingTestMechanicId === "hidden_ad";
@@ -332,24 +333,24 @@ export function TestEditorView({
   const milOjosSolutions = readMilOjosSolutions(editingTestSolution);
   const laUnionPairs = readLaUnionPairs(editingTestSolution);
   const laUnionLabels = readLaUnionLabels(editingTestContent);
-  async function fillLaUnion() {
-    if (!user || user.isAnonymous || generatingUnion) return;
-    if ((editingTestSolution.trim() || editingTestContent.trim().startsWith("{"))
-      && !window.confirm("¿Sustituir las opciones y parejas actuales de La unión?")) return;
-    setGeneratingUnion(true);
-    setUnionMessage("");
+  async function fillCatalogTest() {
+    if (!user || user.isAnonymous || generatingCatalog || catalogLibraryId === null) return;
+    if ((editingTestSolution.trim() || (editingTestContent.trim() && editingTestContent !== selectedTest?.content))
+      && !window.confirm("¿Sustituir el contenido y la solución actuales de esta prueba?")) return;
+    setGeneratingCatalog(true);
+    setCatalogMessage("");
     try {
       const generated = await contestRequest<{ content: string; solution: string }>(
         user, "/api/generador/plantilla",
-        { libraryId: 19, difficulty: unionDifficulty, seed: crypto.randomUUID() },
+        { libraryId: catalogLibraryId, difficulty: catalogDifficulty, seed: crypto.randomUUID() },
       );
       onEditingTestContentChange(generated.content);
       onEditingTestSolutionChange(generated.solution);
-      setUnionMessage("Opciones y parejas preparadas. Revísalas y guarda la prueba cuando estén listas.");
+      setCatalogMessage("Contenido y solución preparados. Revísalos y guarda la prueba cuando estén listos.");
     } catch (error) {
-      setUnionMessage(error instanceof Error ? error.message : "No se pudo preparar la prueba.");
+      setCatalogMessage(error instanceof Error ? error.message : "No se pudo preparar la prueba.");
     } finally {
-      setGeneratingUnion(false);
+      setGeneratingCatalog(false);
     }
   }
   const geoGuessrAnswers = readGeoGuessrAnswers(editingTestSolution);
@@ -643,6 +644,22 @@ export function TestEditorView({
 
       {testTab === "Contenido" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
+          {catalogLibraryId !== null && <div className="space-y-2 rounded-xl bg-[#DCE9DF] p-4 text-sm text-[#37664B]">
+            <div className="flex flex-wrap items-center gap-3">
+              <label>Dificultad
+                <select className="ml-2 rounded-lg border border-[#173F32]/20 bg-white px-2 py-1" value={catalogDifficulty}
+                  onChange={event => setCatalogDifficulty(event.target.value as typeof catalogDifficulty)}>
+                  <option value="easy">Fácil</option><option value="medium">Media</option><option value="hard">Difícil</option>
+                </select>
+              </label>
+              <button type="button" disabled={!user || user.isAnonymous || generatingCatalog || saving}
+                onClick={() => void fillCatalogTest()}
+                className="rounded-lg bg-[#173F32] px-3 py-2 font-bold text-white disabled:opacity-50">
+                {generatingCatalog ? "Preparando…" : "Generar contenido"}
+              </button>
+            </div>
+            {catalogMessage && <p role="status">{catalogMessage}</p>}
+          </div>}
           <div>
             {!advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !commonSense && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
               {movieEmoji
@@ -781,23 +798,9 @@ export function TestEditorView({
               <PasitoCluesEditor content={editingTestContent} onChange={onEditingTestContentChange}
                 mediaAssets={mediaAssets} onUploadMedia={onUploadMedia} uploadingMedia={uploadingMedia} />
             ) : laUnion ? (
-              <div className="space-y-3 rounded-xl bg-[#DCE9DF] p-4 text-sm leading-relaxed text-[#37664B]">
-                <p>En el móvil, arrastra cada número a la fila de la letra elegida.</p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label>Dificultad
-                    <select className="ml-2 rounded-lg border border-[#173F32]/20 bg-white px-2 py-1" value={unionDifficulty}
-                      onChange={event => setUnionDifficulty(event.target.value as typeof unionDifficulty)}>
-                      <option value="easy">Fácil</option><option value="medium">Media</option><option value="hard">Difícil</option>
-                    </select>
-                  </label>
-                  <button type="button" disabled={!user || user.isAnonymous || generatingUnion || saving}
-                    onClick={() => void fillLaUnion()}
-                    className="rounded-lg bg-[#173F32] px-3 py-2 font-bold text-white disabled:opacity-50">
-                    {generatingUnion ? "Preparando…" : "Generar opciones y parejas"}
-                  </button>
-                </div>
-                {unionMessage && <p role="status">{unionMessage}</p>}
-              </div>
+              <p className="rounded-xl bg-[#DCE9DF] p-4 text-sm leading-relaxed text-[#37664B]">
+                En el móvil, arrastra cada número a la fila de la letra elegida.
+              </p>
             ) : laLista ? (
               <>
                 <p className="mb-3 text-xs text-[#829487]">

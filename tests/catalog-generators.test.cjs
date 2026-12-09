@@ -43,6 +43,23 @@ test("La unión generada conserva los datos de su plantilla de Studio", () => {
   }
 });
 
+test("La vuelta al cole genera un problema de respuesta exacta", () => {
+  const template = initialTests.find(test => test.id === 27);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(27, "prueba-ficticia-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.equal(generated.mechanicId, "number");
+    assert.equal(generated.duration, "2.5");
+    assert.equal(generated.points, 1);
+    assert.equal(roundContentError({
+      mechanicId: "number", content: generated.content, solution: generated.solution,
+      mediaUrl: "", mediaType: "",
+    }), "");
+    assert.ok(Number.isInteger(Number(generated.solution)));
+  }
+});
+
 test("rechaza pruebas sin generador registrado", () => {
   assert.throws(() => generateCatalogTest(999, "ficticio", "easy"));
   assert.throws(() => generateCatalogTest(6, "ficticio", "easy"));
