@@ -14,6 +14,10 @@ Studio guarda cada concurso manual en `contests/{id}` y sus pruebas en `tests`. 
 
 El catálogo de Studio contiene 37 pruebas y una piloto móvil. `src/lib/domain.ts` define 20 identificadores de mecánica. Algunas pruebas del catálogo seleccionan su esquema con el nombre o la referencia de biblioteca y comparten identificador. `rounds.ts` y `advanced-rounds.ts` validan y proyectan las mecánicas con comportamiento propio. El almacenamiento multimedia existente se centraliza en `studio-media.ts`.
 
+El registro `originalCatalog` toma los nombres y los identificadores directamente de las 37 entradas de `initialTests`, aplicando `readTestMechanicId` para las plantillas antiguas sin identificador explícito. Para guardar una prueba manual, Studio usa el tipo `Test` de `src/components/studio/types.ts` y escribe sus campos en `contests/{id}/tests/{id}`. `TestDocument` describe otro modelo y no representa por sí solo todos los campos del editor, como `mediaUrl`, `logoMysteryImageUrl`, `whatNextPreviewUrl` y `orderingItems`.
+
+Según la aclaración del autor, «¿Cómo decIA?» reproduce aproximadamente un minuto de una canción existente reinterpretada con un estilo diferente, hasta el estribillo. La obtención de la letra y la producción del fragmento requieren derechos y un servicio autorizado. Siguen por concretar la respuesta que se pide a los equipos, la puntuación y la revelación exacta.
+
 | Identificadores reales | Implementación en el generador |
 | --- | --- |
 | `multiple_choice`, `number` | Operaciones verificables y preguntas de cuatro opciones. La variante de cuatro opciones admite imágenes y secuencias originales de tonos o formas. |
