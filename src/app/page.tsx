@@ -1785,6 +1785,7 @@ export default function HomePage() {
               />
             ) : activeSection === "Editor de prueba" ? (
               <TestEditorView
+                user={authUser}
                 key={selectedTest?.id}
                 selectedTest={selectedTest}
                 testNumber={selectedTestIndex + 1}

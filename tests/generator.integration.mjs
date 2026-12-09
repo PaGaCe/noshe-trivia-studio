@@ -44,6 +44,21 @@ const settings = {
   provider: "local", requestLimit: 2, voice: false, personality: "Gamberra", rate: 1, volume: 0.85, voiceName: "", subtitles: true,
 };
 
+test("La unión rellena los campos originales desde Studio", async () => {
+  const [owner, anonymous] = await Promise.all([login(randomUUID() + "@example.test"), login()]);
+  const path = "/api/generador/plantilla";
+  const body = { libraryId: 19, difficulty: "medium", seed: randomUUID() };
+  await request(path, anonymous, body, 403);
+  await request(path, owner, { ...body, libraryId: 999 }, 400);
+  const generated = await request(path, owner, body);
+  assert.deepEqual(Object.keys(generated).sort(), ["content", "solution"]);
+  const labels = JSON.parse(generated.content);
+  const pairs = JSON.parse(generated.solution);
+  assert.deepEqual(Object.keys(labels.letters), ["A", "B", "C", "D", "E"]);
+  assert.deepEqual(Object.keys(labels.numbers), ["1", "2", "3", "4", "5"]);
+  assert.equal(new Set(Object.values(pairs)).size, 5);
+});
+
 test("rechaza mecánicas desconocidas y generación incompatible con Studio", async () => {
   const owner = await login(randomUUID() + "@example.test");
   await request(generator, owner, {

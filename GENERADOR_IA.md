@@ -10,6 +10,8 @@ La ampliación requiere registrar cada prueba original por su identificador y no
 
 «La unión» tiene ahora un generador específico asociado a la entrada 19 del catálogo. Produce los campos del tipo `Test` que usa el editor, con cinco textos en cada columna y una correspondencia completa. Comprueba los datos con los lectores y validadores existentes para La unión. La prueba automatizada cubre los tres niveles de dificultad y el rechazo de entradas sin generador. Falta conectar la creación de concursos de 30 pruebas al esquema de Studio y verificar la partida completa con Host, TV y móviles antes de activar la generación.
 
+En el editor de «La unión», la pestaña **Contenido** permite elegir dificultad y generar las diez opciones con sus cinco parejas. El resultado rellena los controles existentes y queda pendiente de revisión y guardado por el usuario. La ruta autenticada `/api/generador/plantilla` admite únicamente la entrada 19 y devuelve solo el contenido y la solución de esa plantilla.
+
 ## Inventario y reutilización
 
 Studio guarda cada concurso manual en `contests/{id}` y sus pruebas en `tests`. El presentador publica la fase activa en `sessions/{id}`; TV y móvil escuchan ese documento. La modalidad puede ser oral, individual o por equipos. El presentador controla los puntos en el flujo manual. El Laboratorio IA genera borradores para revisión en una ruta independiente.

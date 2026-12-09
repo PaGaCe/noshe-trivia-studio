@@ -12,6 +12,8 @@ import { SilhouetteEditor } from "./SilhouetteEditor";
 import { MediaField } from "./MediaField";
 import { PasitoCluesEditor } from "./PasitoCluesEditor";
 import { useState } from "react";
+import type { User } from "firebase/auth";
+import { contestRequest } from "@/lib/contest-generator/client";
 import type { PresentationSettings } from "@/lib/domain";
 import {
   ALTO_EL_LAPIZ_LETTERS,
@@ -77,6 +79,7 @@ import type {
 import type { MediaAsset, Test, TestParticipationMode, UploadMedia } from "./types";
 
 type TestEditorViewProps = {
+  user: User | null;
   selectedTest?: Test;
   testNumber: number;
   saving: boolean;
@@ -231,6 +234,7 @@ function PriceProductsEditor({
 }
 
 export function TestEditorView({
+  user,
   selectedTest,
   testNumber,
   saving,
@@ -282,6 +286,9 @@ export function TestEditorView({
   onDiscard,
 }: TestEditorViewProps) {
   const [presentationReplay, setPresentationReplay] = useState(0);
+  const [generatingUnion, setGeneratingUnion] = useState(false);
+  const [unionDifficulty, setUnionDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  const [unionMessage, setUnionMessage] = useState("");
   const mechanicTitle = selectedTest ? readMechanicTitle(selectedTest.mechanicTitle, selectedTest.name, selectedTest.libraryId) : editingTestName;
   const previewBackground = presentationBackdrop(presentationContestColor, editingPresentation);
   const previewInk = editingPresentation.backgroundImageUrl ? "#FFFFFF" : contrastInk(previewBackground);
@@ -325,6 +332,26 @@ export function TestEditorView({
   const milOjosSolutions = readMilOjosSolutions(editingTestSolution);
   const laUnionPairs = readLaUnionPairs(editingTestSolution);
   const laUnionLabels = readLaUnionLabels(editingTestContent);
+  async function fillLaUnion() {
+    if (!user || user.isAnonymous || generatingUnion) return;
+    if ((editingTestSolution.trim() || editingTestContent.trim().startsWith("{"))
+      && !window.confirm("¿Sustituir las opciones y parejas actuales de La unión?")) return;
+    setGeneratingUnion(true);
+    setUnionMessage("");
+    try {
+      const generated = await contestRequest<{ content: string; solution: string }>(
+        user, "/api/generador/plantilla",
+        { libraryId: 19, difficulty: unionDifficulty, seed: crypto.randomUUID() },
+      );
+      onEditingTestContentChange(generated.content);
+      onEditingTestSolutionChange(generated.solution);
+      setUnionMessage("Opciones y parejas preparadas. Revísalas y guarda la prueba cuando estén listas.");
+    } catch (error) {
+      setUnionMessage(error instanceof Error ? error.message : "No se pudo preparar la prueba.");
+    } finally {
+      setGeneratingUnion(false);
+    }
+  }
   const geoGuessrAnswers = readGeoGuessrAnswers(editingTestSolution);
   const priceProducts = readPriceProducts(editingTestContent);
   const priceTotal = priceProductsTotal(priceProducts);
@@ -754,9 +781,23 @@ export function TestEditorView({
               <PasitoCluesEditor content={editingTestContent} onChange={onEditingTestContentChange}
                 mediaAssets={mediaAssets} onUploadMedia={onUploadMedia} uploadingMedia={uploadingMedia} />
             ) : laUnion ? (
-              <p className="rounded-xl bg-[#DCE9DF] p-4 text-sm leading-relaxed text-[#37664B]">
-                En el móvil, arrastra cada número a la fila de la letra elegida.
-              </p>
+              <div className="space-y-3 rounded-xl bg-[#DCE9DF] p-4 text-sm leading-relaxed text-[#37664B]">
+                <p>En el móvil, arrastra cada número a la fila de la letra elegida.</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label>Dificultad
+                    <select className="ml-2 rounded-lg border border-[#173F32]/20 bg-white px-2 py-1" value={unionDifficulty}
+                      onChange={event => setUnionDifficulty(event.target.value as typeof unionDifficulty)}>
+                      <option value="easy">Fácil</option><option value="medium">Media</option><option value="hard">Difícil</option>
+                    </select>
+                  </label>
+                  <button type="button" disabled={!user || user.isAnonymous || generatingUnion || saving}
+                    onClick={() => void fillLaUnion()}
+                    className="rounded-lg bg-[#173F32] px-3 py-2 font-bold text-white disabled:opacity-50">
+                    {generatingUnion ? "Preparando…" : "Generar opciones y parejas"}
+                  </button>
+                </div>
+                {unionMessage && <p role="status">{unionMessage}</p>}
+              </div>
             ) : laLista ? (
               <>
                 <p className="mb-3 text-xs text-[#829487]">
