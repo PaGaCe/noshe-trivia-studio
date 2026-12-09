@@ -1,12 +1,13 @@
 import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
-import { MapPin, RotateCcw } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { CODE_ATTEMPTS, readConnectionBoard, readMapPoint, writeMapPoint, type AdvancedState, type MapPoint } from "@/lib/advanced-rounds";
 import type { TestMechanicId } from "@/lib/domain";
 import { db } from "@/lib/firebase";
 import { TriviaMap } from "./TriviaMap";
 import { AuctionTurnPlayer } from "./AuctionTurn";
 import { CodeClueList } from "./CodeClueList";
+import { ConnectionGrouping } from "./ConnectionBoard";
 
 const button = "rounded-xl bg-[var(--look-primary,#173F32)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary,white)] disabled:opacity-40";
 
@@ -18,8 +19,6 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
   const [ready, setReady] = useState(false);
   const [answer, setAnswer] = useState("");
   const [point, setPoint] = useState<MapPoint | null>(null);
-  const [selected, setSelected] = useState<number[]>([]);
-  const [groups, setGroups] = useState<number[][]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const code = kind === "secret_code";
@@ -46,15 +45,10 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
     }, () => setError("No se pudieron cargar las respuestas."));
   }, [active, canAnswer, individual, kind, responseId, sessionId, testId]);
 
-  function select(index: number) {
-    setSelected((previous) => previous.includes(index) ? previous.filter((item) => item !== index) : previous.length < 4 ? [...previous, index] : previous);
-  }
-
   async function send(event: React.FormEvent) {
     event.preventDefault();
     if (disabled) return;
-    const value = map && point ? writeMapPoint(point) : connections && groups.length === 4
-      ? groups.map((group) => group.map((index) => index.toString(16)).join("")).join("-") : answer.trim();
+    const value = map && point ? writeMapPoint(point) : answer.trim();
     if (!value || (code && !/^\d{4}$/.test(value))) return;
     setBusy(true);
     setError("");
@@ -101,21 +95,7 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
       <p className="text-sm font-bold">Mira la foto en la TV. Acerca el mapa y marca el lugar.</p>
       <TriviaMap value={finalPoint ?? point} onPick={disabled ? undefined : setPoint} className="h-[min(50vh,420px)]" />
     </>}
-    {connections && <>
-      <p className="text-sm font-bold">Selecciona cuatro palabras que tengan algo en común y forma un grupo.</p>
-      <div className="grid grid-cols-4 gap-1.5">
-        {board.map((word, index) => {
-          const grouped = groups.findIndex((group) => group.includes(index));
-          const picked = selected.includes(index);
-          return <button type="button" key={word} aria-pressed={picked} disabled={disabled || grouped >= 0} onClick={() => select(index)}
-            className={"min-h-12 break-words rounded-lg border px-1 py-2 text-xs font-black " + (grouped >= 0 ? ["bg-[#E8BE50]", "bg-[#B9D2AC]", "bg-[#BFD9E9]", "bg-[#E3CBE1]"][grouped] : picked ? "bg-[#173F32] text-white" : "bg-white")}>{word}</button>;
-        })}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} disabled={disabled || selected.length !== 4} onClick={() => { setGroups([...groups, selected]); setSelected([]); }}>Formar grupo ({groups.length}/4)</button>
-        {groups.length > 0 && <button type="button" aria-label="Deshacer último grupo" className={button} disabled={disabled} onClick={() => { setGroups(groups.slice(0, -1)); setSelected([]); }}><RotateCcw size={16} /></button>}
-      </div>
-    </>}
+    {connections && <ConnectionGrouping board={board} disabled={disabled} buttonClass={button} onChange={setAnswer} />}
     {code && <>
       <CodeClueList content={content} />
       <label className="block text-sm font-bold">Código de cuatro dígitos
@@ -127,7 +107,7 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
       <input disabled={disabled} maxLength={160} value={answer} onChange={(event) => setAnswer(event.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3" />
     </label>}
     {!canAnswer ? <p className="text-sm">El anfitrión de tu equipo envía la respuesta.</p> : active && <>
-      <button type="submit" className={button + " flex w-full items-center justify-center gap-2"} disabled={disabled || (map ? !point : connections ? groups.length !== 4 : code ? answer.length !== 4 : !answer.trim())}>
+      <button type="submit" className={button + " flex w-full items-center justify-center gap-2"} disabled={disabled || (map ? !point : code ? answer.length !== 4 : !answer.trim())}>
         {map && <MapPin size={16} />}{finished ? code ? "Intentos agotados" : "Respuesta enviada" : expired ? "Tiempo terminado" : busy ? "Enviando…" : map ? "Confirmar ubicación" : auction ? "Confirmar puja" : code ? "Probar código" : "Enviar respuesta"}
       </button>
       {code && <p role="status" className="text-center text-xs font-bold">{submitted.length} de {CODE_ATTEMPTS.length} intentos enviados</p>}

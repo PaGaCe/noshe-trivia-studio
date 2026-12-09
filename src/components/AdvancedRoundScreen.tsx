@@ -5,6 +5,7 @@ import type { TestMechanicId } from "@/lib/domain";
 import { TurnCountdown } from "./PerformanceStage";
 import { TriviaMap, type MapMarker } from "./TriviaMap";
 import { CodeClueList } from "./CodeClueList";
+import { ConnectionBoard } from "./ConnectionBoard";
 
 const markerColors = ["#ae3245", "#3b60b1", "#945814", "#087580", "#72409b", "#af496d", "#425c36", "#7d3e2e"];
 
@@ -58,11 +59,7 @@ export function AdvancedRoundScreen({ kind, content, solution, state, reveal, te
       </>}
       {kind === "connections" && <>
         <Puzzle aria-hidden className="mx-auto mb-4 size-8" />
-        {reveal ? <div className="grid gap-3 md:grid-cols-2">
-          {connectionGroups(solution).map(({ label, words }, index) => <div key={label} className={"rounded-2xl p-3 text-[#173F32] " + ["bg-[#E8BE50]", "bg-[#B9D2AC]", "bg-[#BFD9E9]", "bg-[#E3CBE1]"][index]}>
-            <p className="text-lg font-black md:text-2xl">{label}</p><p className="mt-1 text-sm font-bold md:text-lg">{words.join(" · ")}</p>
-          </div>)}
-        </div> : <div className="grid grid-cols-4 gap-1.5 md:gap-3">{readConnectionBoard(content).map((word) => <p key={word} className="grid min-h-12 place-items-center break-all rounded-lg bg-[#E4DFC9] p-1.5 text-xs font-black text-[#173F32] sm:break-words md:min-h-16 md:text-2xl">{word}</p>)}</div>}
+        <ConnectionBoard board={readConnectionBoard(content)} groups={reveal ? connectionGroups(solution) : undefined} />
       </>}
       {kind === "secret_code" && <>
         {reveal ? <UnlockKeyhole aria-hidden className="mx-auto size-9" /> : <LockKeyhole aria-hidden className="mx-auto size-9" />}

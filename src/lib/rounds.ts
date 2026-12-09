@@ -206,6 +206,10 @@ export function roundContentError(test: RoundContent) {
   }
 }
 
+export function silhouettePointsForClue(clueIndex: number) {
+  return clueIndex === 0 ? 2 : 1;
+}
+
 export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: number) {
   if (isAdvancedRound(test.mechanicId)) return projectAdvancedRound(test, phase);
   const reveal = phase === "solution";
@@ -227,7 +231,7 @@ export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: nu
       const images = readSilhouette(test.content);
       return {
         content: "",
-        points: clueIndex === 0 ? 2 : 1,
+        points: silhouettePointsForClue(clueIndex),
         pasitoClueIndex: clueIndex,
         pasitoClueId: String(clueIndex),
         mediaType: "image/webp",

@@ -26,6 +26,8 @@ import {
   writeBatch,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
+import { ContestGeneratorView } from "@/components/studio/ContestGeneratorView";
+import { generatorSection } from "@/lib/contest-generator/model";
 import { AiLabView } from "@/components/studio/AiLabView";
 import { ComingSoonView } from "@/components/studio/ComingSoonView";
 import { ContestEditorView } from "@/components/studio/ContestEditorView";
@@ -1842,6 +1844,8 @@ export default function HomePage() {
                 onDiscard={() => { if (selectedTest && window.confirm("¿Descartar todos los cambios de esta prueba desde la última vez que la guardaste?")) editTest(selectedTest); }}
                 onSave={saveTestAndExit}
               />
+            ) : activeSection === generatorSection ? (
+              <ContestGeneratorView key={authUser?.uid} user={authUser} />
             ) : activeSection === "Laboratorio IA" ? (
               <AiLabView
                 featured={featured}

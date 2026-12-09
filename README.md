@@ -35,6 +35,10 @@ Después de cambiar `firestore.rules`, publícalas desde Firebase Console en **F
 
 Después de cambiar `storage.rules`, publícalas en **Storage → Rules**. La biblioteca limita cada archivo a 50 MB y solo permite imágenes, audios y vídeos del usuario autenticado.
 
+## Generador de concursos IA
+
+Studio permite generar y guardar pruebas verificables en modo sorpresa y jugarlas con TV, QR, móviles y mando autónomo. Consulta [la configuración y el seguimiento por fases](GENERADOR_IA.md).
+
 ## Laboratorio IA
 
 Desde **Laboratorio IA** puedes generar borradores de preguntas indicando tema, mecánica, dificultad y cantidad. El resultado se muestra para revisión y no se guarda automáticamente en un concurso.
@@ -96,6 +100,7 @@ La biblioteca multimedia limpia los avisos anteriores al iniciar una acción y d
 - `/host`: control del presentador.
 - `/tv`: pantalla de proyección.
 - `/media`: biblioteca de recursos multimedia del usuario.
+- `/autonomo`: TV, mando y acceso de participantes para concursos generados.
 
 ## Comprobaciones
 

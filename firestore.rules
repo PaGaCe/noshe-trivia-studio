@@ -348,6 +348,23 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;
     }
 
+    match /autonomousDisplays/{sessionId} {
+      allow get: if signedIn();
+      allow list, write: if false;
+    }
+
+    match /generatedContests/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /generatorOwners/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /autonomousGames/{document=**} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

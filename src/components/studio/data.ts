@@ -1,3 +1,4 @@
+import { generatorSection } from "@/lib/contest-generator/model";
 import type { LucideIcon } from "lucide-react";
 import {
   FolderOpen,
@@ -533,6 +534,7 @@ export const navigation: { label: string; icon: LucideIcon }[] = [
   { label: "Inicio", icon: Home },
   { label: "Mis concursos", icon: FolderOpen },
   { label: "Biblioteca de pruebas", icon: Library },
+  { label: generatorSection, icon: Sparkles },
   { label: "Laboratorio IA", icon: Sparkles },
   { label: "Plantillas", icon: LayoutTemplate },
 ];

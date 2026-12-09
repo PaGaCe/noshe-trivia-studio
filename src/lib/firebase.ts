@@ -1,7 +1,7 @@
 import { getAnalytics, isSupported } from "firebase/analytics";
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth, signInAnonymously, type User } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { connectAuthEmulator, getAuth, signInAnonymously, type User } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
@@ -33,10 +33,18 @@ if (missingConfig.length > 0) {
   );
 }
 
-export const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+const existingApp = getApps().some(app => app.name === "[DEFAULT]");
+const useEmulators = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_CONTEST_USE_EMULATORS === "true";
+
+export const firebaseApp = existingApp ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);
+
+if (useEmulators && !existingApp) {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+}
 
 let sessionUserRequest: Promise<User> | undefined;
 
@@ -52,6 +60,6 @@ export async function getSessionUser() {
 }
 
 export const analyticsPromise =
-  typeof window === "undefined" || !firebaseConfig.measurementId
+  typeof window === "undefined" || useEmulators || !firebaseConfig.measurementId
     ? Promise.resolve(null)
     : isSupported().then((supported) => (supported ? getAnalytics(firebaseApp) : null));
