@@ -44,6 +44,15 @@ const settings = {
   provider: "local", requestLimit: 2, voice: false, personality: "Gamberra", rate: 1, volume: 0.85, voiceName: "", subtitles: true,
 };
 
+test("rechaza mecánicas desconocidas y generación incompatible con Studio", async () => {
+  const owner = await login(randomUUID() + "@example.test");
+  await request(generator, owner, {
+    action: "create", id: randomUUID(), settings: { ...settings, required: ["mecanica_inexistente"] },
+  }, 400);
+  await request(generator, owner, { action: "create", id: randomUUID(), settings }, 409);
+  assert.deepEqual((await request(generator, owner)).jobs, []);
+});
+
 async function direct(path, token, body) {
   return fetch("http://127.0.0.1:8080/v1/projects/" + projectId + "/databases/(default)/documents/" + path, {
     method: body ? "PATCH" : "GET", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },

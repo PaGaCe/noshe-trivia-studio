@@ -3,8 +3,9 @@ import { ApiError, failure, identity, readBody, reply } from "@/lib/contest-gene
 import { cancelJob, createJob, listJobs, ownedJob, readSettings, runJob, summary } from "@/lib/contest-generator/jobs";
 import { requestDeletion, runDeletion } from "@/lib/contest-generator/deletion";
 import { makeGame } from "@/lib/contest-generator/game";
-import { asRecord } from "@/lib/contest-generator/model";
+import { asRecord, mechanics } from "@/lib/contest-generator/model";
 import { aiEnabled } from "@/lib/contest-generator/provider";
+import { supportsRequestedContest } from "@/lib/contest-generator/catalog-compatibility";
 
 export const maxDuration = 60;
 
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
         return reply({ job }, 202);
       }
       case "resume": {
+        if (!supportsRequestedContest(Object.keys(mechanics)))
+          throw new ApiError(409, "La generación está pendiente de adaptar las pruebas al catálogo original de Studio.");
         const job = await ownedJob(db, uid, id);
         if (job.status === "deleting") throw new ApiError(409, "El concurso se está borrando.");
         after(() => runJob(db, uid, id).catch(() => undefined));

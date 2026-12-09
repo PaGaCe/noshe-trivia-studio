@@ -173,9 +173,10 @@ export function ContestGeneratorView({ user }: { user: User | null }) {
           </select></label>
           {settings.provider === "ai" && <label className="block font-bold">Máximo de peticiones por ejecución<input className={field} type="number" min={1} max={3} value={settings.requestLimit} onChange={event => update("requestLimit", Number(event.target.value))} /></label>}
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" className={button} disabled={busy || Boolean(validation) || activeJob}>Generar concurso</button>
+            <button type="submit" className={button} disabled>Generación en revisión</button>
             <p>{totalRounds(settings)} pruebas · Modo sorpresa</p>
           </div>
+          <p role="status">Estamos adaptando el generador a las plantillas originales de Studio. Los concursos ya preparados siguen disponibles.</p>
           {validation && settings.name && <p>{validation}</p>}
         </form>
         <section className={panel + " space-y-3"}>

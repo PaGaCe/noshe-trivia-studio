@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { supportsRequestedContest } from "./catalog-compatibility";
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "./firebase-server";
 import { asRecord, defaults, difficulties, factTopics, formats, mechanics, personalities, settingsError, totalRounds, type FactTopic, type JobSummary, type Mechanic, type Round, type Settings } from "./model";
@@ -25,7 +26,12 @@ export function readSettings(value: unknown): Settings {
   };
   const integer = (value: unknown, minimum: number, maximum: number) => Math.round(number(value, minimum, maximum));
   const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
-  const selection = (value: unknown) => (Object.keys(mechanics) as Mechanic[]).filter(id => Array.isArray(value) && value.includes(id));
+  const selection = (value: unknown) => {
+    if (!Array.isArray(value)) return [];
+    if (value.some(id => typeof id !== "string" || !(id in mechanics)))
+      throw new ApiError(400, "La configuración contiene una mecánica desconocida.");
+    return (Object.keys(mechanics) as Mechanic[]).filter(id => value.includes(id));
+  };
   const selectedTopics = raw.contentTopics;
   const settings: Settings = {
     ...defaults, name: text(raw.name, 70), theme: text(raw.theme, 100), audience: text(raw.audience, 80),
@@ -77,6 +83,8 @@ export async function listJobs(db: Firestore, uid: string) {
 }
 
 export async function createJob(db: Firestore, uid: string, settings: Settings, id: string) {
+  if (!supportsRequestedContest(Object.keys(mechanics).filter(mechanic => !settings.excluded.includes(mechanic as Mechanic))))
+    throw new ApiError(409, "La generación está pendiente de adaptar las pruebas al catálogo original de Studio.");
   if (settings.provider === "ai" && !aiEnabled(uid)) throw new ApiError(403, "No hay un proveedor de IA autorizado para esta cuenta.");
   return db.runTransaction(async tx => {
     const ref = ownerRef(db, uid);
@@ -118,6 +126,18 @@ export async function cancelJob(db: Firestore, uid: string, id: string) {
 }
 
 export async function runJob(db: Firestore, uid: string, id: string) {
+  // Previously saved jobs may resume after a deployment. Stop them until their
+  // output can be opened by the original editor and presentation components.
+  if (!supportsRequestedContest(Object.keys(mechanics))) {
+    const ref = jobRef(db, id);
+    await db.runTransaction(async tx => {
+      const current = (await tx.get(ref)).data() as PrivateJob | undefined;
+      if (current?.ownerId === uid && ["pending", "running", "retry"].includes(current.status))
+        tx.update(ref, { status: "retry", lease: "", leaseUntil: 0,
+          issue: "Este trabajo requiere adaptarse a las plantillas originales de Studio." });
+    });
+    return;
+  }
   const ref = jobRef(db, id);
   const lease = randomUUID();
   const job = await db.runTransaction(async tx => {

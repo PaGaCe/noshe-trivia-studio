@@ -1,5 +1,13 @@
 # Generador de concursos IA y presentación autónoma
 
+## Corrección de compatibilidad con Studio
+
+La generación de trabajos nuevos y la reanudación están suspendidas hasta que los generadores produzcan documentos compatibles con el editor, la presentación, las reglas de participación y la puntuación originales. El catálogo fuente es `TEST_MECHANICS` junto con las 37 pruebas de `initialTests`. El registro de compatibilidad rechaza identificadores desconocidos y solo permitirá activar generadores verificados. Los concursos ya preparados pueden seguir jugándose y borrándose.
+
+El motor anterior usa `Round`, un esquema propio, y sus componentes `AutonomousGame`. Las pruebas de ese motor no se pueden tratar como instancias completas de `TestDocument`. También introdujo `what_next` como identificador autónomo para «¿Qué pasará?», que en Studio pertenece a `custom`. `image_guess` y `audio_guess` sí existían en el catálogo, aunque los generadores de fotografías de animales y sonidos genéricos no cumplían las plantillas concretas de «Tu logo me suena», «Tiene los ojos de la madre» y «Batidora musical». Ninguno de estos generadores se ha declarado compatible.
+
+La ampliación requiere registrar cada prueba original por su identificador y nombre de catálogo, producir sus campos reales, abrirla en el editor y reproducirla con los componentes existentes antes de habilitarla. El objetivo de 30 pruebas originales continúa pendiente.
+
 ## Inventario y reutilización
 
 Studio guarda cada concurso manual en `contests/{id}` y sus pruebas en `tests`. El presentador publica la fase activa en `sessions/{id}`; TV y móvil escuchan ese documento. La modalidad puede ser oral, individual o por equipos. El presentador controla los puntos en el flujo manual. El Laboratorio IA genera borradores para revisión en una ruta independiente.
