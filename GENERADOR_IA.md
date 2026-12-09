@@ -8,6 +8,8 @@ El motor anterior usa `Round`, un esquema propio, y sus componentes `AutonomousG
 
 La ampliación requiere registrar cada prueba original por su identificador y nombre de catálogo, producir sus campos reales, abrirla en el editor y reproducirla con los componentes existentes antes de habilitarla. El objetivo de 30 pruebas originales continúa pendiente.
 
+«La unión» tiene ahora un generador específico asociado a la entrada 19 del catálogo. Produce los campos del tipo `Test` que usa el editor, con cinco textos en cada columna y una correspondencia completa. Comprueba los datos con los lectores y validadores existentes para La unión. La prueba automatizada cubre los tres niveles de dificultad y el rechazo de entradas sin generador. Falta conectar la creación de concursos de 30 pruebas al esquema de Studio y verificar la partida completa con Host, TV y móviles antes de activar la generación.
+
 ## Inventario y reutilización
 
 Studio guarda cada concurso manual en `contests/{id}` y sus pruebas en `tests`. El presentador publica la fase activa en `sessions/{id}`; TV y móvil escuchan ese documento. La modalidad puede ser oral, individual o por equipos. El presentador controla los puntos en el flujo manual. El Laboratorio IA genera borradores para revisión en una ruta independiente.
