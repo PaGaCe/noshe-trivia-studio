@@ -19,11 +19,23 @@ Module._extensions[".ts"] = (module, filename) => {
   });
   module._compile(output.outputText, filename);
 };
+Module._extensions[".tsx"] = (module, filename) => {
+  const source = require("node:fs").readFileSync(filename, "utf8");
+  const output = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+    fileName: filename,
+  });
+  module._compile(output.outputText, filename);
+};
 
 const { generateCatalogTest } = require("../src/lib/contest-generator/catalog-generators.ts");
 const { initialTests } = require("../src/components/studio/data.ts");
 const { hasCompleteLaUnionPairs, readLaUnionLabels, readLaUnionPairs } = require("../src/lib/domain.ts");
-const { roundContentError } = require("../src/lib/rounds.ts");
+const { projectRound, roundContentError, roundDuration } = require("../src/lib/rounds.ts");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const { LaUnionBoard } = require("../src/components/LaUnionBoard.tsx");
+const { LaUnionInput } = require("../src/components/LaUnionInput.tsx");
 
 test("La unión generada conserva los datos de su plantilla de Studio", () => {
   const template = initialTests.find(test => test.id === 19);
@@ -43,6 +55,23 @@ test("La unión generada conserva los datos de su plantilla de Studio", () => {
   }
 });
 
+test("La unión generada se presenta en TV y admite la entrada móvil original", () => {
+  const generated = generateCatalogTest(19, "proyeccion-ficticia", "medium");
+  const labels = readLaUnionLabels(generated.content);
+  const pairs = readLaUnionPairs(generated.solution);
+  const tv = renderToStaticMarkup(React.createElement(LaUnionBoard, { labels, panelStyle: {} }));
+  const reveal = renderToStaticMarkup(React.createElement(LaUnionBoard, { labels, solution: pairs, panelStyle: {} }));
+  const mobile = renderToStaticMarkup(React.createElement(LaUnionInput, { value: generated.solution, onChange() {} }));
+  assert.match(tv, /Opciones para unir/);
+  assert.doesNotMatch(tv, /Uniones correctas/);
+  assert.match(reveal, /Uniones correctas/);
+  assert.match(mobile, /Relaciona cada letra con un número/);
+  for (const letter of ["A", "B", "C", "D", "E"]) {
+    assert.ok(tv.includes(labels.letters[letter]));
+    assert.ok(mobile.includes("Número para la letra " + letter));
+  }
+});
+
 test("La vuelta al cole genera un problema de respuesta exacta", () => {
   const template = initialTests.find(test => test.id === 27);
   for (const difficulty of ["easy", "medium", "hard"]) {
@@ -57,6 +86,13 @@ test("La vuelta al cole genera un problema de respuesta exacta", () => {
       mediaUrl: "", mediaType: "",
     }), "");
     assert.ok(Number.isInteger(Number(generated.solution)));
+    assert.equal(roundDuration("number", generated.duration), 150_000);
+    const round = { mechanicId: "number", content: generated.content, solution: generated.solution,
+      mediaUrl: "", mediaType: "" };
+    assert.deepEqual(projectRound(round, "test", 0), { content: generated.content });
+    assert.deepEqual(projectRound(round, "solution", 0), {
+      content: generated.content, solution: generated.solution,
+    });
   }
 });
 

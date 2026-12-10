@@ -298,7 +298,8 @@ export function TestEditorView({
   const laPeruanada = isLaPeruanadaTest(mechanicTitle);
   const laLista = isLaListaTest(mechanicTitle);
   const laUnion = isLaUnionTest(mechanicTitle, editingTestMechanicId);
-  const catalogLibraryId = laUnion ? 19 : mechanicTitle === "La vuelta al cole" && editingTestMechanicId === "number" ? 27 : null;
+  const catalogLibraryId = laUnion && (selectedTest?.libraryId === 19 || mechanicTitle === "La unión")
+    ? 19 : mechanicTitle === "La vuelta al cole" && editingTestMechanicId === "number" ? 27 : null;
   const pasitoAPasito = isPasitoAPasitoTest(mechanicTitle);
   const mapRound = editingTestMechanicId === "geo_pin";
   const advertRound = editingTestMechanicId === "hidden_ad";
