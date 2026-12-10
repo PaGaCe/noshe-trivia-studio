@@ -32,6 +32,7 @@ const families = {
   },
 } satisfies Record<string, Record<string, string[]>>;
 
+export const categoryFamilies = families;
 const byFamily = Object.values(families).map(family => Object.entries(family));
 const allCategories = byFamily.flat();
 

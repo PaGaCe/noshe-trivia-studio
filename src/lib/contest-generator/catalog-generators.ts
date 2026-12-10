@@ -1,17 +1,37 @@
+import { createHash } from "node:crypto";
 import {
   hasCompleteLaUnionPairs, LA_UNION_LETTERS, LA_UNION_NUMBERS,
   readLaUnionLabels, readLaUnionPairs,
   writeMultipleChoiceContent,
   type TestMechanicId,
 } from "@/lib/domain";
-import { readCodeClues, connectionGroups, CODE_CLUE_COUNT } from "@/lib/advanced-rounds";
-import { readTopTen, roundContentError, TOP_TEN_SIZE } from "@/lib/rounds";
+import { answerKey, readCodeClues, connectionGroups, CODE_CLUE_COUNT, lines } from "@/lib/advanced-rounds";
+import { readPrompts, readTabooCard, readTopTen, roundContentError, TOP_TEN_SIZE } from "@/lib/rounds";
 import { initialTests, readMechanicTitle } from "@/components/studio/data";
 import type { Test } from "@/components/studio/types";
 import { buildRound } from "./planner";
+import { categoryFamilies } from "./connections";
 import { defaults, type Difficulty, type Mechanic } from "./model";
 
 type CatalogGenerator = (seed: string, difficulty: Difficulty) => Test;
+
+function seededRandom(seed: string) {
+  let index = 0;
+  return (limit: number) => createHash("sha256").update(seed).update(String(index++)).digest().readUInt32BE() % limit;
+}
+
+function shuffle<T>(values: T[], next: (limit: number) => number) {
+  const result = values.slice();
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = next(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+const allCategoryEntries = Object.values(categoryFamilies).flatMap(family =>
+  Object.entries(family).map(([label, words]) => ({ label, words })),
+);
 
 function templateById(id: number) {
   const template = initialTests.find(test => test.id === id);
@@ -153,6 +173,78 @@ const generateCulturetas = generateFromRound(17, "short_answer", "short_answer",
 const generateDeSentidoComun = generateFromRound(12, "short_answer", "short_answer", 300, "team",
   round => round.public.question);
 
+const generateTabu: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(32);
+  const next = seededRandom(seed);
+  const categories = shuffle(allCategoryEntries, next);
+  const cards = categories.slice(0, 8).map(({ words }) => {
+    const shuffled = shuffle([...words], next);
+    const word = shuffled[0];
+    const forbidden = shuffled.slice(1, 4);
+    return `${word}|${forbidden.join("|")}`;
+  });
+  const content = cards.join("\n");
+  const prompts = readPrompts(content);
+  if (!prompts.length || !prompts.every(line => { const c = readTabooCard(line); return c.word && c.forbidden.length >= 1; }))
+    throw new Error("Tabú generado no cumple la plantilla original.");
+  validate("taboo", content, "", "Tabú");
+  return { ...baseTest(template, "taboo"), participationMode: "oral" as const, content, solution: "" };
+};
+
+const generateLaSubasta: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(33);
+  const next = seededRandom(seed);
+  const category = allCategoryEntries[next(allCategoryEntries.length)];
+  const content = category.label;
+  validate("auction", content, "", "La subasta");
+  return { ...baseTest(template, "auction"), content, solution: "" };
+};
+
+const generateLaPatataCaliente: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(34);
+  const next = seededRandom(seed);
+  const category = allCategoryEntries[next(allCategoryEntries.length)];
+  const content = category.label;
+  validate("hot_potato", content, "", "La patata caliente");
+  return { ...baseTest(template, "hot_potato"), content, solution: "" };
+};
+
+const generateUnoArribaUnoAbajo: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(22);
+  const round = buildRound(
+    { mechanic: "number", format: "text", difficulty, duration: 300, participation: "team" },
+    defaults, "general", seed, new Set(),
+  );
+  return { ...baseTest(template), content: round.public.question, solution: round.solution };
+};
+
+const generateAltoElLapiz: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(7);
+  const next = seededRandom(seed);
+  const letters = ["A", "B", "C", "D", "E", "F", "G", "L", "M", "N", "P", "R", "S", "T", "V"];
+  const letter = letters[next(letters.length)];
+  const category = allCategoryEntries[next(allCategoryEntries.length)];
+  const content = `${letter}\n${category.label}`;
+  return { ...baseTest(template), content, solution: "" };
+};
+
+const generateLaLista: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(15);
+  const next = seededRandom(seed);
+  const category = allCategoryEntries[next(allCategoryEntries.length)];
+  return { ...baseTest(template), content: category.label, solution: "" };
+};
+
+const generateAloPicasso: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(28);
+  const next = seededRandom(seed);
+  const words = shuffle(allCategoryEntries.flatMap(c => c.words), next);
+  const prompts = words.slice(0, 8);
+  const content = prompts.join("\n");
+  validate("drawing", content, "", "A lo Picasso");
+  return { ...baseTest(template, "drawing"), participationMode: "oral" as const, content, solution: "" };
+};
+
 export const catalogGenerators = new Map<number, CatalogGenerator>([
   [19, generateLaUnion],
   [27, generateLaVueltaAlCole],
@@ -165,6 +257,13 @@ export const catalogGenerators = new Map<number, CatalogGenerator>([
   [30, generateYoATiTeConozco],
   [17, generateCulturetas],
   [12, generateDeSentidoComun],
+  [32, generateTabu],
+  [33, generateLaSubasta],
+  [34, generateLaPatataCaliente],
+  [22, generateUnoArribaUnoAbajo],
+  [7, generateAltoElLapiz],
+  [15, generateLaLista],
+  [28, generateAloPicasso],
 ]);
 
 export function generateCatalogTest(libraryId: number, seed: string, difficulty: Difficulty): Test {

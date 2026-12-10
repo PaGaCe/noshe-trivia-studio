@@ -247,6 +247,98 @@ test("De sentido común genera una pregunta de lógica", () => {
   }
 });
 
+test("Tabú genera tarjetas con palabra y prohibidas", () => {
+  const { readTabooCard, readPrompts } = require("../src/lib/rounds.ts");
+  const template = initialTests.find(test => test.id === 32);
+  const generated = generateCatalogTest(32, "tabu-test", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  assert.equal(generated.mechanicId, "taboo");
+  const prompts = readPrompts(generated.content);
+  assert.ok(prompts.length >= 6, "Debería generar al menos 6 tarjetas");
+  for (const line of prompts) {
+    const card = readTabooCard(line);
+    assert.ok(card.word, "Falta la palabra en la tarjeta");
+    assert.ok(card.forbidden.length >= 1, "Faltan palabras prohibidas");
+  }
+  assert.equal(roundContentError({
+    mechanicId: "taboo", content: generated.content, solution: generated.solution,
+    mediaUrl: "", mediaType: "",
+  }), "");
+});
+
+test("La subasta genera una categoría", () => {
+  const template = initialTests.find(test => test.id === 33);
+  const generated = generateCatalogTest(33, "subasta-test", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  assert.equal(generated.mechanicId, "auction");
+  assert.ok(generated.content.trim());
+  assert.equal(roundContentError({
+    mechanicId: "auction", content: generated.content, solution: generated.solution,
+    mediaUrl: "", mediaType: "",
+  }), "");
+});
+
+test("La patata caliente genera una categoría", () => {
+  const template = initialTests.find(test => test.id === 34);
+  const generated = generateCatalogTest(34, "patata-test", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  assert.equal(generated.mechanicId, "hot_potato");
+  assert.ok(generated.content.trim());
+  assert.equal(roundContentError({
+    mechanicId: "hot_potato", content: generated.content, solution: generated.solution,
+    mediaUrl: "", mediaType: "",
+  }), "");
+});
+
+test("Uno arriba uno abajo genera una pregunta numérica", () => {
+  const { readExactNumber } = require("../src/lib/rounds.ts");
+  const template = initialTests.find(test => test.id === 22);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(22, "uno-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.ok(generated.content.trim());
+    assert.ok(readExactNumber(generated.solution) !== null);
+  }
+});
+
+test("Alto el lápiz genera letra y categoría", () => {
+  const { readAltoElLapizPrompt, ALTO_EL_LAPIZ_LETTERS } = require("../src/lib/domain.ts");
+  const template = initialTests.find(test => test.id === 7);
+  const generated = generateCatalogTest(7, "alto-test", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  const prompt = readAltoElLapizPrompt(generated.content);
+  assert.ok(ALTO_EL_LAPIZ_LETTERS.includes(prompt.letter));
+  assert.ok(prompt.theme.trim());
+});
+
+test("La lista genera una categoría", () => {
+  const template = initialTests.find(test => test.id === 15);
+  const generated = generateCatalogTest(15, "lista-test", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  assert.ok(generated.content.trim());
+});
+
+test("A lo Picasso genera consignas de dibujo", () => {
+  const { readPrompts } = require("../src/lib/rounds.ts");
+  const template = initialTests.find(test => test.id === 28);
+  const generated = generateCatalogTest(28, "picasso-test", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  assert.equal(generated.mechanicId, "drawing");
+  const prompts = readPrompts(generated.content);
+  assert.ok(prompts.length >= 6, "Debería generar al menos 6 consignas");
+  assert.equal(roundContentError({
+    mechanicId: "drawing", content: generated.content, solution: "",
+    mediaUrl: "", mediaType: "",
+  }), "");
+});
+
 test("rechaza pruebas sin generador registrado", () => {
   assert.throws(() => generateCatalogTest(999, "ficticio", "easy"));
   assert.throws(() => generateCatalogTest(6, "ficticio", "easy"));
