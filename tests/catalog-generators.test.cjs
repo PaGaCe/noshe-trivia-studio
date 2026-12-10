@@ -96,6 +96,157 @@ test("La vuelta al cole genera un problema de respuesta exacta", () => {
   }
 });
 
+test("Fake news genera cuatro opciones con solución A–D", () => {
+  const template = initialTests.find(test => test.id === 24);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(24, "fake-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.equal(generated.mechanicId, "multiple_choice");
+    assert.equal(roundContentError({
+      mechanicId: "multiple_choice", content: generated.content, solution: generated.solution,
+      mediaUrl: "", mediaType: "",
+    }), "");
+    assert.ok(["A", "B", "C", "D"].includes(generated.solution));
+    const projected = projectRound({ mechanicId: "multiple_choice", content: generated.content, solution: generated.solution, mediaUrl: "", mediaType: "" }, "test", 0);
+    assert.ok(projected.content);
+  }
+});
+
+test("Among us genera cuatro opciones con solución A–D", () => {
+  const template = initialTests.find(test => test.id === 25);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(25, "among-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.equal(generated.mechanicId, "multiple_choice");
+    assert.equal(roundContentError({
+      mechanicId: "multiple_choice", content: generated.content, solution: generated.solution,
+      mediaUrl: "", mediaType: "",
+    }), "");
+  }
+});
+
+test("Adivina adivinanza genera un acertijo con solución", () => {
+  const template = initialTests.find(test => test.id === 26);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(26, "riddle-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.equal(generated.mechanicId, "riddle");
+    assert.equal(roundContentError({
+      mechanicId: "riddle", content: generated.content, solution: generated.solution,
+      mediaUrl: "", mediaType: "",
+    }), "");
+    assert.ok(generated.content.trim());
+    assert.ok(generated.solution.trim());
+  }
+});
+
+test("El código secreto genera cuatro pistas y un código de cuatro dígitos", () => {
+  const { readCodeClues } = require("../src/lib/advanced-rounds.ts");
+  const template = initialTests.find(test => test.id === 36);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(36, "code-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.equal(generated.mechanicId, "secret_code");
+    assert.match(generated.solution, /^\d{4}$/);
+    const clues = readCodeClues(generated.content);
+    assert.equal(clues.length, 4);
+    assert.ok(clues.every(clue => clue.text.trim()));
+    assert.equal(roundContentError({
+      mechanicId: "secret_code", content: generated.content, solution: generated.solution,
+      mediaUrl: "", mediaType: "",
+    }), "");
+  }
+});
+
+test("Top 10 genera una lista de diez respuestas", () => {
+  const { readTopTen } = require("../src/lib/rounds.ts");
+  const template = initialTests.find(test => test.id === 31);
+  const generated = generateCatalogTest(31, "top10-medio", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  assert.equal(generated.mechanicId, "top_ten");
+  const list = readTopTen(generated.solution);
+  assert.equal(list.length, 10);
+  assert.ok(generated.content.trim());
+  assert.equal(roundContentError({
+    mechanicId: "top_ten", content: generated.content, solution: generated.solution,
+    mediaUrl: "", mediaType: "",
+  }), "");
+});
+
+test("La conexión oculta genera cuatro grupos de cuatro", () => {
+  const { connectionGroups, connectionBoard } = require("../src/lib/advanced-rounds.ts");
+  const template = initialTests.find(test => test.id === 35);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(35, "conn-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.equal(generated.mechanicId, "connections");
+    const groups = connectionGroups(generated.solution);
+    assert.equal(groups.length, 4);
+    assert.ok(groups.every(g => g.words.length === 4));
+    const board = connectionBoard(generated.solution);
+    assert.equal(board.length, 16);
+    assert.equal(new Set(board.map(w => w.word.toLowerCase())).size, 16);
+    assert.equal(roundContentError({
+      mechanicId: "connections", content: generated.content, solution: generated.solution,
+      mediaUrl: "", mediaType: "",
+    }), "");
+  }
+});
+
+test("Yo a ti te conozco genera silueta, imagen borrosa y solución", () => {
+  const { readSilhouette } = require("../src/lib/rounds.ts");
+  const template = initialTests.find(test => test.id === 30);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(30, "silueta-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.equal(generated.mechanicId, "silhouette");
+    assert.ok(generated.solution.trim());
+    const images = readSilhouette(generated.content);
+    assert.ok(images.silhouetteUrl, "Falta la silueta");
+    assert.ok(images.blurredUrl, "Falta la imagen borrosa");
+    assert.ok(images.solutionUrl, "Falta la imagen de solución");
+    assert.equal(roundContentError({
+      mechanicId: "silhouette", content: generated.content, solution: generated.solution,
+      mediaUrl: "", mediaType: "",
+    }), "");
+    const projected = projectRound({ mechanicId: "silhouette", content: generated.content, solution: generated.solution, mediaUrl: "", mediaType: "" }, "test", 0);
+    assert.equal(projected.mediaUrl, images.silhouetteUrl);
+    const blurred = projectRound({ mechanicId: "silhouette", content: generated.content, solution: generated.solution, mediaUrl: "", mediaType: "" }, "test", 1);
+    assert.equal(blurred.mediaUrl, images.blurredUrl);
+    const reveal = projectRound({ mechanicId: "silhouette", content: generated.content, solution: generated.solution, mediaUrl: "", mediaType: "" }, "solution", 0);
+    assert.equal(reveal.mediaUrl, images.solutionUrl);
+  }
+});
+
+test("Culturetas genera una pregunta con respuesta", () => {
+  const template = initialTests.find(test => test.id === 17);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(17, "cult-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.ok(generated.content.trim());
+    assert.ok(generated.solution.trim());
+  }
+});
+
+test("De sentido común genera una pregunta de lógica", () => {
+  const template = initialTests.find(test => test.id === 12);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(12, "logica-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.ok(generated.content.trim());
+    assert.ok(generated.solution.trim());
+  }
+});
+
 test("rechaza pruebas sin generador registrado", () => {
   assert.throws(() => generateCatalogTest(999, "ficticio", "easy"));
   assert.throws(() => generateCatalogTest(6, "ficticio", "easy"));
