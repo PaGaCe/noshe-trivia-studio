@@ -12,7 +12,7 @@ import type { Test } from "@/components/studio/types";
 import { buildRound } from "./planner";
 import { categoryFamilies } from "./connections";
 import { defaults, type Difficulty, type Mechanic } from "./model";
-import { wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords, movieEmojis, movieTitlePairs } from "./vocabulary";
+import { wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords, movieEmojis, movieTitlePairs, fakeNewsSets, cultureQuestions, logicPuzzles, rebuses } from "./vocabulary";
 
 type CatalogGenerator = (seed: string, difficulty: Difficulty) => Test;
 
@@ -102,14 +102,28 @@ function generateFromRound(libraryId: number, mechanic: Mechanic, mechanicId: Te
   };
 }
 
-const generateFakeNews = generateFromRound(24, "multiple_choice", "multiple_choice", 300, "team",
-  round => writeMultipleChoiceContent({ question: round.public.question, answers: round.public.options! }));
+const generateFakeNews: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(24);
+  const next = seededRandom(seed);
+  const candidates = fakeNewsSets.filter(s => s.difficulty === difficulty);
+  const pool = candidates.length ? candidates : fakeNewsSets;
+  const set = pool[next(pool.length)];
+  const options = { A: set.headlines[0], B: set.headlines[1], C: set.headlines[2], D: set.headlines[3] };
+  const solution = (["A", "B", "C", "D"] as const)[set.fake];
+  const content = writeMultipleChoiceContent({ question: "¿Cuál de estas noticias es inventada?", answers: options });
+  const test: Test = { ...baseTest(template, "multiple_choice"), content, solution };
+  validate("multiple_choice", content, solution, "Fake news");
+  return test;
+};
 
-const generateAmongUs = generateFromRound(25, "multiple_choice", "multiple_choice", 300, "team",
-  round => writeMultipleChoiceContent({ question: round.public.question, answers: round.public.options! }));
-
-const generateAdivinaAdivinanza = generateFromRound(26, "riddle", "riddle", 300, "team",
-  round => round.public.question);
+const generateAdivinaAdivinanza: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(26);
+  const next = seededRandom(seed);
+  const candidates = rebuses.filter(r => r.difficulty === difficulty);
+  const pool = candidates.length ? candidates : rebuses;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template, "riddle"), content: entry.display, solution: entry.answer };
+};
 
 const generateCodigoSecreto: CatalogGenerator = (seed, difficulty) => {
   const template = templateById(36);
@@ -168,11 +182,23 @@ const generateYoATiTeConozco: CatalogGenerator = (seed, difficulty) => {
   return test;
 };
 
-const generateCulturetas = generateFromRound(17, "short_answer", "short_answer", 300, "team",
-  round => round.public.question);
+const generateCulturetas: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(17);
+  const next = seededRandom(seed);
+  const candidates = cultureQuestions.filter(q => q.difficulty === difficulty);
+  const pool = candidates.length ? candidates : cultureQuestions;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: entry.question, solution: entry.answer };
+};
 
-const generateDeSentidoComun = generateFromRound(12, "short_answer", "short_answer", 300, "team",
-  round => round.public.question);
+const generateDeSentidoComun: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(12);
+  const next = seededRandom(seed);
+  const candidates = logicPuzzles.filter(q => q.difficulty === difficulty);
+  const pool = candidates.length ? candidates : logicPuzzles;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: entry.question, solution: entry.answer };
+};
 
 const generateTabu: CatalogGenerator = (seed, _difficulty) => {
   const template = templateById(32);
@@ -314,7 +340,6 @@ export const catalogGenerators = new Map<number, CatalogGenerator>([
   [19, generateLaUnion],
   [27, generateLaVueltaAlCole],
   [24, generateFakeNews],
-  [25, generateAmongUs],
   [26, generateAdivinaAdivinanza],
   [36, generateCodigoSecreto],
   [31, generateTop10],

@@ -335,6 +335,96 @@ export const movieTitlePairs: MovieTitle[] = [
   { latinoamericano: "Cómo entrenar a tu dragón", espanol: "Cómo entrenar a tu dragón", difficulty: "easy" },
 ];
 
+export type FakeNewsSet = { headlines: [string, string, string, string]; fake: 0 | 1 | 2 | 3; difficulty: Difficulty };
+
+export const fakeNewsSets: FakeNewsSet[] = [
+  { headlines: ["España aprobó la jornada laboral de 37,5 horas semanales", "Japón tiene más de 6.800 islas", "Un pulpo tiene tres corazones", "Australia perdió una guerra contra los emús y ganó"], fake: 3, difficulty: "easy" },
+  { headlines: ["La Gran Muralla China se ve desde la Luna a simple vista", "El corazón de un camarón está en su cabeza", "Los flamencos nacen blancos y se vuelven rosas por su dieta", "Hay más árboles en la Tierra que estrellas en la Vía Láctea"], fake: 0, difficulty: "easy" },
+  { headlines: ["Un rayo puede alcanzar los 30.000 grados Celsius", "Las vacas tienen mejores amigas y se estresan si las separan", "El inventor de la bombilla fue Thomas Edison", "Los delfines duermen con un ojo abierto"], fake: 2, difficulty: "medium" },
+  { headlines: ["Cleopatra vivió más cerca de la invención del iPhone que de la construcción de las pirámides", "Suecia importa basura de otros países para generar energía", "La miel nunca caduca: se ha encontrado miel comestible en tumbas egipcias", "Napoleón era muy bajo para su época"], fake: 3, difficulty: "medium" },
+  { headlines: ["Oxford es más antigua que el Imperio azteca", "Las zanahorias siempre han sido naranjas", "Un grupo de flamencos se llama flamboyance en inglés", "Los koalas tienen huellas dactilares casi idénticas a las humanas"], fake: 1, difficulty: "medium" },
+  { headlines: ["En Finlandia existe un campeonato mundial de llevar a tu pareja a cuestas", "La Torre Eiffel fue diseñada originalmente para Barcelona", "Los caballitos de mar machos son los que se quedan embarazados", "Rusia vendió Alaska a Estados Unidos por 7,2 millones de dólares"], fake: 1, difficulty: "hard" },
+  { headlines: ["En Noruega hay un pueblo llamado Hell (Infierno) que se congela en invierno", "Un plátano es una baya y una fresa no lo es, botánicamente", "Los tiburones existían antes que los árboles", "El cerebro humano consume el 50% de la energía del cuerpo"], fake: 3, difficulty: "hard" },
+  { headlines: ["En Japón hay más mascotas que niños menores de 15 años", "El WiFi fue inventado en Australia", "Venus gira en sentido contrario al de los demás planetas", "El agua caliente se congela más lento que la fría siempre"], fake: 3, difficulty: "hard" },
+  { headlines: ["Islandia no tiene ejército", "Las hormigas no duermen nunca", "Hay un hotel en Suecia hecho enteramente de hielo que se reconstruye cada año", "Plutón fue descubierto en 1930 y aún no ha completado una órbita alrededor del Sol"], fake: 1, difficulty: "medium" },
+  { headlines: ["En Suiza es ilegal tener una sola cobaya porque se considera crueldad animal", "Los tomates fueron considerados venenosos en Europa hasta el siglo XVIII", "El nombre completo de Picasso tiene 23 palabras", "El primer emoji fue creado en Japón en 2007"], fake: 3, difficulty: "medium" },
+  { headlines: ["Las nutrias se agarran de las manos al dormir para no separarse", "Se tardan 8 minutos en llegar a Marte a la velocidad de la luz", "El país más pequeño del mundo es el Vaticano", "Hay un lago en Australia que es naturalmente rosa"], fake: 1, difficulty: "easy" },
+  { headlines: ["Un día en Venus dura más que un año en Venus", "Los elefantes son los únicos animales que no pueden saltar", "El Amazonas es el río más largo del mundo", "El inventor de las Pringles está enterrado en un tubo de Pringles"], fake: 2, difficulty: "easy" },
+];
+
+export type TriviaQuestion = { question: string; answer: string; aliases?: string[]; difficulty: Difficulty };
+
+export const cultureQuestions: TriviaQuestion[] = [
+  { question: "¿En qué ciudad se encuentra el museo del Louvre?", answer: "París", difficulty: "easy" },
+  { question: "¿Quién pintó el Guernica?", answer: "Picasso", aliases: ["Pablo Picasso"], difficulty: "easy" },
+  { question: "¿Cuál es el océano más grande del mundo?", answer: "Pacífico", aliases: ["Océano Pacífico"], difficulty: "easy" },
+  { question: "¿En qué año cayó el Muro de Berlín?", answer: "1989", difficulty: "easy" },
+  { question: "¿Cuál es el planeta más grande del sistema solar?", answer: "Júpiter", difficulty: "easy" },
+  { question: "¿Qué gas respiramos principalmente?", answer: "Nitrógeno", difficulty: "medium" },
+  { question: "¿Quién escribió Cien años de soledad?", answer: "Gabriel García Márquez", aliases: ["García Márquez", "Gabo"], difficulty: "medium" },
+  { question: "¿En qué país se encuentra Machu Picchu?", answer: "Perú", difficulty: "easy" },
+  { question: "¿Cuántos huesos tiene el cuerpo humano adulto?", answer: "206", difficulty: "medium" },
+  { question: "¿Quién compuso Las cuatro estaciones?", answer: "Vivaldi", aliases: ["Antonio Vivaldi"], difficulty: "medium" },
+  { question: "¿Cuál es el metal más abundante en la corteza terrestre?", answer: "Aluminio", difficulty: "hard" },
+  { question: "¿En qué año se fundó la ONU?", answer: "1945", difficulty: "medium" },
+  { question: "¿Qué inventor patentó el teléfono?", answer: "Alexander Graham Bell", aliases: ["Graham Bell", "Bell"], difficulty: "medium" },
+  { question: "¿Cuál es el río más largo de Europa?", answer: "Volga", difficulty: "hard" },
+  { question: "¿Quién formuló la teoría de la evolución por selección natural?", answer: "Darwin", aliases: ["Charles Darwin"], difficulty: "medium" },
+  { question: "¿Cuántas sinfonías compuso Beethoven?", answer: "9", aliases: ["Nueve"], difficulty: "hard" },
+  { question: "¿Qué vitamina produce el cuerpo al exponerse al sol?", answer: "Vitamina D", aliases: ["D"], difficulty: "medium" },
+  { question: "¿En qué ciudad se celebraron los primeros Juegos Olímpicos modernos?", answer: "Atenas", difficulty: "medium" },
+  { question: "¿Cuál es el animal terrestre más rápido?", answer: "Guepardo", aliases: ["Cheetah"], difficulty: "easy" },
+  { question: "¿Qué país tiene forma de bota?", answer: "Italia", difficulty: "easy" },
+  { question: "¿Quién fue el primer ser humano en pisar la Luna?", answer: "Neil Armstrong", aliases: ["Armstrong"], difficulty: "easy" },
+  { question: "¿En qué siglo se descubrió América?", answer: "XV", aliases: ["Siglo XV", "15"], difficulty: "easy" },
+  { question: "¿Cuál es la capital de Canadá?", answer: "Ottawa", difficulty: "hard" },
+  { question: "¿Qué instrumento tocaba Miles Davis?", answer: "Trompeta", difficulty: "hard" },
+];
+
+export const logicPuzzles: TriviaQuestion[] = [
+  { question: "Un pastor tiene 15 ovejas. Se le mueren todas menos 9. ¿Cuántas le quedan?", answer: "9", aliases: ["Nueve"], difficulty: "easy" },
+  { question: "¿Qué pesa más, un kilo de plumas o un kilo de hierro?", answer: "Pesan igual", aliases: ["Lo mismo", "Igual", "Pesan lo mismo"], difficulty: "easy" },
+  { question: "Si un médico te da 3 pastillas y te dice que tomes una cada media hora, ¿en cuánto tiempo se acaban?", answer: "1 hora", aliases: ["Una hora", "60 minutos"], difficulty: "easy" },
+  { question: "¿Cuántos meses del año tienen 28 días?", answer: "12", aliases: ["Todos", "Doce"], difficulty: "easy" },
+  { question: "Un avión se estrella justo en la frontera entre España y Francia. ¿Dónde entierran a los supervivientes?", answer: "No se entierra a los supervivientes", aliases: ["En ningún sitio", "A los supervivientes no se les entierra", "No se entierran"], difficulty: "easy" },
+  { question: "Si tienes una cerilla y entras en una habitación con una vela, una estufa y una chimenea, ¿qué enciendes primero?", answer: "La cerilla", difficulty: "medium" },
+  { question: "El padre de María tiene 5 hijas: Nana, Nene, Nini, Nono... ¿Cómo se llama la quinta?", answer: "María", difficulty: "medium" },
+  { question: "Un ladrillo pesa un kilo más medio ladrillo. ¿Cuánto pesa el ladrillo?", answer: "2 kilos", aliases: ["2", "Dos kilos", "Dos"], difficulty: "medium" },
+  { question: "¿Qué hay en diciembre que no hay en ningún otro mes?", answer: "La letra D", aliases: ["La d", "D"], difficulty: "medium" },
+  { question: "Si un tren eléctrico va de norte a sur, ¿hacia dónde va el humo?", answer: "No tiene humo", aliases: ["No hay humo", "Los trenes eléctricos no echan humo"], difficulty: "easy" },
+  { question: "Dos padres y dos hijos van a pescar. Cada uno pesca un pez, pero solo traen tres. ¿Cómo es posible?", answer: "Son abuelo, padre e hijo", aliases: ["Son tres personas", "Abuelo padre e hijo"], difficulty: "medium" },
+  { question: "¿Cuántas veces se puede restar 5 de 25?", answer: "Una vez", aliases: ["Una", "1"], difficulty: "hard" },
+  { question: "Si un reloj tarda 5 segundos en dar 6 campanadas, ¿cuánto tarda en dar 12?", answer: "11 segundos", aliases: ["11"], difficulty: "hard" },
+  { question: "Tres gatos cazan tres ratones en tres minutos. ¿Cuántos gatos hacen falta para cazar 100 ratones en 100 minutos?", answer: "3", aliases: ["Tres"], difficulty: "hard" },
+  { question: "¿Qué animal camina con las patas en la cabeza?", answer: "El piojo", aliases: ["Piojo", "Un piojo"], difficulty: "medium" },
+  { question: "¿Qué tiene cabeza y cola pero no tiene cuerpo?", answer: "Una moneda", aliases: ["Moneda", "La moneda"], difficulty: "medium" },
+];
+
+export type RebusEntry = { display: string; answer: string; difficulty: Difficulty };
+
+export const rebuses: RebusEntry[] = [
+  { display: "ES ANTE ANTE ANTE", answer: "Estresante", difficulty: "easy" },
+  { display: "CULO\nMAS\nCULO", answer: "Acumular", difficulty: "medium" },
+  { display: "ANDO → R → ANDO", answer: "Rondando", difficulty: "medium" },
+  { display: "PAN 🔻 ÓN", answer: "Pantalón", difficulty: "easy" },
+  { display: "⬛ MA ⬛ MA ⬛ MA", answer: "Panorama", difficulty: "hard" },
+  { display: "CO + 🌭", answer: "Cocinar", difficulty: "medium" },
+  { display: "CARA COL", answer: "Caracol", difficulty: "easy" },
+  { display: "BRÓCOLI - COL + ÚJ + ULA", answer: "Brújula", difficulty: "hard" },
+  { display: "⬇️ CARGA", answer: "Descarga", difficulty: "easy" },
+  { display: "CAMPA → MENTO", answer: "Campamento", difficulty: "easy" },
+  { display: "PEZ + ADI + LLA", answer: "Pesadilla", difficulty: "medium" },
+  { display: "CONTRA + ⌚", answer: "Contratiempo", difficulty: "medium" },
+  { display: "🐟 → CADO", answer: "Pescado", difficulty: "easy" },
+  { display: "TELE + 📞", answer: "Teléfono", difficulty: "easy" },
+  { display: "🌊 + PITAL", answer: "Hospital", difficulty: "medium" },
+  { display: "🏠 ARIO", answer: "Domiciliario", difficulty: "hard" },
+  { display: "SUPER + 🦸‍♂️", answer: "Superhéroe", difficulty: "easy" },
+  { display: "🎵 + LOCO", answer: "Soliloquio", difficulty: "hard" },
+  { display: "🧪 + TURA", answer: "Cultura", difficulty: "medium" },
+  { display: "🔑 + DADO", answer: "Cuidado", difficulty: "medium" },
+];
+
 export function scrambleWord(word: string, next: (limit: number) => number) {
   const letters = [...word.toUpperCase()];
   for (let i = letters.length - 1; i > 0; i--) {

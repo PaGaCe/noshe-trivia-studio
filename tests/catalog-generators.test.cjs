@@ -113,18 +113,8 @@ test("Fake news genera cuatro opciones con solución A–D", () => {
   }
 });
 
-test("Among us genera cuatro opciones con solución A–D", () => {
-  const template = initialTests.find(test => test.id === 25);
-  for (const difficulty of ["easy", "medium", "hard"]) {
-    const generated = generateCatalogTest(25, "among-" + difficulty, difficulty);
-    assert.equal(generated.name, template.name);
-    assert.equal(generated.libraryId, template.id);
-    assert.equal(generated.mechanicId, "multiple_choice");
-    assert.equal(roundContentError({
-      mechanicId: "multiple_choice", content: generated.content, solution: generated.solution,
-      mediaUrl: "", mediaType: "",
-    }), "");
-  }
+test("Among us no tiene generador automático", () => {
+  assert.throws(() => generateCatalogTest(25, "among-test", "easy"));
 });
 
 test("Adivina adivinanza genera un acertijo con solución", () => {
