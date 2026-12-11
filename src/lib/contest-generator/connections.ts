@@ -30,6 +30,34 @@ const families = {
     "Piezas de una bicicleta": ["Pedal", "Sillín", "Manillar", "Piñón", "Biela"],
     "Instrumentos de orientación": ["Brújula", "Sextante", "Astrolabio", "Girocompás", "Octante"],
   },
+  sports: {
+    "Deportes de raqueta": ["Tenis", "Bádminton", "Pádel", "Squash", "Frontón"],
+    "Deportes acuáticos": ["Natación", "Waterpolo", "Surf", "Piragüismo", "Buceo"],
+    "Artes marciales": ["Judo", "Kárate", "Taekwondo", "Aikido", "Esgrima"],
+    "Deportes de equipo": ["Fútbol", "Baloncesto", "Voleibol", "Rugby", "Balonmano"],
+    "Deportes de invierno": ["Esquí", "Patinaje", "Curling", "Biatlón", "Bobsleigh"],
+  },
+  geography: {
+    "Capitales europeas": ["Madrid", "París", "Roma", "Berlín", "Lisboa"],
+    "Ríos de Europa": ["Danubio", "Rin", "Támesis", "Sena", "Tíber"],
+    "Desiertos": ["Sahara", "Gobi", "Atacama", "Kalahari", "Mojave"],
+    "Mares": ["Mediterráneo", "Caribe", "Báltico", "Caspio", "Rojo"],
+    "Cordilleras": ["Andes", "Alpes", "Himalaya", "Pirineos", "Atlas"],
+  },
+  culture: {
+    "Pintores del Renacimiento": ["Miguel Ángel", "Rafael", "Botticelli", "Tiziano", "Giotto"],
+    "Escritores en español": ["Cervantes", "Borges", "Lorca", "Neruda", "Machado"],
+    "Géneros literarios": ["Novela", "Ensayo", "Poesía", "Teatro", "Fábula"],
+    "Danzas del mundo": ["Flamenco", "Tango", "Samba", "Vals", "Polca"],
+    "Juegos de mesa": ["Ajedrez", "Damas", "Dominó", "Backgammon", "Parchís"],
+  },
+  science: {
+    "Planetas del sistema solar": ["Mercurio", "Venus", "Marte", "Júpiter", "Saturno"],
+    "Huesos del cuerpo humano": ["Fémur", "Tibia", "Húmero", "Cúbito", "Peroné"],
+    "Metales preciosos": ["Oro", "Plata", "Platino", "Paladio", "Rodio"],
+    "Estados de la materia": ["Sólido", "Líquido", "Gaseoso", "Plasma", "Condensado"],
+    "Inventos del siglo XX": ["Televisión", "Internet", "Penicilina", "Transistor", "Láser"],
+  },
 } satisfies Record<string, Record<string, string[]>>;
 
 export const categoryFamilies = families;
