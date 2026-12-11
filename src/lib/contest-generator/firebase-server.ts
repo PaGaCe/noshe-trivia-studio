@@ -9,7 +9,11 @@ export class ApiError extends Error {
 export function serverServices() {
   const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   const clientEmail = process.env.CONTEST_FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.CONTEST_FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const privateKey = (process.env.CONTEST_FIREBASE_PRIVATE_KEY ?? "")
+    .replace(/\\n/g, "\n")
+    .replace(/\\\\n/g, "\n")
+    .replace(/"\s*$/g, "")
+    .replace(/^\s*"/g, "");
   const emulator = process.env.NODE_ENV !== "production" && process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST;
   if (!projectId || (!emulator && (!clientEmail || !privateKey))) {
     throw new ApiError(503, "Falta configurar Firebase en el servidor del generador.");
