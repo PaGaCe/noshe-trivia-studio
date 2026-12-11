@@ -14,6 +14,8 @@ import { PasitoCluesEditor } from "./PasitoCluesEditor";
 import { useState } from "react";
 import type { User } from "firebase/auth";
 import { contestRequest } from "@/lib/contest-generator/client";
+
+const CATALOG_GENERATOR_IDS = new Set([3, 4, 7, 9, 11, 12, 13, 15, 17, 19, 20, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
 import type { PresentationSettings } from "@/lib/domain";
 import {
   ALTO_EL_LAPIZ_LETTERS,
@@ -298,8 +300,8 @@ export function TestEditorView({
   const laPeruanada = isLaPeruanadaTest(mechanicTitle);
   const laLista = isLaListaTest(mechanicTitle);
   const laUnion = isLaUnionTest(mechanicTitle, editingTestMechanicId);
-  const catalogLibraryId = laUnion && (selectedTest?.libraryId === 19 || mechanicTitle === "La unión")
-    ? 19 : mechanicTitle === "La vuelta al cole" && editingTestMechanicId === "number" ? 27 : null;
+  const catalogLibraryId = selectedTest?.libraryId != null && CATALOG_GENERATOR_IDS.has(selectedTest.libraryId)
+    ? selectedTest.libraryId : null;
   const pasitoAPasito = isPasitoAPasitoTest(mechanicTitle);
   const mapRound = editingTestMechanicId === "geo_pin";
   const advertRound = editingTestMechanicId === "hidden_ad";
