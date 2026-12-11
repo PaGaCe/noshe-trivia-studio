@@ -39,7 +39,10 @@ export function reply(data: unknown, status = 200) {
 
 export function failure(error: unknown) {
   if (error instanceof ApiError) return reply({ error: error.message }, error.status);
-  return reply({ error: "No se pudo completar la operación. Vuelve a intentarlo." }, 500);
+  const detail = error instanceof Error ? error.message : "";
+  const safe = detail && !detail.includes("key") && !detail.includes("credential") && !detail.includes("token")
+    ? ` (${detail.slice(0, 200)})` : "";
+  return reply({ error: `No se pudo completar la operación.${safe}` }, 500);
 }
 
 export async function readBody(request: Request) {
