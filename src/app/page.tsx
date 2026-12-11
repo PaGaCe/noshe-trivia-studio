@@ -1846,7 +1846,16 @@ export default function HomePage() {
                 onSave={saveTestAndExit}
               />
             ) : activeSection === generatorSection ? (
-              <ContestGeneratorView key={authUser?.uid} user={authUser} />
+              <ContestGeneratorView key={authUser?.uid} user={authUser} onContestGenerated={(contestId) => {
+                const generated: Contest = {
+                  id: Date.now(), firestoreId: contestId, name: "Concurso generado",
+                  subtitle: "", tests: 0, status: "draft", category: "Guardado en Firebase",
+                  color: "bg-[#9BB6A0]", icon: "🎲",
+                };
+                setContests(prev => [generated, ...prev]);
+                selectContest(generated);
+                setActiveSection("Editor de concurso");
+              }} />
             ) : activeSection === "Laboratorio IA" ? (
               <AiLabView
                 featured={featured}
