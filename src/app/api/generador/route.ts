@@ -41,7 +41,7 @@ export async function POST(request: Request) {
         return reply(result, result.deleted ? 200 : 202);
       }
       case "play": return reply({ gameId: await makeGame(db, uid, id) });
-      default: throw new ApiError(400, "Operación no válido.");
+      default: throw new ApiError(400, "Operación no válida.");
     }
   } catch (error) { return failure(error); }
 }
