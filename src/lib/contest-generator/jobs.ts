@@ -128,8 +128,12 @@ export async function cancelJob(db: Firestore, uid: string, id: string) {
 export async function runJob(db: Firestore, uid: string, id: string) {
   // Previously saved jobs may resume after a deployment. Stop them until their
   // output can be opened by the original editor and presentation components.
-  if (!supportsRequestedContest(Object.keys(mechanics))) {
-    const ref = jobRef(db, id);
+  const ref = jobRef(db, id);
+  const currentJob = (await ref.get()).data() as PrivateJob | undefined;
+  const activeMechanics = currentJob?.settings
+    ? Object.keys(mechanics).filter(m => !currentJob.settings.excluded.includes(m as Mechanic))
+    : Object.keys(mechanics);
+  if (!supportsRequestedContest(activeMechanics)) {
     await db.runTransaction(async tx => {
       const current = (await tx.get(ref)).data() as PrivateJob | undefined;
       if (current?.ownerId === uid && ["pending", "running", "retry"].includes(current.status))
@@ -138,7 +142,6 @@ export async function runJob(db: Firestore, uid: string, id: string) {
     });
     return;
   }
-  const ref = jobRef(db, id);
   const lease = randomUUID();
   const job = await db.runTransaction(async tx => {
     const current = (await tx.get(ref)).data() as PrivateJob | undefined;

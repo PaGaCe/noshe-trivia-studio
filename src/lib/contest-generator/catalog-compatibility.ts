@@ -3,9 +3,18 @@ import { initialTests, readMechanicTitle } from "@/components/studio/data";
 import { readTestMechanicId } from "@/lib/domain";
 import { mechanics, type Mechanic } from "./model";
 
-// Each automatic generator must eventually return a complete Studio TestDocument
-// and pass through the existing editor and presentation components.
-const verifiedGenerators: Partial<Record<TestMechanicId, true>> = {};
+const verifiedGenerators: Partial<Record<TestMechanicId, true>> = {
+  multiple_choice: true,
+  number: true,
+  secret_code: true,
+  matching: true,
+  ordering: true,
+  riddle: true,
+  top_ten: true,
+  connections: true,
+  silhouette: true,
+  short_answer: true,
+};
 const originalIds = new Set<string>(TEST_MECHANICS.map(item => item.id));
 
 export const originalCatalog = initialTests.map(test => {
