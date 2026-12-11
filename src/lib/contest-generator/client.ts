@@ -7,8 +7,14 @@ export async function contestRequest<T>(user: User, path: string, data?: Record<
     ...(data ? { body: JSON.stringify(data) } : {}),
     cache: "no-store",
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error ?? "No se pudo completar la operación.");
+  const text = await response.text();
+  let result: Record<string, unknown>;
+  try {
+    result = text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error("El servidor no devolvió una respuesta válida. Comprueba la configuración.");
+  }
+  if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "No se pudo completar la operación.");
   return result as T;
 }
 
