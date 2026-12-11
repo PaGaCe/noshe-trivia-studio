@@ -128,12 +128,12 @@ function playChime(context: AudioContext, notes: number[], volume: number) {
 
 function PriceProductGallery({ items, reveal = false }: { items: PriceImage[]; reveal?: boolean }) {
   return (
-    <div className={`mx-auto grid max-w-5xl grid-cols-2 ${reveal ? "mt-4 gap-2 md:grid-cols-4" : "mt-8 gap-4 md:grid-cols-3"}`}>
+    <div className={`mx-auto grid max-w-6xl grid-cols-2 ${reveal ? "mt-4 gap-2 md:grid-cols-4" : "mt-8 gap-5 md:grid-cols-3"}`}>
       {items.map(({ mediaUrl, mediaName, price }, index) => (
         <figure key={`${mediaUrl}-${index}`} className="min-w-0 overflow-hidden rounded-2xl bg-black/10 p-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={mediaUrl} alt={mediaName || `Producto ${index + 1}`}
-            className={`w-full rounded-xl object-contain ${reveal ? "h-[clamp(4rem,14dvh,9rem)]" : "h-36 md:h-48"}`} />
+            className={`w-full rounded-xl object-contain ${reveal ? "h-[clamp(5rem,18dvh,12rem)]" : "h-48 md:h-64"}`} />
           {reveal && price !== undefined && (
             <figcaption className="mt-1 wrap-anywhere text-lg font-black tabular-nums md:text-2xl">{euroFormat.format(price)}</figcaption>
           )}
@@ -798,14 +798,14 @@ export default function TvPage() {
         ? `ml-auto px-3 py-1.5 ${fullLeaderboard ? "max-h-[22dvh] overflow-y-auto" : ""}`
         : "absolute right-6 top-6 z-10 max-h-[82vh] max-w-[36vw] overflow-y-auto p-4"}`}
       style={{ backgroundColor: softPanelColor, borderRadius: "var(--look-radius)" }}>
-      <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
+      <p className="text-xs font-black uppercase tracking-widest" style={{ color: mutedTextColor }}>
         {fullLeaderboard ? "Clasificación completa" : "Marcador"}
       </p>
-      <ol className={roundScreen ? "flex flex-wrap gap-x-4 gap-y-1" : "mt-2 space-y-1"}>
+      <ol className={roundScreen ? "flex flex-wrap gap-x-5 gap-y-1.5" : "mt-2 space-y-1.5"}>
         {teams.slice(0, leaderboardCount).map((team, index) => (
-          <li key={team.id} className={`flex min-w-0 justify-between gap-2 text-sm font-bold ${roundScreen ? "max-w-52" : ""}`}>
+          <li key={team.id} className={`flex min-w-0 justify-between gap-3 text-base font-bold ${roundScreen ? "max-w-60" : ""}`}>
             <span className={roundScreen && !fullLeaderboard ? "truncate" : "min-w-0 wrap-anywhere"}>{index + 1}. {team.name}</span>
-            <span className="shrink-0" style={{ color: readableAccent(design.accentColor, stageBackground) }}>{team.score}</span>
+            <span className="shrink-0 text-lg" style={{ color: readableAccent(design.accentColor, stageBackground) }}>{team.score}</span>
           </li>
         ))}
       </ol>
@@ -1178,6 +1178,9 @@ export default function TvPage() {
                         <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-black/10 px-2 text-center text-xs">
                           Falta configurar este vídeo
                         </div>
+                      )}
+                      {item.mediaName && (
+                        <p className="mt-1 truncate px-1 text-xs font-bold" style={{ opacity: .7 }}>{item.mediaName.replace(/\.[^.]+$/, "")}</p>
                       )}
                     </article>
                   ))}

@@ -90,10 +90,10 @@ export function LetterOrderInput({
           key={letter}
           data-letter-index={index}
           role="listitem"
-          className={`flex items-center gap-2 rounded-xl border p-2 transition-all duration-150 ${
+          className={`flex items-center gap-2 rounded-xl border-2 p-2 transition-all duration-150 ${
             dropIndex === index && draggingIndex !== null
               ? "scale-[1.02] border-[#E8BE50] bg-[#E8BE50]/20 ring-2 ring-[#E8BE50]"
-              : "border-white/15 bg-white/10"
+              : "border-white/25 bg-white/15"
           }`}
         >
           <button
@@ -113,7 +113,7 @@ export function LetterOrderInput({
             >
               {letter}
             </span>
-            <span className="text-xs font-bold text-[#D7E1D8]">
+            <span className="text-sm font-bold text-white/80">
               Posición {index + 1}
             </span>
           </button>
