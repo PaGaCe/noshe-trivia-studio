@@ -1179,8 +1179,8 @@ export default function TvPage() {
                           Falta configurar este vídeo
                         </div>
                       )}
-                      {item.mediaName && (
-                        <p className="mt-1 truncate px-1 text-xs font-bold" style={{ opacity: .7 }}>{item.mediaName.replace(/\.[^.]+$/, "")}</p>
+                      {item.label && (
+                        <p className="mt-1 truncate px-1 text-xs font-bold" style={{ opacity: .7 }}>{item.label}</p>
                       )}
                     </article>
                   ))}

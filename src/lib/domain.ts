@@ -819,6 +819,7 @@ export type OrderingVideo = {
   mediaName: string;
   mediaType: string;
   year: string;
+  label?: string;
 };
 
 export function isOrderingTest(name: string, mechanicId?: TestMechanicId) {
@@ -982,6 +983,7 @@ export function readOrderingItems(value: unknown): OrderingVideo[] {
       mediaName: typeof item?.mediaName === "string" ? item.mediaName : "",
       mediaType: typeof item?.mediaType === "string" ? item.mediaType : "",
       year: typeof item?.year === "string" ? item.year : "",
+      label: typeof item?.label === "string" ? item.label : "",
     };
   });
 }

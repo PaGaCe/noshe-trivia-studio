@@ -1283,7 +1283,7 @@ export function TestEditorView({
                 <p className="mt-1 text-xs text-[#829487]">Añade un clip y su año para cada letra.</p>
               </div>
               {editingOrderingItems.map((item) => (
-                <div key={item.letter} className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                <div key={item.letter} className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem]">
                   <MediaField label={`Vídeo ${item.letter}`} value={item.mediaUrl} savedName={item.mediaName}
                     kind="video" assets={mediaAssets} onUpload={onUploadMedia}
                     onChange={(asset) => onEditingOrderingItemsChange(editingOrderingItems.map((current) =>
@@ -1291,6 +1291,14 @@ export function TestEditorView({
                         ? { ...current, mediaUrl: asset?.url || "", mediaName: asset?.name || "", mediaType: asset?.contentType || "" }
                         : current,
                     ))} />
+                  <label className="block text-sm font-bold">
+                    Nombre
+                    <input type="text" aria-label={`Nombre del fragmento ${item.letter}`} placeholder="Título de la canción" value={item.label || ""}
+                      onChange={(event) => onEditingOrderingItemsChange(editingOrderingItems.map((current) =>
+                        current.letter === item.letter ? { ...current, label: event.target.value } : current,
+                      ))}
+                      className="mt-1 w-full rounded-xl border border-[#173F32]/15 bg-white p-2.5 text-sm font-normal" />
+                  </label>
                   <label className="block text-sm font-bold">
                     Año
                     <input type="text" inputMode="numeric" aria-label={`Año del fragmento ${item.letter}`} value={item.year}
