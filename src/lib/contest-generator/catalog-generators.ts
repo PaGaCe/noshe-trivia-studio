@@ -12,6 +12,7 @@ import type { Test } from "@/components/studio/types";
 import { buildRound } from "./planner";
 import { categoryFamilies } from "./connections";
 import { defaults, type Difficulty, type Mechanic } from "./model";
+import { wordChains, anagrams, progressiveClues, movieTitles, scrambleWord } from "./vocabulary";
 
 type CatalogGenerator = (seed: string, difficulty: Difficulty) => Test;
 
@@ -235,6 +236,43 @@ const generateLaLista: CatalogGenerator = (seed, _difficulty) => {
   return { ...baseTest(template), content: category.label, solution: "" };
 };
 
+const generateReaccionEnCadena: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(4);
+  const next = seededRandom(seed);
+  const chain = wordChains[next(wordChains.length)];
+  const content = `${chain.first}\n${chain.last}`;
+  return { ...baseTest(template), content, solution: chain.link };
+};
+
+const generateLaPalabreja: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(9);
+  const next = seededRandom(seed);
+  const candidates = anagrams.filter(a => a.difficulty === difficulty);
+  const pool = candidates.length ? candidates : anagrams;
+  const entry = pool[next(pool.length)];
+  const content = scrambleWord(entry.word, next);
+  return { ...baseTest(template), content, solution: entry.word };
+};
+
+const generateCineParaSordos: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(29);
+  const next = seededRandom(seed);
+  const titles = shuffle([...movieTitles], next);
+  const content = titles.slice(0, 8).join("\n");
+  validate("mime", content, "", "Cine para sordos");
+  return { ...baseTest(template, "mime"), participationMode: "oral" as const, content, solution: "" };
+};
+
+const generatePasitoAPasito: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(20);
+  const next = seededRandom(seed);
+  const candidates = progressiveClues.filter(c => c.difficulty === difficulty);
+  const pool = candidates.length ? candidates : progressiveClues;
+  const entry = pool[next(pool.length)];
+  const content = JSON.stringify({ clues: entry.clues.map(text => ({ kind: "text", text })) });
+  return { ...baseTest(template), content, solution: entry.answer };
+};
+
 const generateAloPicasso: CatalogGenerator = (seed, _difficulty) => {
   const template = templateById(28);
   const next = seededRandom(seed);
@@ -264,6 +302,10 @@ export const catalogGenerators = new Map<number, CatalogGenerator>([
   [7, generateAltoElLapiz],
   [15, generateLaLista],
   [28, generateAloPicasso],
+  [4, generateReaccionEnCadena],
+  [9, generateLaPalabreja],
+  [29, generateCineParaSordos],
+  [20, generatePasitoAPasito],
 ]);
 
 export function generateCatalogTest(libraryId: number, seed: string, difficulty: Difficulty): Test {

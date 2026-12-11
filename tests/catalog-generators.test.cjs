@@ -339,6 +339,61 @@ test("A lo Picasso genera consignas de dibujo", () => {
   }), "");
 });
 
+test("Reacción en cadena genera dos palabras y una palabra enlace", () => {
+  const { readWordChainWords } = require("../src/lib/domain.ts");
+  const template = initialTests.find(test => test.id === 4);
+  const generated = generateCatalogTest(4, "cadena-test", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  const words = readWordChainWords(generated.content);
+  assert.ok(words.first.trim(), "Falta la primera palabra");
+  assert.ok(words.last.trim(), "Falta la última palabra");
+  assert.ok(generated.solution.trim(), "Falta la palabra enlace");
+});
+
+test("La palabreja genera letras desordenadas y la solución", () => {
+  const template = initialTests.find(test => test.id === 9);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(9, "anagram-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.ok(generated.content.trim());
+    assert.ok(generated.solution.trim());
+    const sorted = (s) => [...s.toUpperCase()].sort().join("");
+    assert.equal(sorted(generated.content), sorted(generated.solution), "Las letras no coinciden");
+    assert.notEqual(generated.content.toUpperCase(), generated.solution.toUpperCase(), "El anagrama no está desordenado");
+  }
+});
+
+test("Cine para sordos genera títulos de películas para mímica", () => {
+  const { readPrompts } = require("../src/lib/rounds.ts");
+  const template = initialTests.find(test => test.id === 29);
+  const generated = generateCatalogTest(29, "mime-test", "medium");
+  assert.equal(generated.name, template.name);
+  assert.equal(generated.libraryId, template.id);
+  assert.equal(generated.mechanicId, "mime");
+  const prompts = readPrompts(generated.content);
+  assert.ok(prompts.length >= 6, "Debería generar al menos 6 consignas");
+  assert.equal(roundContentError({
+    mechanicId: "mime", content: generated.content, solution: "",
+    mediaUrl: "", mediaType: "",
+  }), "");
+});
+
+test("Pasito a pasito genera pistas progresivas de texto", () => {
+  const { readPasitoClues, PASITO_CLUE_LIMIT } = require("../src/lib/domain.ts");
+  const template = initialTests.find(test => test.id === 20);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(20, "pasito-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    const clues = readPasitoClues(generated.content);
+    assert.ok(clues.length >= 2 && clues.length <= PASITO_CLUE_LIMIT, "Debe tener entre 2 y 4 pistas");
+    assert.ok(clues.every(c => c.kind === "text" && c.text.trim()), "Todas las pistas deben tener texto");
+    assert.ok(generated.solution.trim(), "Falta la solución");
+  }
+});
+
 test("rechaza pruebas sin generador registrado", () => {
   assert.throws(() => generateCatalogTest(999, "ficticio", "easy"));
   assert.throws(() => generateCatalogTest(6, "ficticio", "easy"));
