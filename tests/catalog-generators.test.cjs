@@ -394,6 +394,39 @@ test("Pasito a pasito genera pistas progresivas de texto", () => {
   }
 });
 
+test("Esta se las tRAE genera una palabra rara con definición", () => {
+  const template = initialTests.find(test => test.id === 11);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(11, "rae-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.ok(generated.content.trim(), "Falta la palabra");
+    assert.ok(generated.solution.trim(), "Falta la definición");
+  }
+});
+
+test("Adivina la película genera emojis y título", () => {
+  const template = initialTests.find(test => test.id === 3);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(3, "emoji-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.ok(generated.content.trim(), "Faltan los emojis");
+    assert.ok(generated.solution.trim(), "Falta el título");
+  }
+});
+
+test("La peruanada genera título latinoamericano y español", () => {
+  const template = initialTests.find(test => test.id === 13);
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(13, "peru-" + difficulty, difficulty);
+    assert.equal(generated.name, template.name);
+    assert.equal(generated.libraryId, template.id);
+    assert.ok(generated.content.trim(), "Falta el título latinoamericano");
+    assert.ok(generated.solution.trim(), "Falta el título español");
+  }
+});
+
 test("rechaza pruebas sin generador registrado", () => {
   assert.throws(() => generateCatalogTest(999, "ficticio", "easy"));
   assert.throws(() => generateCatalogTest(6, "ficticio", "easy"));

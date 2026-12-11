@@ -186,6 +186,81 @@ export const movieTitles = [
   "Rocky", "E.T.", "Tiburón", "Grease",
 ];
 
+export type RareWord = { word: string; definition: string; difficulty: Difficulty };
+
+export const rareWords: RareWord[] = [
+  { word: "Petricor", definition: "Olor que produce la lluvia al caer sobre tierra seca.", difficulty: "easy" },
+  { word: "Serendipia", definition: "Hallazgo valioso que se produce de manera accidental.", difficulty: "easy" },
+  { word: "Resiliencia", definition: "Capacidad de adaptarse y recuperarse ante la adversidad.", difficulty: "easy" },
+  { word: "Efímero", definition: "Que dura muy poco tiempo.", difficulty: "easy" },
+  { word: "Acendrado", definition: "Puro, depurado, sin mancha ni defecto.", difficulty: "medium" },
+  { word: "Sempiterno", definition: "Que durará siempre, que no tendrá fin.", difficulty: "medium" },
+  { word: "Baladí", definition: "De poca importancia, insignificante.", difficulty: "medium" },
+  { word: "Lóbrego", definition: "Oscuro, sombrío, que causa tristeza.", difficulty: "medium" },
+  { word: "Próvido", definition: "Previsor, que se adelanta a las necesidades futuras.", difficulty: "hard" },
+  { word: "Acrisolado", definition: "Probado y purificado, de virtud intachable.", difficulty: "hard" },
+  { word: "Nictálope", definition: "Que ve mejor de noche o con poca luz que de día.", difficulty: "hard" },
+  { word: "Jitanjáfora", definition: "Enunciado sin sentido cuyo valor está en la sonoridad.", difficulty: "hard" },
+  { word: "Ataraxia", definition: "Estado de serenidad y ausencia de turbación.", difficulty: "medium" },
+  { word: "Sibilino", definition: "Misterioso, oscuro, con intención oculta.", difficulty: "medium" },
+  { word: "Mendaz", definition: "Que miente o contiene mentira.", difficulty: "hard" },
+  { word: "Vesania", definition: "Locura, demencia, furia extrema.", difficulty: "hard" },
+];
+
+export type MovieEmoji = { emojis: string; title: string; difficulty: Difficulty };
+
+export const movieEmojis: MovieEmoji[] = [
+  { emojis: "🦁👑", title: "El Rey León", difficulty: "easy" },
+  { emojis: "🧊🚢💔", title: "Titanic", difficulty: "easy" },
+  { emojis: "🧸🚀🌍", title: "Toy Story", difficulty: "easy" },
+  { emojis: "⚡🧙‍♂️🏰", title: "Harry Potter", difficulty: "easy" },
+  { emojis: "🐠🔍🌊", title: "Buscando a Nemo", difficulty: "easy" },
+  { emojis: "❄️👸⛄", title: "Frozen", difficulty: "easy" },
+  { emojis: "🧟‍♂️🌍🔫", title: "Guerra mundial Z", difficulty: "medium" },
+  { emojis: "🕷️🦸‍♂️🏙️", title: "Spider-Man", difficulty: "easy" },
+  { emojis: "🏴‍☠️🚢💀", title: "Piratas del Caribe", difficulty: "easy" },
+  { emojis: "🐉👧🛤️", title: "El viaje de Chihiro", difficulty: "medium" },
+  { emojis: "🧪💊🔴🔵", title: "Matrix", difficulty: "medium" },
+  { emojis: "🦖🏝️⚡", title: "Jurassic Park", difficulty: "easy" },
+  { emojis: "👽📞🏠🚲", title: "E.T.", difficulty: "medium" },
+  { emojis: "🏃‍♂️🍫🪶", title: "Forrest Gump", difficulty: "medium" },
+  { emojis: "⭐⚔️🌌", title: "Star Wars", difficulty: "easy" },
+  { emojis: "🐀👨‍🍳🇫🇷", title: "Ratatouille", difficulty: "medium" },
+  { emojis: "🤖❤️🌱", title: "WALL-E", difficulty: "medium" },
+  { emojis: "🏠🎈👴", title: "Up", difficulty: "medium" },
+  { emojis: "🧛‍♂️🩸🏰", title: "Drácula", difficulty: "medium" },
+  { emojis: "🦈🏖️😱", title: "Tiburón", difficulty: "medium" },
+  { emojis: "🐒👑🌴", title: "Tarzán", difficulty: "hard" },
+  { emojis: "🐘🎪✈️", title: "Dumbo", difficulty: "hard" },
+  { emojis: "🌹🐺🏰", title: "La Bella y la Bestia", difficulty: "hard" },
+  { emojis: "🧞‍♂️🏜️🕌", title: "Aladdín", difficulty: "hard" },
+];
+
+export type MovieTitle = { latinoamericano: string; espanol: string; difficulty: Difficulty };
+
+export const movieTitlePairs: MovieTitle[] = [
+  { latinoamericano: "Rápidos y furiosos", espanol: "A todo gas", difficulty: "easy" },
+  { latinoamericano: "Lluvia de hamburguesas", espanol: "Bienvenidos a Bellolandia", difficulty: "medium" },
+  { latinoamericano: "Enredados", espanol: "Rapunzel", difficulty: "easy" },
+  { latinoamericano: "Un amigo para Frank", espanol: "Robot & Frank", difficulty: "hard" },
+  { latinoamericano: "Intensa-mente", espanol: "Del revés", difficulty: "easy" },
+  { latinoamericano: "Los increíbles", espanol: "Los Increíbles", difficulty: "easy" },
+  { latinoamericano: "Mi villano favorito", espanol: "Gru, mi villano favorito", difficulty: "easy" },
+  { latinoamericano: "Valiente", espanol: "Brave (Indomable)", difficulty: "medium" },
+  { latinoamericano: "Coco", espanol: "Coco", difficulty: "easy" },
+  { latinoamericano: "Zootopia", espanol: "Zootrópolis", difficulty: "medium" },
+  { latinoamericano: "Moana", espanol: "Vaiana", difficulty: "easy" },
+  { latinoamericano: "Ratatouille", espanol: "Ratatouille", difficulty: "easy" },
+  { latinoamericano: "Cómo entrenar a tu dragón", espanol: "Cómo entrenar a tu dragón", difficulty: "easy" },
+  { latinoamericano: "Buscando a Dory", espanol: "Buscando a Dory", difficulty: "easy" },
+  { latinoamericano: "Ralph el demoledor", espanol: "¡Rompe Ralph!", difficulty: "medium" },
+  { latinoamericano: "Monsters Inc.", espanol: "Monstruos, S.A.", difficulty: "medium" },
+  { latinoamericano: "Cars", espanol: "Cars", difficulty: "easy" },
+  { latinoamericano: "Lilo y Stitch", espanol: "Lilo & Stitch", difficulty: "easy" },
+  { latinoamericano: "Kung Fu Panda", espanol: "Kung Fu Panda", difficulty: "easy" },
+  { latinoamericano: "El origen de los guardianes", espanol: "El origen de los guardianes", difficulty: "medium" },
+];
+
 export function scrambleWord(word: string, next: (limit: number) => number) {
   const letters = [...word.toUpperCase()];
   for (let i = letters.length - 1; i > 0; i--) {

@@ -12,7 +12,7 @@ import type { Test } from "@/components/studio/types";
 import { buildRound } from "./planner";
 import { categoryFamilies } from "./connections";
 import { defaults, type Difficulty, type Mechanic } from "./model";
-import { wordChains, anagrams, progressiveClues, movieTitles, scrambleWord } from "./vocabulary";
+import { wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords, movieEmojis, movieTitlePairs } from "./vocabulary";
 
 type CatalogGenerator = (seed: string, difficulty: Difficulty) => Test;
 
@@ -283,6 +283,33 @@ const generateAloPicasso: CatalogGenerator = (seed, _difficulty) => {
   return { ...baseTest(template, "drawing"), participationMode: "oral" as const, content, solution: "" };
 };
 
+const generateEstaSeLastRAE: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(11);
+  const next = seededRandom(seed);
+  const candidates = rareWords.filter(w => w.difficulty === difficulty);
+  const pool = candidates.length ? candidates : rareWords;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: entry.word, solution: entry.definition };
+};
+
+const generateAdivinaLaPelicula: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(3);
+  const next = seededRandom(seed);
+  const candidates = movieEmojis.filter(m => m.difficulty === difficulty);
+  const pool = candidates.length ? candidates : movieEmojis;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: entry.emojis, solution: entry.title };
+};
+
+const generateLaPeruanada: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(13);
+  const next = seededRandom(seed);
+  const candidates = movieTitlePairs.filter(m => m.difficulty === difficulty);
+  const pool = candidates.length ? candidates : movieTitlePairs;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: entry.latinoamericano, solution: entry.espanol };
+};
+
 export const catalogGenerators = new Map<number, CatalogGenerator>([
   [19, generateLaUnion],
   [27, generateLaVueltaAlCole],
@@ -306,6 +333,9 @@ export const catalogGenerators = new Map<number, CatalogGenerator>([
   [9, generateLaPalabreja],
   [29, generateCineParaSordos],
   [20, generatePasitoAPasito],
+  [11, generateEstaSeLastRAE],
+  [3, generateAdivinaLaPelicula],
+  [13, generateLaPeruanada],
 ]);
 
 export function generateCatalogTest(libraryId: number, seed: string, difficulty: Difficulty): Test {
