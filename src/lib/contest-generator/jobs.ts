@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { supportsRequestedContest } from "./catalog-compatibility";
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "./firebase-server";
-import { asRecord, defaults, difficulties, factTopics, formats, mechanics, personalities, settingsError, totalRounds, type FactTopic, type JobSummary, type Mechanic, type Round, type Settings } from "./model";
+import { asRecord, defaults, difficulties, factTopics, formats, isOptInMechanic, mechanics, personalities, settingsError, totalRounds, type FactTopic, type JobSummary, type Mechanic, type Round, type Settings } from "./model";
 import { buildPlan, buildRound, fingerprint, type Vocabulary } from "./planner";
 import { aiEnabled, contestTheme, type ContestTheme } from "./provider";
 
@@ -82,8 +82,13 @@ export async function listJobs(db: Firestore, uid: string) {
   });
 }
 
+function usedMechanics(settings: Settings) {
+  return (Object.keys(mechanics) as Mechanic[]).filter(id =>
+    !settings.excluded.includes(id) && (!isOptInMechanic(id) || settings.required.includes(id)));
+}
+
 export async function createJob(db: Firestore, uid: string, settings: Settings, id: string) {
-  if (!supportsRequestedContest(Object.keys(mechanics).filter(mechanic => !settings.excluded.includes(mechanic as Mechanic))))
+  if (!supportsRequestedContest(usedMechanics(settings)))
     throw new ApiError(409, "La generación está pendiente de adaptar las pruebas al catálogo original de Studio.");
   if (settings.provider === "ai" && !aiEnabled(uid)) throw new ApiError(403, "No hay un proveedor de IA autorizado para esta cuenta.");
   return db.runTransaction(async tx => {
@@ -131,7 +136,7 @@ export async function runJob(db: Firestore, uid: string, id: string) {
   const ref = jobRef(db, id);
   const currentJob = (await ref.get()).data() as PrivateJob | undefined;
   const activeMechanics = currentJob?.settings
-    ? Object.keys(mechanics).filter(m => !currentJob.settings.excluded.includes(m as Mechanic))
+    ? usedMechanics(currentJob.settings)
     : Object.keys(mechanics);
   if (!supportsRequestedContest(activeMechanics)) {
     await db.runTransaction(async tx => {
