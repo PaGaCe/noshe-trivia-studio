@@ -579,6 +579,208 @@ export const matchingPairSets: MatchingPairSet[] = [
   },
 ];
 
+export type BrandEntry = { name: string; hint: string; difficulty: Difficulty };
+
+export const brandBank: BrandEntry[] = [
+  { name: "Nike", hint: "Marca deportiva del swoosh", difficulty: "easy" },
+  { name: "Apple", hint: "Manzana mordida tecnológica", difficulty: "easy" },
+  { name: "McDonald's", hint: "Arcos dorados de comida rápida", difficulty: "easy" },
+  { name: "Coca-Cola", hint: "Refresco de cola más famoso", difficulty: "easy" },
+  { name: "Adidas", hint: "Tres franjas deportivas", difficulty: "easy" },
+  { name: "IKEA", hint: "Muebles suecos en azul y amarillo", difficulty: "easy" },
+  { name: "Starbucks", hint: "Sirena verde del café", difficulty: "easy" },
+  { name: "Ferrari", hint: "Caballo rampante italiano", difficulty: "easy" },
+  { name: "Google", hint: "Buscador de letras de colores", difficulty: "easy" },
+  { name: "Amazon", hint: "Flecha de la A a la Z", difficulty: "easy" },
+  { name: "Zara", hint: "Moda española de Inditex", difficulty: "medium" },
+  { name: "Spotify", hint: "Ondas verdes de música", difficulty: "medium" },
+  { name: "Netflix", hint: "N roja de streaming", difficulty: "medium" },
+  { name: "Lego", hint: "Bloques de construcción daneses", difficulty: "medium" },
+  { name: "Lacoste", hint: "Cocodrilo verde francés", difficulty: "medium" },
+  { name: "Puma", hint: "Felino saltando sobre la marca", difficulty: "medium" },
+  { name: "Rolex", hint: "Corona dorada de relojería suiza", difficulty: "medium" },
+  { name: "Shell", hint: "Concha amarilla y roja de gasolina", difficulty: "medium" },
+  { name: "Versace", hint: "Medusa de la moda italiana", difficulty: "hard" },
+  { name: "Lamborghini", hint: "Toro bravo de supercoches", difficulty: "hard" },
+  { name: "Chanel", hint: "Dos ces entrelazadas de alta costura", difficulty: "hard" },
+  { name: "Porsche", hint: "Escudo de Stuttgart con caballo", difficulty: "hard" },
+  { name: "Burberry", hint: "Patrón de tartán británico", difficulty: "hard" },
+  { name: "Toblerone", hint: "Montaña con oso escondido", difficulty: "hard" },
+];
+
+export type ProductEntry = { name: string; price: number; difficulty: Difficulty };
+
+export const productBank: ProductEntry[] = [
+  { name: "Barra de pan", price: 1.20, difficulty: "easy" },
+  { name: "Litro de leche", price: 1.05, difficulty: "easy" },
+  { name: "Docena de huevos", price: 2.80, difficulty: "easy" },
+  { name: "Kilo de naranjas", price: 1.90, difficulty: "easy" },
+  { name: "Tableta de chocolate", price: 2.50, difficulty: "easy" },
+  { name: "Botella de aceite de oliva (1 L)", price: 9.50, difficulty: "easy" },
+  { name: "Pack de 6 yogures", price: 2.40, difficulty: "easy" },
+  { name: "Bolsa de patatas fritas", price: 1.80, difficulty: "easy" },
+  { name: "Lata de atún", price: 1.60, difficulty: "easy" },
+  { name: "Café molido (250 g)", price: 3.50, difficulty: "easy" },
+  { name: "Auriculares inalámbricos", price: 29.99, difficulty: "medium" },
+  { name: "Cargador portátil", price: 19.99, difficulty: "medium" },
+  { name: "Mochila escolar", price: 35.00, difficulty: "medium" },
+  { name: "Zapatillas deportivas", price: 69.99, difficulty: "medium" },
+  { name: "Reloj digital", price: 24.95, difficulty: "medium" },
+  { name: "Juego de mesa Catan", price: 39.99, difficulty: "medium" },
+  { name: "Sartén antiadherente", price: 22.50, difficulty: "medium" },
+  { name: "Paraguas plegable", price: 12.99, difficulty: "medium" },
+  { name: "Consola Nintendo Switch", price: 299.99, difficulty: "hard" },
+  { name: "Robot aspirador", price: 189.00, difficulty: "hard" },
+  { name: "Bicicleta de montaña", price: 349.00, difficulty: "hard" },
+  { name: "Cafetera espresso", price: 79.99, difficulty: "hard" },
+  { name: "Patinete eléctrico", price: 399.00, difficulty: "hard" },
+  { name: "Televisor 50 pulgadas", price: 449.00, difficulty: "hard" },
+];
+
+export type SongEntry = { title: string; artist: string; year: number; difficulty: Difficulty };
+
+export const songBank: SongEntry[] = [
+  { title: "Macarena", artist: "Los del Río", year: 1993, difficulty: "easy" },
+  { title: "La Bamba", artist: "Ritchie Valens", year: 1958, difficulty: "easy" },
+  { title: "Livin' la Vida Loca", artist: "Ricky Martin", year: 1999, difficulty: "easy" },
+  { title: "Waka Waka", artist: "Shakira", year: 2010, difficulty: "easy" },
+  { title: "Despacito", artist: "Luis Fonsi", year: 2017, difficulty: "easy" },
+  { title: "Thriller", artist: "Michael Jackson", year: 1982, difficulty: "easy" },
+  { title: "Bohemian Rhapsody", artist: "Queen", year: 1975, difficulty: "easy" },
+  { title: "Billie Jean", artist: "Michael Jackson", year: 1983, difficulty: "easy" },
+  { title: "Hotel California", artist: "Eagles", year: 1977, difficulty: "medium" },
+  { title: "Stayin' Alive", artist: "Bee Gees", year: 1977, difficulty: "medium" },
+  { title: "Sweet Child O' Mine", artist: "Guns N' Roses", year: 1987, difficulty: "medium" },
+  { title: "Smells Like Teen Spirit", artist: "Nirvana", year: 1991, difficulty: "medium" },
+  { title: "Vivo por ella", artist: "Andrea Bocelli", year: 1995, difficulty: "medium" },
+  { title: "La Flaca", artist: "Jarabe de Palo", year: 1996, difficulty: "medium" },
+  { title: "Aserejé", artist: "Las Ketchup", year: 2002, difficulty: "medium" },
+  { title: "La Tortura", artist: "Shakira", year: 2005, difficulty: "medium" },
+  { title: "Shape of You", artist: "Ed Sheeran", year: 2017, difficulty: "medium" },
+  { title: "Blinding Lights", artist: "The Weeknd", year: 2020, difficulty: "medium" },
+  { title: "Entre dos aguas", artist: "Paco de Lucía", year: 1973, difficulty: "hard" },
+  { title: "Corazón partío", artist: "Alejandro Sanz", year: 1997, difficulty: "hard" },
+  { title: "Volver", artist: "Estrella Morente", year: 2006, difficulty: "hard" },
+  { title: "Hijo de la luna", artist: "Mecano", year: 1986, difficulty: "hard" },
+  { title: "Mediterranean Sundance", artist: "Al Di Meola", year: 1977, difficulty: "hard" },
+  { title: "Pienso en tu mirá", artist: "Rosalía", year: 2018, difficulty: "hard" },
+  { title: "Me gustas tú", artist: "Manu Chao", year: 2001, difficulty: "medium" },
+  { title: "Vivir mi vida", artist: "Marc Anthony", year: 2013, difficulty: "easy" },
+  { title: "Bailando", artist: "Enrique Iglesias", year: 2014, difficulty: "easy" },
+  { title: "La Camisa Negra", artist: "Juanes", year: 2004, difficulty: "medium" },
+  { title: "Whenever, Wherever", artist: "Shakira", year: 2001, difficulty: "medium" },
+  { title: "Mi gente", artist: "J Balvin", year: 2017, difficulty: "medium" },
+];
+
+export type MovieClipEntry = { title: string; year: number; difficulty: Difficulty };
+
+export const movieClipBank: MovieClipEntry[] = [
+  { title: "Titanic", year: 1997, difficulty: "easy" },
+  { title: "El Rey León", year: 1994, difficulty: "easy" },
+  { title: "Harry Potter y la piedra filosofal", year: 2001, difficulty: "easy" },
+  { title: "Piratas del Caribe", year: 2003, difficulty: "easy" },
+  { title: "Star Wars: Episodio IV", year: 1977, difficulty: "easy" },
+  { title: "E.T.", year: 1982, difficulty: "easy" },
+  { title: "Regreso al futuro", year: 1985, difficulty: "easy" },
+  { title: "Jurassic Park", year: 1993, difficulty: "easy" },
+  { title: "Forrest Gump", year: 1994, difficulty: "medium" },
+  { title: "Matrix", year: 1999, difficulty: "medium" },
+  { title: "El Padrino", year: 1972, difficulty: "medium" },
+  { title: "Gladiator", year: 2000, difficulty: "medium" },
+  { title: "El Señor de los Anillos", year: 2001, difficulty: "medium" },
+  { title: "Indiana Jones", year: 1981, difficulty: "medium" },
+  { title: "Toy Story", year: 1995, difficulty: "easy" },
+  { title: "Frozen", year: 2013, difficulty: "easy" },
+  { title: "Coco", year: 2017, difficulty: "medium" },
+  { title: "Buscando a Nemo", year: 2003, difficulty: "easy" },
+  { title: "Up", year: 2009, difficulty: "medium" },
+  { title: "Shrek", year: 2001, difficulty: "easy" },
+  { title: "Los Vengadores", year: 2012, difficulty: "medium" },
+  { title: "Interstellar", year: 2014, difficulty: "hard" },
+  { title: "Parásitos", year: 2019, difficulty: "hard" },
+  { title: "Amélie", year: 2001, difficulty: "hard" },
+  { title: "Cinema Paradiso", year: 1988, difficulty: "hard" },
+  { title: "El laberinto del fauno", year: 2006, difficulty: "hard" },
+  { title: "Volver", year: 2006, difficulty: "hard" },
+  { title: "Mar adentro", year: 2004, difficulty: "hard" },
+];
+
+export type SevilleLocation = { name: string; lat: number; lng: number; hint: string; difficulty: Difficulty };
+
+export const sevilleLocations: SevilleLocation[] = [
+  { name: "Plaza de España", lat: 37.3772, lng: -5.9869, hint: "Plaza semicircular con canal y puentes", difficulty: "easy" },
+  { name: "Catedral de Sevilla", lat: 37.3861, lng: -5.9932, hint: "La catedral gótica más grande del mundo", difficulty: "easy" },
+  { name: "Torre del Oro", lat: 37.3824, lng: -5.9963, hint: "Torre albarrana dodecagonal junto al río", difficulty: "easy" },
+  { name: "Real Alcázar", lat: 37.3838, lng: -5.9910, hint: "Palacio real mudéjar junto a la catedral", difficulty: "easy" },
+  { name: "Puente de Triana", lat: 37.3860, lng: -6.0017, hint: "Puente de hierro sobre el Guadalquivir", difficulty: "easy" },
+  { name: "Metropol Parasol (Setas)", lat: 37.3932, lng: -5.9918, hint: "Estructura de madera en la Encarnación", difficulty: "easy" },
+  { name: "Barrio de Santa Cruz", lat: 37.3850, lng: -5.9880, hint: "Callejuelas estrechas junto al Alcázar", difficulty: "medium" },
+  { name: "Parque de María Luisa", lat: 37.3740, lng: -5.9870, hint: "Gran parque con fuentes y glorietas", difficulty: "medium" },
+  { name: "Calle Sierpes", lat: 37.3900, lng: -5.9950, hint: "Calle comercial peatonal del centro", difficulty: "medium" },
+  { name: "Archivo de Indias", lat: 37.3851, lng: -5.9926, hint: "Edificio renacentista entre la catedral y el Alcázar", difficulty: "medium" },
+  { name: "Plaza del Salvador", lat: 37.3892, lng: -5.9926, hint: "Plaza con la segunda iglesia más grande de Sevilla", difficulty: "medium" },
+  { name: "Alameda de Hércules", lat: 37.3975, lng: -5.9960, hint: "Paseo con columnas romanas y terrazas", difficulty: "medium" },
+  { name: "Plaza de la Alfalfa", lat: 37.3885, lng: -5.9905, hint: "Pequeña plaza con fuente en el centro histórico", difficulty: "hard" },
+  { name: "Iglesia de San Luis de los Franceses", lat: 37.3942, lng: -5.9942, hint: "Iglesia barroca con cúpula pintada", difficulty: "hard" },
+  { name: "Hospital de los Venerables", lat: 37.3845, lng: -5.9896, hint: "Edificio barroco en Santa Cruz con patio", difficulty: "hard" },
+  { name: "Plaza del Cabildo", lat: 37.3870, lng: -5.9960, hint: "Plaza semicircular junto a la avenida de la Constitución", difficulty: "hard" },
+  { name: "Palacio de las Dueñas", lat: 37.3938, lng: -5.9915, hint: "Palacio de la Casa de Alba en calle Dueñas", difficulty: "hard" },
+  { name: "Torre de Don Fadrique", lat: 37.3900, lng: -5.9988, hint: "Torre gótica en el convento de Santa Clara", difficulty: "hard" },
+];
+
+export type SpanishAdEntry = { brand: string; product: string; slogan: string; difficulty: Difficulty };
+
+export const spanishAdBank: SpanishAdEntry[] = [
+  { brand: "Cola Cao", product: "Cacao en polvo", slogan: "Yo soy aquel negrito del África tropical", difficulty: "easy" },
+  { brand: "Nocilla", product: "Crema de cacao", slogan: "Ñam, ñam", difficulty: "easy" },
+  { brand: "Actimel", product: "Lácteo probiótico", slogan: "Ayuda a tus defensas", difficulty: "easy" },
+  { brand: "Fairy", product: "Lavavajillas", slogan: "Un poco es mucho", difficulty: "easy" },
+  { brand: "El Almendro", product: "Turrón", slogan: "Vuelve a casa por Navidad", difficulty: "easy" },
+  { brand: "Campofrío", product: "Embutidos", slogan: "Eso solo se bebe en España", difficulty: "medium" },
+  { brand: "Kas", product: "Refresco de naranja", slogan: "Kas es Kas", difficulty: "medium" },
+  { brand: "Loewe", product: "Perfume", slogan: "Solo Loewe", difficulty: "medium" },
+  { brand: "Cruzcampo", product: "Cerveza", slogan: "Con mucho acento", difficulty: "medium" },
+  { brand: "Estrella Damm", product: "Cerveza", slogan: "Mediterráneamente", difficulty: "medium" },
+  { brand: "Freixenet", product: "Cava", slogan: "Burbujas de cava", difficulty: "medium" },
+  { brand: "Ruavieja", product: "Licor de hierbas", slogan: "Tenemos que vernos más", difficulty: "medium" },
+  { brand: "Lotería de Navidad", product: "Lotería", slogan: "El mayor premio es compartirlo", difficulty: "easy" },
+  { brand: "Calvo", product: "Atún en lata", slogan: "Eres bienvenido", difficulty: "hard" },
+  { brand: "Amstel", product: "Cerveza", slogan: "Para corazones inquietos", difficulty: "hard" },
+  { brand: "Schweppes", product: "Tónica", slogan: "¿Desde cuándo bebe usted Schweppes?", difficulty: "hard" },
+];
+
+export type ViralVideoQuestion = { title: string; questions: [string, string]; answers: [string, string]; difficulty: Difficulty };
+
+export const viralVideoBank: ViralVideoQuestion[] = [
+  { title: "Charlie Bit My Finger", questions: ["¿Qué dedo muerde Charlie?", "¿De qué color es la camiseta del hermano mayor?"], answers: ["El índice", "Blanca"], difficulty: "easy" },
+  { title: "Dramatic Chipmunk", questions: ["¿Qué animal aparece realmente en el vídeo?", "¿Cuántos segundos dura el clip original?"], answers: ["Una ardilla de las praderas", "5 segundos"], difficulty: "medium" },
+  { title: "Keyboard Cat", questions: ["¿Qué instrumento toca el gato?", "¿De qué color es la camiseta que lleva el gato?"], answers: ["Un teclado electrónico", "Azul"], difficulty: "medium" },
+  { title: "David After Dentist", questions: ["¿De dónde vuelve David?", "¿Qué frase se hizo famosa del vídeo?"], answers: ["Del dentista", "Is this real life?"], difficulty: "medium" },
+  { title: "Nyan Cat", questions: ["¿Qué alimento forma el cuerpo del gato?", "¿Qué deja tras de sí al volar?"], answers: ["Una tostada con mermelada", "Un arcoíris"], difficulty: "easy" },
+  { title: "Gangnam Style", questions: ["¿De qué país es el cantante?", "¿Qué movimiento de baile se hizo viral?"], answers: ["Corea del Sur", "El baile del caballo"], difficulty: "easy" },
+  { title: "Evolution of Dance", questions: ["¿Cuántos bailes diferentes se imitan en el vídeo?", "¿El actor baila solo o acompañado?"], answers: ["Más de 30", "Solo"], difficulty: "hard" },
+  { title: "Double Rainbow", questions: ["¿Cuántos arcoíris se ven en el cielo?", "¿Qué reacción tiene la persona que graba?"], answers: ["Dos", "Llora de emoción"], difficulty: "medium" },
+  { title: "Ice Bucket Challenge", questions: ["¿Para qué enfermedad se recaudaba dinero?", "¿Qué se echa la gente por encima?"], answers: ["ELA (esclerosis lateral amiotrófica)", "Un cubo de agua con hielo"], difficulty: "easy" },
+  { title: "Harlem Shake", questions: ["¿Qué pasa cuando suena el drop de la canción?", "¿Quién es el productor de la canción original?"], answers: ["Todos empiezan a bailar alocadamente", "Baauer"], difficulty: "hard" },
+  { title: "Mannequin Challenge", questions: ["¿Qué hacen las personas en el vídeo?", "¿Qué canción sonaba de fondo habitualmente?"], answers: ["Se quedan completamente quietos como maniquíes", "Black Beatles de Rae Sremmurd"], difficulty: "hard" },
+  { title: "Baby Shark", questions: ["¿Cuántos miembros de la familia tiburón se nombran?", "¿Qué gesto se hace con las manos?"], answers: ["Cinco (baby, mama, papa, grandma, grandpa)", "Abrir y cerrar como una boca de tiburón"], difficulty: "easy" },
+];
+
+export type SongLyricsEntry = { title: string; artist: string; fragment: string; continuation: string; difficulty: Difficulty };
+
+export const songLyricsBank: SongLyricsEntry[] = [
+  { title: "La Macarena", artist: "Los del Río", fragment: "Dale a tu cuerpo alegría, Macarena, que tu cuerpo es pa' darle alegría y cosa buena...", continuation: "Dale a tu cuerpo alegría, Macarena, eeeh, Macarena", difficulty: "easy" },
+  { title: "Aserejé", artist: "Las Ketchup", fragment: "Aserejé, ja de jé, de jebe tu de jebere seibiunouva...", continuation: "Majavi an de bugui an de güididípi", difficulty: "medium" },
+  { title: "Corazón partío", artist: "Alejandro Sanz", fragment: "Ya lo ves, que no hay dos sin tres, que la vida va y viene y que no se detiene...", continuation: "Y qué sé yo", difficulty: "medium" },
+  { title: "La Flaca", artist: "Jarabe de Palo", fragment: "Por un beso de la Flaca yo daría lo que fuera, por un beso de ella...", continuation: "Aunque solo uno fuera", difficulty: "medium" },
+  { title: "Hijo de la luna", artist: "Mecano", fragment: "Tonto el que no entienda, cuenta una leyenda, que una hembra gitana...", continuation: "Conjuró a la luna hasta el amanecer", difficulty: "hard" },
+  { title: "Vivir mi vida", artist: "Marc Anthony", fragment: "Voy a reír, voy a bailar, vivir mi vida, la la la la...", continuation: "Voy a reír, voy a gozar, vivir mi vida, la la la la", difficulty: "easy" },
+  { title: "Despacito", artist: "Luis Fonsi", fragment: "Despacito, quiero respirar tu cuello despacito...", continuation: "Deja que te diga cosas al oído", difficulty: "easy" },
+  { title: "Bailando", artist: "Enrique Iglesias", fragment: "Yo te miro, se me corta la respiración, cuando tú me miras se me sube el corazón...", continuation: "Y en un silencio tu mirada dice mil palabras", difficulty: "medium" },
+  { title: "Me gustas tú", artist: "Manu Chao", fragment: "Me gustan los aviones, me gustas tú, me gusta viajar...", continuation: "Me gustas tú, me gusta la mañana, me gustas tú", difficulty: "easy" },
+  { title: "Macarena", artist: "Los del Río", fragment: "Macarena tiene un novio que se llama...", continuation: "Que se llama de apellido Vitorino", difficulty: "hard" },
+];
+
 export function scrambleWord(word: string, next: (limit: number) => number) {
   const letters = [...word.toUpperCase()];
   for (let i = letters.length - 1; i > 0; i--) {

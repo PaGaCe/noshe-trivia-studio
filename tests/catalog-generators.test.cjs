@@ -417,7 +417,85 @@ test("La peruanada genera título latinoamericano y español", () => {
   }
 });
 
+test("Tu logo me suena genera marca con pista", () => {
+  const generated = generateCatalogTest(1, "logo-easy", "easy");
+  assert.equal(generated.name, initialTests.find(t => t.id === 1).name);
+  assert.ok(generated.solution.trim(), "Falta la marca");
+  assert.equal(generated.logoMysteryImageUrl, "");
+});
+
+test("El orden de los factores genera 5 canciones con años", () => {
+  const generated = generateCatalogTest(5, "orden-easy", "easy");
+  assert.equal(generated.name, initialTests.find(t => t.id === 5).name);
+  assert.ok(generated.orderingItems, "Faltan los items de ordenación");
+  assert.equal(generated.orderingItems.length, 5);
+  assert.ok(generated.orderingItems.every(i => i.year && i.label), "Falta año o título en algún item");
+  assert.equal(generated.solution.length, 5, "La solución debe tener 5 letras");
+});
+
+test("¿Cómo decIA? genera título de canción", () => {
+  const generated = generateCatalogTest(6, "deciA-easy", "easy");
+  assert.ok(generated.solution.trim(), "Falta el título de la canción");
+});
+
+test("Cinéfilos genera 7 películas", () => {
+  const generated = generateCatalogTest(10, "cine-easy", "easy");
+  assert.ok(generated.cinemaItems, "Faltan los clips de cine");
+  assert.equal(generated.cinemaItems.length, 7);
+  assert.ok(generated.cinemaItems.every(c => c.movieTitle), "Falta título en algún clip");
+});
+
+test("Mil ojos quiero genera 2 preguntas y respuestas", () => {
+  const generated = generateCatalogTest(14, "milojos-easy", "easy");
+  assert.ok(generated.content.trim(), "Falta el contenido");
+  assert.ok(generated.solution.trim(), "Falta la solución");
+});
+
+test("Batidora musical genera título de canción", () => {
+  const generated = generateCatalogTest(16, "batidora-easy", "easy");
+  assert.ok(generated.solution.trim(), "Falta el título de la canción");
+});
+
+test("GEOGUESSR genera coordenadas de Sevilla", () => {
+  const generated = generateCatalogTest(21, "geo-easy", "easy");
+  assert.ok(generated.solution.includes(","), "Las coordenadas deben tener formato lat,lng");
+  const [lat, lng] = generated.solution.split(",").map(Number);
+  assert.ok(lat > 37 && lat < 38, "Latitud fuera de Sevilla");
+  assert.ok(lng > -6.1 && lng < -5.9, "Longitud fuera de Sevilla");
+});
+
+test("El precio justo genera productos con precios", () => {
+  const generated = generateCatalogTest(23, "precio-easy", "easy");
+  assert.ok(generated.content.trim(), "Falta el contenido");
+  const products = JSON.parse(generated.content);
+  assert.ok(Array.isArray(products), "El contenido debe ser un array");
+  assert.ok(products.length >= 3, "Debe haber al menos 3 productos");
+  assert.ok(products.every(p => p.mediaName && p.price), "Falta nombre o precio en algún producto");
+});
+
+test("Publicidad encubierta genera marca española", () => {
+  const generated = generateCatalogTest(37, "pub-easy", "easy");
+  assert.ok(generated.solution.trim(), "Falta la marca");
+});
+
+test("Al pie de la letra genera frase de continuación", () => {
+  const generated = generateCatalogTest(18, "letra-easy", "easy");
+  assert.ok(generated.solution.trim(), "Falta la frase de continuación");
+});
+
+test("¿Qué pasará? genera 4 opciones", () => {
+  const generated = generateCatalogTest(8, "quepasara-easy", "easy");
+  const options = JSON.parse(generated.content);
+  assert.ok(options.A && options.B && options.C && options.D, "Faltan opciones");
+  assert.ok(["A", "B", "C", "D"].includes(generated.solution), "La solución debe ser A, B, C o D");
+});
+
+test("Tiene los ojos de la madre genera nombre", () => {
+  const generated = generateCatalogTest(2, "ojos-easy", "easy");
+  assert.ok(generated.solution.trim(), "Falta el nombre");
+});
+
 test("rechaza pruebas sin generador registrado", () => {
   assert.throws(() => generateCatalogTest(999, "ficticio", "easy"));
-  assert.throws(() => generateCatalogTest(6, "ficticio", "easy"));
+  assert.throws(() => generateCatalogTest(0, "ficticio", "easy"));
 });

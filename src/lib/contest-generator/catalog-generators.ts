@@ -2,17 +2,23 @@ import { createHash } from "node:crypto";
 import {
   hasCompleteLaUnionPairs, LA_UNION_LETTERS, LA_UNION_NUMBERS,
   readLaUnionLabels, readLaUnionPairs, writeLaUnionPairs,
-  writeMultipleChoiceContent,
-  type TestMechanicId,
+  writeMultipleChoiceContent, writePriceProducts, writeMilOjosQuestions,
+  writeMilOjosSolutions, writeWhatNextOptions, writeAlPieDeLaLetraKaraoke,
+  type TestMechanicId, type OrderingVideo, type CinemaClip,
 } from "@/lib/domain";
-import { readCodeClues, connectionGroups, CODE_CLUE_COUNT } from "@/lib/advanced-rounds";
+import { readCodeClues, connectionGroups, CODE_CLUE_COUNT, writeMapPoint } from "@/lib/advanced-rounds";
 import { readPrompts, readTabooCard, readTopTen, roundContentError, TOP_TEN_SIZE } from "@/lib/rounds";
 import { initialTests, readMechanicTitle } from "@/components/studio/data";
 import type { Test } from "@/components/studio/types";
 import { buildRound } from "./planner";
 import { categoryFamilies } from "./connections";
 import { defaults, type Difficulty } from "./model";
-import { wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords, movieEmojis, movieTitlePairs, fakeNewsSets, cultureQuestions, logicPuzzles, rebuses, matchingPairSets } from "./vocabulary";
+import {
+  wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords,
+  movieEmojis, movieTitlePairs, fakeNewsSets, cultureQuestions, logicPuzzles,
+  rebuses, matchingPairSets, brandBank, productBank, songBank, movieClipBank,
+  sevilleLocations, spanishAdBank, viralVideoBank, songLyricsBank,
+} from "./vocabulary";
 
 type CatalogGenerator = (seed: string, difficulty: Difficulty) => Test;
 
@@ -330,6 +336,144 @@ const generateLaPeruanada: CatalogGenerator = (seed, difficulty) => {
   return { ...baseTest(template), content: entry.latinoamericano, solution: entry.espanol };
 };
 
+const generateTuLogoMeSuena: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(1);
+  const next = seededRandom(seed);
+  const candidates = brandBank.filter(b => b.difficulty === difficulty);
+  const pool = candidates.length ? candidates : brandBank;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: `¿De qué marca es este logo? Pista: ${entry.hint}`, solution: entry.name, logoMysteryImageUrl: "", logoSolutionImageUrl: "" };
+};
+
+const generateTieneLosOjos: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(2);
+  const next = seededRandom(seed);
+  const candidates = brandBank.filter(b => b.difficulty === difficulty);
+  const pool = candidates.length ? candidates : brandBank;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: "¿De quién son estos ojos?", solution: entry.name, logoMysteryImageUrl: "", logoSolutionImageUrl: "" };
+};
+
+const generateElOrdenDeLosFactores: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(5);
+  const next = seededRandom(seed);
+  const songs = shuffle([...songBank], next).slice(0, 5);
+  const sorted = [...songs].sort((a, b) => a.year - b.year);
+  const letters = ["A", "B", "C", "D", "E"] as const;
+  const orderingItems: OrderingVideo[] = songs.map((song, i) => ({
+    letter: letters[i],
+    mediaUrl: "",
+    mediaName: "",
+    mediaType: "",
+    year: String(song.year),
+    label: `${song.title} - ${song.artist}`,
+  }));
+  const solution = sorted.map(s => letters[songs.indexOf(s)]).join("");
+  return { ...baseTest(template), content: "", solution, orderingItems };
+};
+
+const generateComoDecIA: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(6);
+  const next = seededRandom(seed);
+  const candidates = songBank.filter(s => s.difficulty === difficulty);
+  const pool = candidates.length ? candidates : songBank;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: `${entry.artist} (${entry.year})`, solution: entry.title, mediaUrl: "" };
+};
+
+const generateQuePasara: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(8);
+  const next = seededRandom(seed);
+  const options = { A: "Opción A — edita desde el editor", B: "Opción B — edita desde el editor", C: "Opción C — edita desde el editor", D: "Opción D — edita desde el editor" };
+  const solution = (["A", "B", "C", "D"] as const)[next(4)];
+  return { ...baseTest(template), content: writeWhatNextOptions(options), solution, mediaUrl: "", whatNextPreviewUrl: "" };
+};
+
+const generateCinefilos: CatalogGenerator = (seed, _difficulty) => {
+  const template = templateById(10);
+  const next = seededRandom(seed);
+  const movies = shuffle([...movieClipBank], next).slice(0, 7);
+  const letters = ["A", "B", "C", "D", "E", "F", "G"] as const;
+  const cinemaItems: CinemaClip[] = movies.map((movie, i) => ({
+    letter: letters[i],
+    mediaUrl: "",
+    mediaName: "",
+    mediaType: "",
+    movieTitle: `${movie.title} (${movie.year})`,
+  }));
+  return { ...baseTest(template), content: "", solution: "", cinemaItems };
+};
+
+const generateMilOjosQuiero: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(14);
+  const next = seededRandom(seed);
+  const candidates = viralVideoBank.filter(v => v.difficulty === difficulty);
+  const pool = candidates.length ? candidates : viralVideoBank;
+  const entry = pool[next(pool.length)];
+  return {
+    ...baseTest(template),
+    content: writeMilOjosQuestions({ first: entry.questions[0], second: entry.questions[1] }),
+    solution: writeMilOjosSolutions({ first: entry.answers[0], second: entry.answers[1] }),
+    mediaUrl: "",
+  };
+};
+
+const generateBatidoraMusical: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(16);
+  const next = seededRandom(seed);
+  const candidates = songBank.filter(s => s.difficulty === difficulty);
+  const pool = candidates.length ? candidates : songBank;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template), content: `${entry.artist} (${entry.year})`, solution: entry.title, mediaUrl: "" };
+};
+
+const generateAlPieDeLaLetra: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(18);
+  const next = seededRandom(seed);
+  const candidates = songLyricsBank.filter(s => s.difficulty === difficulty);
+  const pool = candidates.length ? candidates : songLyricsBank;
+  const entry = pool[next(pool.length)];
+  return {
+    ...baseTest(template),
+    content: writeAlPieDeLaLetraKaraoke({ url: "", name: "", type: "" }),
+    solution: entry.continuation,
+    mediaUrl: "",
+  };
+};
+
+const generateGeoGuessr: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(21);
+  const next = seededRandom(seed);
+  const candidates = sevilleLocations.filter(l => l.difficulty === difficulty);
+  const pool = candidates.length ? candidates : sevilleLocations;
+  const entry = pool[next(pool.length)];
+  return {
+    ...baseTest(template, "geo_pin"),
+    content: entry.hint,
+    solution: writeMapPoint({ lat: entry.lat, lng: entry.lng }),
+    mediaUrl: "",
+  };
+};
+
+const generateElPrecioJusto: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(23);
+  const next = seededRandom(seed);
+  const candidates = productBank.filter(p => p.difficulty === difficulty);
+  const pool = candidates.length ? candidates : productBank;
+  const products = shuffle([...pool], next).slice(0, 4);
+  const content = writePriceProducts(products.map(p => ({ mediaUrl: "", mediaName: p.name, price: String(p.price) })));
+  return { ...baseTest(template), content, solution: "" };
+};
+
+const generatePublicidadEncubierta: CatalogGenerator = (seed, difficulty) => {
+  const template = templateById(37);
+  const next = seededRandom(seed);
+  const candidates = spanishAdBank.filter(a => a.difficulty === difficulty);
+  const pool = candidates.length ? candidates : spanishAdBank;
+  const entry = pool[next(pool.length)];
+  return { ...baseTest(template, "hidden_ad"), content: entry.slogan, solution: `${entry.brand}\n${entry.product}`, mediaUrl: "" };
+};
+
 export const catalogGenerators = new Map<number, CatalogGenerator>([
   [19, generateLaUnion],
   [27, generateLaVueltaAlCole],
@@ -355,6 +499,18 @@ export const catalogGenerators = new Map<number, CatalogGenerator>([
   [11, generateEstaSeLastRAE],
   [3, generateAdivinaLaPelicula],
   [13, generateLaPeruanada],
+  [1, generateTuLogoMeSuena],
+  [2, generateTieneLosOjos],
+  [5, generateElOrdenDeLosFactores],
+  [6, generateComoDecIA],
+  [8, generateQuePasara],
+  [10, generateCinefilos],
+  [14, generateMilOjosQuiero],
+  [16, generateBatidoraMusical],
+  [18, generateAlPieDeLaLetra],
+  [21, generateGeoGuessr],
+  [23, generateElPrecioJusto],
+  [37, generatePublicidadEncubierta],
 ]);
 
 export function generateCatalogTest(libraryId: number, seed: string, difficulty: Difficulty): Test {
