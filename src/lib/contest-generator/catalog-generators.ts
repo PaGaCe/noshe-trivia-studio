@@ -1,18 +1,18 @@
 import { createHash } from "node:crypto";
 import {
   hasCompleteLaUnionPairs, LA_UNION_LETTERS, LA_UNION_NUMBERS,
-  readLaUnionLabels, readLaUnionPairs,
+  readLaUnionLabels, readLaUnionPairs, writeLaUnionPairs,
   writeMultipleChoiceContent,
   type TestMechanicId,
 } from "@/lib/domain";
-import { answerKey, readCodeClues, connectionGroups, CODE_CLUE_COUNT, lines } from "@/lib/advanced-rounds";
+import { readCodeClues, connectionGroups, CODE_CLUE_COUNT } from "@/lib/advanced-rounds";
 import { readPrompts, readTabooCard, readTopTen, roundContentError, TOP_TEN_SIZE } from "@/lib/rounds";
 import { initialTests, readMechanicTitle } from "@/components/studio/data";
 import type { Test } from "@/components/studio/types";
 import { buildRound } from "./planner";
 import { categoryFamilies } from "./connections";
-import { defaults, type Difficulty, type Mechanic } from "./model";
-import { wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords, movieEmojis, movieTitlePairs, fakeNewsSets, cultureQuestions, logicPuzzles, rebuses } from "./vocabulary";
+import { defaults, type Difficulty } from "./model";
+import { wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords, movieEmojis, movieTitlePairs, fakeNewsSets, cultureQuestions, logicPuzzles, rebuses, matchingPairSets } from "./vocabulary";
 
 type CatalogGenerator = (seed: string, difficulty: Difficulty) => Test;
 
@@ -56,20 +56,28 @@ function validate(mechanicId: TestMechanicId, content: string, solution: string,
 
 function generateLaUnion(seed: string, difficulty: Difficulty): Test {
   const template = templateById(19);
-  const round = buildRound(
-    { mechanic: "matching", format: "text", difficulty, duration: 300, participation: "team" },
-    defaults, "general", seed, new Set(),
-  );
-  const content = JSON.stringify(round.public.matching);
+  const next = seededRandom(seed);
+  const candidates = matchingPairSets.filter(s => s.difficulty === difficulty);
+  const pool = candidates.length ? candidates : matchingPairSets;
+  const set = pool[next(pool.length)];
+
+  const indices = shuffle(["1", "2", "3", "4", "5"], next);
+  const numbers = Object.fromEntries(indices.map((orig, i) => [String(i + 1), set.numbers[orig as keyof typeof set.numbers]]));
+  const remapped = Object.fromEntries(
+    LA_UNION_LETTERS.map(letter => [letter, LA_UNION_NUMBERS[indices.indexOf(set.pairs[letter])]]),
+  ) as Record<"A" | "B" | "C" | "D" | "E", "1" | "2" | "3" | "4" | "5">;
+
+  const content = JSON.stringify({ letters: set.letters, numbers });
+  const solution = writeLaUnionPairs(remapped);
   const test: Test = {
     ...baseTest(template, "matching"),
     participationMode: "team",
     content,
-    solution: round.solution,
+    solution,
   };
   const labels = readLaUnionLabels(test.content);
   const pairs = readLaUnionPairs(test.solution);
-  if (roundContentError({ mechanicId: "matching", content, solution: test.solution, mediaUrl: "", mediaType: "" })
+  if (roundContentError({ mechanicId: "matching", content, solution, mediaUrl: "", mediaType: "" })
     || !hasCompleteLaUnionPairs(pairs)
     || LA_UNION_LETTERS.some(letter => !labels.letters[letter].trim())
     || LA_UNION_NUMBERS.some(number => !labels.numbers[number].trim()))
@@ -86,20 +94,6 @@ function generateLaVueltaAlCole(seed: string, difficulty: Difficulty): Test {
   const test: Test = { ...baseTest(template), content: round.public.question, solution: round.solution };
   validate("number", test.content, test.solution, "La vuelta al cole");
   return test;
-}
-
-function generateFromRound(libraryId: number, mechanic: Mechanic, mechanicId: TestMechanicId, duration: number, participation: "team" | "individual", toContent: (round: ReturnType<typeof buildRound>) => string) {
-  return (seed: string, difficulty: Difficulty): Test => {
-    const template = templateById(libraryId);
-    const round = buildRound(
-      { mechanic, format: "text", difficulty, duration, participation },
-      defaults, "general", seed, new Set(),
-    );
-    const content = toContent(round);
-    const test: Test = { ...baseTest(template, mechanicId), content, solution: round.solution };
-    validate(mechanicId, content, test.solution, template.name);
-    return test;
-  };
 }
 
 const generateFakeNews: CatalogGenerator = (seed, difficulty) => {

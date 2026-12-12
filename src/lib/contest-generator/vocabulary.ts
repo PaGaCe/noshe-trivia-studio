@@ -293,7 +293,7 @@ export const movieEmojis: MovieEmoji[] = [
   { emojis: "🌹🐺🏰", title: "La Bella y la Bestia", difficulty: "hard" },
   { emojis: "🧞‍♂️🏜️🕌", title: "Aladdín", difficulty: "hard" },
   { emojis: "🎭👻🎵", title: "El fantasma de la ópera", difficulty: "hard" },
-  { emojis: "🐭👒🎩", title: "Ratatouille", difficulty: "hard" },
+  { emojis: "🧪🦎🟢", title: "Monstruos University", difficulty: "hard" },
   { emojis: "🏎️⚡🏁", title: "Cars", difficulty: "hard" },
   { emojis: "🐼🥋🐍", title: "Kung Fu Panda", difficulty: "hard" },
   { emojis: "💀🎸🇲🇽", title: "Coco", difficulty: "hard" },
@@ -314,25 +314,25 @@ export const movieTitlePairs: MovieTitle[] = [
   { latinoamericano: "Lluvia de hamburguesas", espanol: "Bienvenidos a Bellolandia", difficulty: "medium" },
   { latinoamericano: "Valiente", espanol: "Brave (Indomable)", difficulty: "medium" },
   { latinoamericano: "Un amigo para Frank", espanol: "Robot & Frank", difficulty: "hard" },
-  { latinoamericano: "Los juegos del hambre", espanol: "Los juegos del hambre", difficulty: "easy" },
   { latinoamericano: "El hombre araña", espanol: "Spider-Man", difficulty: "easy" },
-  { latinoamericano: "Buscando a Dory", espanol: "Buscando a Dory", difficulty: "easy" },
-  { latinoamericano: "Hércules", espanol: "Hércules", difficulty: "easy" },
-  { latinoamericano: "Lilo y Stitch", espanol: "Lilo & Stitch", difficulty: "easy" },
-  { latinoamericano: "Toy Story 4", espanol: "Toy Story 4", difficulty: "easy" },
   { latinoamericano: "Un gran dinosaurio", espanol: "El viaje de Arlo", difficulty: "hard" },
   { latinoamericano: "Frozen 2", espanol: "Frozen 2: El secreto de Arendelle", difficulty: "medium" },
-  { latinoamericano: "Encanto", espanol: "Encanto", difficulty: "easy" },
-  { latinoamericano: "Luca", espanol: "Luca", difficulty: "easy" },
-  { latinoamericano: "Red", espanol: "Red", difficulty: "easy" },
-  { latinoamericano: "Lightyear", espanol: "Lightyear", difficulty: "easy" },
   { latinoamericano: "Elementos", espanol: "Elemental", difficulty: "medium" },
   { latinoamericano: "Intensamente 2", espanol: "Del revés 2", difficulty: "medium" },
-  { latinoamericano: "Soul", espanol: "Soul", difficulty: "easy" },
-  { latinoamericano: "Onward", espanol: "Onward", difficulty: "easy" },
-  { latinoamericano: "Raya y el último dragón", espanol: "Raya y el último dragón", difficulty: "easy" },
-  { latinoamericano: "Wish", espanol: "Wish: El poder de los deseos", difficulty: "medium" },
-  { latinoamericano: "Cómo entrenar a tu dragón", espanol: "Cómo entrenar a tu dragón", difficulty: "easy" },
+  { latinoamericano: "Cars: una aventura sobre ruedas", espanol: "Cars", difficulty: "easy" },
+  { latinoamericano: "Los súper héroes", espanol: "Los increíbles", difficulty: "medium" },
+  { latinoamericano: "Toy Story 2: los juguetes vuelven a la carga", espanol: "Toy Story 2", difficulty: "easy" },
+  { latinoamericano: "Aviones", espanol: "Aviones (Planes)", difficulty: "medium" },
+  { latinoamericano: "Metegol", espanol: "Futbolín", difficulty: "hard" },
+  { latinoamericano: "Lluvia de albóndigas", espanol: "Bienvenidos a Bellolandia 2", difficulty: "hard" },
+  { latinoamericano: "Escuadrón suicida", espanol: "El escuadrón suicida", difficulty: "medium" },
+  { latinoamericano: "La era del hielo", espanol: "Ice Age", difficulty: "easy" },
+  { latinoamericano: "Hora de aventura", espanol: "Hora de aventuras", difficulty: "easy" },
+  { latinoamericano: "Wifi Ralph", espanol: "Ralph rompe Internet", difficulty: "hard" },
+  { latinoamericano: "Operación regalo", espanol: "Arthur Christmas", difficulty: "hard" },
+  { latinoamericano: "Hotel Transylvania", espanol: "Hotel Transilvania", difficulty: "easy" },
+  { latinoamericano: "Up: una aventura de altura", espanol: "Up", difficulty: "easy" },
+  { latinoamericano: "Kung Fu Panda: el guerrero dragón", espanol: "Kung Fu Panda", difficulty: "easy" },
 ];
 
 export type FakeNewsSet = { headlines: [string, string, string, string]; fake: 0 | 1 | 2 | 3; difficulty: Difficulty };
@@ -423,6 +423,160 @@ export const rebuses: RebusEntry[] = [
   { display: "🎵 + LOCO", answer: "Soliloquio", difficulty: "hard" },
   { display: "🧪 + TURA", answer: "Cultura", difficulty: "medium" },
   { display: "🔑 + DADO", answer: "Cuidado", difficulty: "medium" },
+];
+
+export type MatchingPairSet = {
+  letters: { A: string; B: string; C: string; D: string; E: string };
+  numbers: { "1": string; "2": string; "3": string; "4": string; "5": string };
+  pairs: { A: string; B: string; C: string; D: string; E: string };
+  difficulty: Difficulty;
+};
+
+export const matchingPairSets: MatchingPairSet[] = [
+  {
+    letters: { A: "España", B: "Francia", C: "Italia", D: "Alemania", E: "Portugal" },
+    numbers: { "1": "Madrid", "2": "París", "3": "Roma", "4": "Berlín", "5": "Lisboa" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Japón", B: "Brasil", C: "Egipto", D: "Australia", E: "Canadá" },
+    numbers: { "1": "Tokio", "2": "Brasilia", "3": "El Cairo", "4": "Canberra", "5": "Ottawa" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "medium",
+  },
+  {
+    letters: { A: "Suiza", B: "Tailandia", C: "Argentina", D: "Kenia", E: "Noruega" },
+    numbers: { "1": "Berna", "2": "Bangkok", "3": "Buenos Aires", "4": "Nairobi", "5": "Oslo" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "hard",
+  },
+  {
+    letters: { A: "Cervantes", B: "Shakespeare", C: "Tolkien", D: "García Márquez", E: "Victor Hugo" },
+    numbers: { "1": "Don Quijote", "2": "Hamlet", "3": "El Hobbit", "4": "Cien años de soledad", "5": "Los miserables" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Beethoven", B: "Mozart", C: "Vivaldi", D: "Tchaikovsky", E: "Bach" },
+    numbers: { "1": "Para Elisa", "2": "La flauta mágica", "3": "Las cuatro estaciones", "4": "El lago de los cisnes", "5": "Tocata y fuga" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "medium",
+  },
+  {
+    letters: { A: "Picasso", B: "Van Gogh", C: "Da Vinci", D: "Dalí", E: "Munch" },
+    numbers: { "1": "Guernica", "2": "La noche estrellada", "3": "La Mona Lisa", "4": "La persistencia de la memoria", "5": "El grito" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Corazón", B: "Pulmones", C: "Hígado", D: "Riñones", E: "Cerebro" },
+    numbers: { "1": "Bombear sangre", "2": "Respirar", "3": "Filtrar toxinas", "4": "Producir orina", "5": "Pensar" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Oro", B: "Plata", C: "Hierro", D: "Cobre", E: "Mercurio" },
+    numbers: { "1": "Au", "2": "Ag", "3": "Fe", "4": "Cu", "5": "Hg" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "medium",
+  },
+  {
+    letters: { A: "Nilo", B: "Amazonas", C: "Danubio", D: "Misisipi", E: "Ganges" },
+    numbers: { "1": "Egipto", "2": "Brasil", "3": "Austria", "4": "Estados Unidos", "5": "India" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Cebra", B: "Pulpo", C: "Araña", D: "Hormiga", E: "Gato" },
+    numbers: { "1": "Rayas", "2": "Ocho brazos", "3": "Teje telas", "4": "Vive en colonias", "5": "Ronronea" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Saturno", B: "Marte", C: "Venus", D: "Júpiter", E: "Neptuno" },
+    numbers: { "1": "Anillos", "2": "Planeta rojo", "3": "Lucero del alba", "4": "El más grande", "5": "El más lejano" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "medium",
+  },
+  {
+    letters: { A: "Guitarra", B: "Batería", C: "Piano", D: "Flauta", E: "Violín" },
+    numbers: { "1": "Cuerda pulsada", "2": "Percusión", "3": "Teclas", "4": "Viento madera", "5": "Cuerda frotada" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "medium",
+  },
+  {
+    letters: { A: "Quevedo", B: "Lorca", C: "Neruda", D: "Machado", E: "Bécquer" },
+    numbers: { "1": "El Buscón", "2": "La casa de Bernarda Alba", "3": "Veinte poemas de amor", "4": "Campos de Castilla", "5": "Rimas y leyendas" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "hard",
+  },
+  {
+    letters: { A: "Estómago", B: "Páncreas", C: "Intestino delgado", D: "Vesícula", E: "Esófago" },
+    numbers: { "1": "Ácido gástrico", "2": "Insulina", "3": "Absorbe nutrientes", "4": "Almacena bilis", "5": "Conecta boca y estómago" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "hard",
+  },
+  {
+    letters: { A: "Halcón", B: "Tortuga", C: "Guepardo", D: "Delfín", E: "Colibrí" },
+    numbers: { "1": "El ave más rápida", "2": "Lleva su casa", "3": "El terrestre más rápido", "4": "Usa ecolocalización", "5": "Vuela hacia atrás" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "medium",
+  },
+  {
+    letters: { A: "Sahara", B: "Antártida", C: "Amazonía", D: "Himalaya", E: "Gran Barrera de Coral" },
+    numbers: { "1": "Desierto más grande", "2": "Continente helado", "3": "Selva más extensa", "4": "Techo del mundo", "5": "Mayor arrecife" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Coliseo", B: "Taj Mahal", C: "Machu Picchu", D: "Chichén Itzá", E: "Petra" },
+    numbers: { "1": "Roma", "2": "India", "3": "Perú", "4": "México", "5": "Jordania" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Marie Curie", B: "Einstein", C: "Newton", D: "Galileo", E: "Hawking" },
+    numbers: { "1": "Radiactividad", "2": "Relatividad", "3": "Gravedad", "4": "Heliocentrismo", "5": "Agujeros negros" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "medium",
+  },
+  {
+    letters: { A: "Goya", B: "Velázquez", C: "El Greco", D: "Murillo", E: "Sorolla" },
+    numbers: { "1": "Los fusilamientos", "2": "Las meninas", "3": "El entierro del señor de Orgaz", "4": "Niños comiendo uvas", "5": "Paseo a orillas del mar" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "hard",
+  },
+  {
+    letters: { A: "Hidrógeno", B: "Oxígeno", C: "Nitrógeno", D: "Carbono", E: "Helio" },
+    numbers: { "1": "H", "2": "O", "3": "N", "4": "C", "5": "He" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "medium",
+  },
+  {
+    letters: { A: "Samba", B: "Flamenco", C: "Tango", D: "Vals", E: "Salsa" },
+    numbers: { "1": "Brasil", "2": "España", "3": "Argentina", "4": "Austria", "5": "Cuba" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Everest", B: "Kilimanjaro", C: "Mont Blanc", D: "Aconcagua", E: "Denali" },
+    numbers: { "1": "Asia", "2": "África", "3": "Europa", "4": "Sudamérica", "5": "Norteamérica" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "hard",
+  },
+  {
+    letters: { A: "Pizza", B: "Sushi", C: "Paella", D: "Croissant", E: "Kebab" },
+    numbers: { "1": "Italia", "2": "Japón", "3": "España", "4": "Francia", "5": "Turquía" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
+  {
+    letters: { A: "Messi", B: "Michael Jordan", C: "Usain Bolt", D: "Nadal", E: "Phelps" },
+    numbers: { "1": "Fútbol", "2": "Baloncesto", "3": "Atletismo", "4": "Tenis", "5": "Natación" },
+    pairs: { A: "1", B: "2", C: "3", D: "4", E: "5" },
+    difficulty: "easy",
+  },
 ];
 
 export function scrambleWord(word: string, next: (limit: number) => number) {

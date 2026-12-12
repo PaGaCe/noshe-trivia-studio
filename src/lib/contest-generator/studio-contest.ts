@@ -8,8 +8,6 @@ import { readMechanicTitle } from "@/components/studio/data";
 import { ApiError } from "./firebase-server";
 import type { Difficulty } from "./model";
 
-const difficulties: Difficulty[] = ["easy", "medium", "hard"];
-
 function seededRandom(seed: string) {
   let index = 0;
   return (limit: number) => createHash("sha256").update(seed).update(String(index++)).digest().readUInt32BE() % limit;
