@@ -6,7 +6,7 @@ Actualizado el 13 de diciembre de 2026.
 
 - Rama `main`, repositorio `PaGaCe/noshe-trivia-studio`. Al retomar, árbol limpio en `819419f`. El contexto previo está en [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [TASKS.md](TASKS.md), la [matriz multijugador](AUDITORIA_MULTIJUGADOR.csv) y el historial de Git.
 - Claude conectó la generación al editor normal (`6799eb3`), amplió los bancos locales (`a29082a`, `20f875c`), ajustó Firebase Admin para Vercel y añadió 12 generadores multimedia parciales (`819419f`).
-- Studio conserva las 37 pruebas de catálogo y la piloto. «Among us» sigue disponible en edición manual. Hay 36 generadores de catálogo, con 26 plantillas que pasan la comprobación de Presentador y 10 borradores multimedia.
+- Studio conserva las 37 pruebas de catálogo y la piloto. «Among us» sigue disponible en edición manual. Hay 36 generadores de catálogo, con 25 plantillas que pasan la comprobación de Presentador y 11 borradores multimedia.
 - Studio genera `Test` editables en `contests/{id}/tests`. El modo autónomo guarda `Round` privados y publica la fase activa en `autonomousDisplays/{id}`. Sus variantes multimedia requieren selección expresa y usan los bancos con licencia ya existentes. El Laboratorio IA es un flujo separado que genera propuestas o revisiones de texto.
 
 ## Auditoría funcional
@@ -37,7 +37,7 @@ Actualizado el 13 de diciembre de 2026.
 
 ## Banco de fotografías de personas
 
-- Cinco parejas de fotografías de juventud y posteriores se registran en `src/lib/contest-generator/people-bank.ts`, con archivos en `public/banco-personas/` y créditos accesibles desde la solución. Las fotografías posteriores datan de 2013 a 2024. Las fotos de juventud corresponden a la adolescencia, entre 2007 y 2009. Los cinco ejemplos son cantantes. Verificado en Chrome y Firebase Emulator con generación, edición, TV, dos móviles, envío y solución. Pasaron 40 pruebas unitarias, 17 de integración, lint y compilación.
+El usuario ha especificado fotos de infancia, preferiblemente de famosos españoles actuales. El banco anterior solo tenía adolescentes y se retiró de la selección de nuevos concursos. Las imágenes y créditos siguen disponibles para concursos existentes. Esta prueba vuelve a ser un borrador hasta reunir cinco parejas con identidad, edad y derechos documentados. Fuentes candidatas para continuar: Leonor de Borbón con ocho años en 2014, fotografía acreditada a Pool Moncloa/Fernando Calvo, https://commons.wikimedia.org/wiki/File:Leonor_de_Borbón_2014_(cropped).jpg. La resolución es muy baja y falta encontrar una foto posterior adecuada. También hay una foto infantil de Picasso, aunque el usuario prefiere famosos actuales: https://commons.wikimedia.org/wiki/File:Pablo_Picasso_with_his_sister_Lola,_1889.jpg.
 
 ## Validaciones realizadas
 

@@ -522,23 +522,11 @@ test("¿Qué pasará? deja las opciones y la solución vacías hasta elegir el v
   assert.equal(generated.solution, "");
 });
 
-test("Tiene los ojos de la madre genera las dos fotos de una persona", () => {
-  const { peopleBank } = require("../src/lib/contest-generator/people-bank.ts");
-  const { existsSync } = require("node:fs");
-  assert.equal(peopleBank.length, 5);
-  for (const person of peopleBank) {
-    assert.notEqual(person.young, person.later);
-    for (const id of [person.young, person.later]) {
-      assert.ok(existsSync(path.join(root, "public", "banco-personas", id + ".webp")));
-    }
-  }
-  for (const difficulty of ["easy", "medium", "hard"]) {
-    const generated = generateCatalogTest(2, "ojos-ficticio", difficulty);
-    const person = peopleBank.find(entry => entry.name === generated.solution);
-    assert.equal(person.difficulty, difficulty);
-    assert.equal(generated.logoMysteryImageUrl, `/banco-personas/${person.young}.webp`);
-    assert.equal(generated.logoSolutionImageUrl, `/banco-personas/${person.later}.webp`);
-  }
+test("Tiene los ojos de la madre queda pendiente de fotos de infancia", () => {
+  const generated = generateCatalogTest(2, "ojos-ficticio", "easy");
+  assert.equal(generated.solution, "");
+  assert.ok(!generated.logoMysteryImageUrl);
+  assert.ok(!generated.logoSolutionImageUrl);
 });
 
 test("rechaza pruebas sin generador registrado", () => {

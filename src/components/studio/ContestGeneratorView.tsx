@@ -92,7 +92,7 @@ export function ContestGeneratorView({ user, onContestGenerated }: { user: User 
     finally { setBusy(false); }
   }
   const [studioName, setStudioName] = useState("");
-  const [studioCount, setStudioCount] = useState(26);
+  const [studioCount, setStudioCount] = useState(25);
   const [includeDrafts, setIncludeDrafts] = useState(false);
   const [studioBusy, setStudioBusy] = useState(false);
   const [studioMessage, setStudioMessage] = useState("");

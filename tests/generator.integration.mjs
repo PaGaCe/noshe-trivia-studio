@@ -92,9 +92,9 @@ test("Studio guarda concursos completos y cuenta los borradores multimedia optat
   await send({ count: 1.5 }, 400);
   await send({ count: 2, easyRatio: 0.8 }, 400);
   for (const includeDrafts of [false, true]) {
-    const count = includeDrafts ? 36 : 26;
+    const count = includeDrafts ? 36 : 25;
     const result = await send({ name: " " + name + " ", count, includeDrafts }, 201);
-    assert.deepEqual(result, { contestId: result.contestId, name, testCount: count, pendingTestCount: includeDrafts ? 10 : 0 });
+    assert.deepEqual(result, { contestId: result.contestId, name, testCount: count, pendingTestCount: includeDrafts ? 11 : 0 });
     const path = "contests/" + result.contestId;
     const contest = firestore.doc(path);
     assert.equal((await direct(path, owner)).status, 200);
@@ -117,13 +117,11 @@ test("Studio guarda concursos completos y cuenta los borradores multimedia optat
       assert.equal(image.headers.get("content-type"), "image/webp");
     }
     const person = rounds.docs.find(doc => doc.data().libraryId === 2);
-    assert.ok(person);
-    const youngImage = person.data().logoMysteryImageUrl;
-    const laterImage = person.data().logoSolutionImageUrl;
-    assert.notEqual(youngImage, laterImage);
-    for (const url of [youngImage, laterImage]) {
-      assert.match(url, /^\/banco-personas\/[a-f0-9]{12}\.webp$/);
-      assert.equal((await fetch(origin + url)).status, 200);
+    if (includeDrafts) {
+      assert.equal(person.data().logoMysteryImageUrl, "");
+      assert.equal(person.data().solution, "");
+    } else {
+      assert.equal(person, undefined);
     }
     const ordering = rounds.docs.find(doc => doc.data().libraryId === 5);
     assert.equal(ordering?.data().orderingItems.length, includeDrafts ? 5 : undefined);
