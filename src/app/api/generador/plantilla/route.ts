@@ -11,7 +11,7 @@ export async function POST(request: Request) {
       || !difficulties.some(difficulty => difficulty === body.difficulty))
       throw new ApiError(400, "Plantilla o dificultad no disponible.");
     const test = generateCatalogTest(body.libraryId, body.seed, body.difficulty as typeof difficulties[number]);
-    const logoImages = body.libraryId === 1 && test.logoMysteryImageUrl && test.logoSolutionImageUrl
+    const logoImages = (body.libraryId === 1 || body.libraryId === 2) && test.logoMysteryImageUrl && test.logoSolutionImageUrl
       ? {
           mystery: { url: test.logoMysteryImageUrl, name: test.logoMysteryImageName, contentType: "image/webp" },
           solution: { url: test.logoSolutionImageUrl, name: test.logoSolutionImageName, contentType: "image/webp" },

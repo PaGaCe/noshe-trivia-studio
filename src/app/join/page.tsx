@@ -1130,6 +1130,9 @@ export default function JoinPage() {
                     Pista {activeTest.pasitoClueIndex + 1} · {activeTest.points} {activeTest.points === 1 ? "punto" : "puntos"} si aciertas
                   </p>
                 )}
+                {activePhase === "solution" && activeTest.logoSolutionImageUrl.startsWith("/banco-personas/") && (
+                  <a className="text-xs underline" href="/banco-personas/creditos.html" target="_blank" rel="noreferrer">Créditos de las fotografías</a>
+                )}
                 {phaseMediaUrl && (
                   <div className="mt-4 overflow-hidden rounded-xl bg-white/40 p-2">
                     {imageGuess || activeTest.mediaType.startsWith("image/") ? (

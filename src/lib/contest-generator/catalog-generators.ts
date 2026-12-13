@@ -14,6 +14,7 @@ import { buildRound } from "./planner";
 import { categoryFamilies } from "./connections";
 import { defaults, type Difficulty } from "./model";
 import { logoBank } from "./logo-bank";
+import { peopleBank } from "./people-bank";
 import {
   wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords,
   movieEmojis, movieTitlePairs, fakeNewsSets, cultureQuestions, logicPuzzles,
@@ -357,12 +358,17 @@ const generateTuLogoMeSuena: CatalogGenerator = (seed, difficulty) => {
 const generateTieneLosOjos: CatalogGenerator = (seed, difficulty) => {
   const template = templateById(2);
   const next = seededRandom(seed);
-  const people = {
-    easy: ["Lionel Messi", "Taylor Swift", "Rafael Nadal"],
-    medium: ["Pedro Almodóvar", "Penélope Cruz", "Pau Gasol"],
-    hard: ["María del Monte", "Lola Flores", "Montserrat Caballé"],
-  }[difficulty];
-  return { ...baseTest(template), content: "¿Quién aparece en esta foto de su infancia?", solution: people[next(people.length)], logoMysteryImageUrl: "", logoSolutionImageUrl: "" };
+  const people = peopleBank.filter(person => person.difficulty === difficulty);
+  const person = people[next(people.length)];
+  return {
+    ...baseTest(template),
+    content: "¿Quién aparece en esta foto de su juventud?",
+    solution: person.name,
+    logoMysteryImageUrl: `/banco-personas/${person.young}.webp`,
+    logoMysteryImageName: "Fotografía de juventud",
+    logoSolutionImageUrl: `/banco-personas/${person.later}.webp`,
+    logoSolutionImageName: `Fotografía de ${person.name}`,
+  };
 };
 
 const generateElOrdenDeLosFactores: CatalogGenerator = (seed) => {
@@ -523,7 +529,7 @@ export const catalogGenerators = new Map<number, CatalogGenerator>([
 ]);
 
 // Estas plantillas necesitan recursos autorizados o contenido que debe aportar el editor.
-export const catalogDraftIds: ReadonlySet<number> = new Set([2, 5, 6, 8, 10, 14, 16, 18, 21, 23, 37]);
+export const catalogDraftIds: ReadonlySet<number> = new Set([5, 6, 8, 10, 14, 16, 18, 21, 23, 37]);
 
 export function generateCatalogTest(libraryId: number, seed: string, difficulty: Difficulty): Test {
   const template = initialTests.find(test => test.id === libraryId);

@@ -1190,6 +1190,9 @@ export default function TvPage() {
           {phaseMediaUrl && phaseContent && phase === "test" && (
             <p className={`mx-auto max-w-4xl font-black whitespace-pre-wrap wrap-anywhere ${videoPhase ? "text-base md:text-lg" : "text-lg md:text-2xl"}`}>{phaseContent}</p>
           )}
+          {phase === "solution" && test.logoSolutionImageUrl.startsWith("/banco-personas/") && (
+            <p className="text-sm"><a className="underline" href="/banco-personas/creditos.html" target="_blank" rel="noreferrer">Créditos de las fotografías</a></p>
+          )}
           {phaseVideoUrl ? (
             <div className="tv-featured-video">
               <video ref={(element) => { mediaRef.current = element; }} controls playsInline autoPlay={test.mechanicId === "hidden_ad"}
