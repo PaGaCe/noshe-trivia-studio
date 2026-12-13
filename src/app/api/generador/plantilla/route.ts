@@ -11,6 +11,12 @@ export async function POST(request: Request) {
       || !difficulties.some(difficulty => difficulty === body.difficulty))
       throw new ApiError(400, "Plantilla o dificultad no disponible.");
     const test = generateCatalogTest(body.libraryId, body.seed, body.difficulty as typeof difficulties[number]);
-    return reply({ content: test.content, solution: test.solution });
+    const logoImages = body.libraryId === 1 && test.logoMysteryImageUrl && test.logoSolutionImageUrl
+      ? {
+          mystery: { url: test.logoMysteryImageUrl, name: test.logoMysteryImageName, contentType: "image/webp" },
+          solution: { url: test.logoSolutionImageUrl, name: test.logoSolutionImageName, contentType: "image/webp" },
+        }
+      : undefined;
+    return reply({ content: test.content, solution: test.solution, ...(logoImages ? { logoImages } : {}) });
   } catch (error) { return failure(error); }
 }

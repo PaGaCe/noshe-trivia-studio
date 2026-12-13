@@ -29,6 +29,7 @@ Module._extensions[".tsx"] = (module, filename) => {
 };
 
 const { catalogDraftIds, catalogGenerators, generateCatalogTest } = require("../src/lib/contest-generator/catalog-generators.ts");
+const { logoBank } = require("../src/lib/contest-generator/logo-bank.ts");
 const { initialTests, readMechanicTitle } = require("../src/components/studio/data.ts");
 const { hasCompleteLaUnionPairs, readLaUnionLabels, readLaUnionPairs, readTestMechanicId } = require("../src/lib/domain.ts");
 const { canActivateTest } = require("../src/lib/test-readiness.ts");
@@ -431,11 +432,26 @@ test("La peruanada genera título latinoamericano y español", () => {
   }
 });
 
-test("Tu logo me suena genera marca con pista", () => {
-  const generated = generateCatalogTest(1, "logo-easy", "easy");
-  assert.equal(generated.name, initialTests.find(t => t.id === 1).name);
-  assert.ok(generated.solution.trim(), "Falta la marca");
-  assert.equal(generated.logoMysteryImageUrl, "");
+test("Tu logo me suena tiene cinco parejas de imágenes y genera una solución desde su banco", () => {
+  const { readFileSync } = require("node:fs");
+  assert.equal(logoBank.length, 5);
+  assert.equal(new Set(logoBank.map(logo => logo.brand)).size, 5);
+  const files = logoBank.flatMap(logo => [logo.mystery, logo.solution]);
+  assert.equal(new Set(files).size, 10);
+  for (const id of files) {
+    const image = readFileSync(path.join(root, "public", "banco-logos", id + ".webp"));
+    assert.equal(image.toString("ascii", 8, 12), "WEBP");
+  }
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const generated = generateCatalogTest(1, "logo-ficticio", difficulty);
+    const logo = logoBank.find(logo => logo.brand === generated.solution);
+    assert.equal(generated.name, "Tu logo me suena");
+    assert.equal(logo.difficulty, difficulty);
+    assert.equal(generated.logoMysteryImageUrl, `/banco-logos/${logo.mystery}.webp`);
+    assert.equal(generated.logoSolutionImageUrl, `/banco-logos/${logo.solution}.webp`);
+    assert.ok(!generated.content.includes(logo.brand));
+    assert.ok(!generated.logoMysteryImageName.includes(logo.brand));
+  }
 });
 
 test("El orden de los factores genera 5 canciones con años", () => {

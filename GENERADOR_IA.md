@@ -2,9 +2,9 @@
 
 ## Generar para Studio o jugar en modo autónomo
 
-En **Generar concurso para Studio** el banco local rellena las plantillas originales del catálogo y guarda el concurso en Firestore con sus pruebas. Por defecto solo incluye plantillas cuyo resultado supera la misma validación que aplica Presentador al activar una prueba. La casilla **Incluir borradores multimedia** permite incluir otras 12 plantillas para completar recursos y contenido en el editor. Revisa las preguntas, soluciones y medios antes de la partida. Si pides más pruebas que plantillas disponibles, pueden repetirse mecánicas.
+En **Generar concurso para Studio** el banco local rellena las plantillas originales del catálogo y guarda el concurso en Firestore con sus pruebas. Por defecto solo incluye plantillas cuyo resultado supera la misma validación que aplica Presentador al activar una prueba. La casilla **Incluir borradores multimedia** permite incluir otras 11 plantillas para completar recursos y contenido en el editor. Revisa las preguntas, soluciones y medios antes de la partida. Si pides más pruebas que plantillas disponibles, pueden repetirse mecánicas.
 
-La pestaña **Contenido** del editor permite generar contenido y solución para las 24 plantillas con contenido listo para revisar. Las pruebas multimedia del generador de Studio se guardan como borradores que requieren edición.
+La pestaña **Contenido** del editor permite generar contenido y solución para las 25 plantillas con contenido listo para revisar. «Tu logo me suena» usa un [banco local de cinco parejas](BANCO_LOGOS.md) y rellena también las dos imágenes. Genera un concurso de 25 pruebas sin marcar la casilla de borradores para incluirla junto con el resto de plantillas completas.
 
 El **Modo autónomo** genera partidas con su propio esquema, mando y TV. Sus bancos multimedia con licencia se habilitan al marcar cada prueba como obligatoria. Las variantes autónomas con fotos o sonidos conservan sus propios nombres y recursos. Las pruebas originales de Studio mantienen su contenido y sus reglas. En este modo, el servidor publica el contenido según la fase para que el organizador pueda jugar sin abrir el editor.
 

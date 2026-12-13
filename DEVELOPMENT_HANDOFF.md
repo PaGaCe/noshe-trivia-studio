@@ -6,7 +6,7 @@ Actualizado el 13 de diciembre de 2026.
 
 - Rama `main`, repositorio `PaGaCe/noshe-trivia-studio`. Al retomar, árbol limpio en `819419f`. El contexto previo está en [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [TASKS.md](TASKS.md), la [matriz multijugador](AUDITORIA_MULTIJUGADOR.csv) y el historial de Git.
 - Claude conectó la generación al editor normal (`6799eb3`), amplió los bancos locales (`a29082a`, `20f875c`), ajustó Firebase Admin para Vercel y añadió 12 generadores multimedia parciales (`819419f`).
-- Studio conserva las 37 pruebas de catálogo y la piloto. «Among us» sigue disponible en edición manual. Hay 36 generadores de catálogo, con 24 plantillas que pasan la comprobación de Presentador y 12 borradores multimedia.
+- Studio conserva las 37 pruebas de catálogo y la piloto. «Among us» sigue disponible en edición manual. Hay 36 generadores de catálogo, con 25 plantillas que pasan la comprobación de Presentador y 11 borradores multimedia.
 - Studio genera `Test` editables en `contests/{id}/tests`. El modo autónomo guarda `Round` privados y publica la fase activa en `autonomousDisplays/{id}`. Sus variantes multimedia requieren selección expresa y usan los bancos con licencia ya existentes. El Laboratorio IA es un flujo separado que genera propuestas o revisiones de texto.
 
 ## Auditoría funcional
@@ -28,6 +28,12 @@ Actualizado el 13 de diciembre de 2026.
 - Las instrucciones, el contexto, las tareas y la auditoría previa pasan a estar bajo control de versiones para que el siguiente agente pueda trabajar desde un clon de Git.
 
 - La clasificación del móvil estaba dentro de la pantalla de espera y desaparecía al abrir una prueba. Ahora se mantiene debajo del contenido cuando está activada y señala el equipo propio.
+
+## Banco de logos
+
+- «Tu logo me suena» deja de ser un borrador multimedia. Studio guarda una pareja del banco local al generar el concurso y el editor permite regenerarla completa. Se reutilizan los campos que ya publicaban el símbolo durante la prueba y el logotipo completo en la solución.
+- Las cinco parejas están en `src/lib/contest-generator/logo-bank.ts`. Los diez archivos WebP están en `public/banco-logos/` y las fuentes en [BANCO_LOGOS.md](BANCO_LOGOS.md). Cada URL tiene un nombre neutro y la pareja solo se selecciona en el servidor.
+- Verificado en Chrome y Firebase Emulator con un concurso generado y el editor. Ambos móviles y la TV mostraron primero el símbolo, se registraron dos respuestas y el logotipo completo apareció en Solución. Presentador pudo asignar puntos y cerrar la sesión. Pasaron 40 pruebas de catálogo, 17 de integración, lint, TypeScript y compilación.
 
 ## Validaciones realizadas
 

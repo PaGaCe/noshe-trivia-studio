@@ -13,10 +13,11 @@ import type { Test } from "@/components/studio/types";
 import { buildRound } from "./planner";
 import { categoryFamilies } from "./connections";
 import { defaults, type Difficulty } from "./model";
+import { logoBank } from "./logo-bank";
 import {
   wordChains, anagrams, progressiveClues, movieTitles, scrambleWord, rareWords,
   movieEmojis, movieTitlePairs, fakeNewsSets, cultureQuestions, logicPuzzles,
-  rebuses, matchingPairSets, brandBank, productBank, songBank, movieClipBank,
+  rebuses, matchingPairSets, productBank, songBank, movieClipBank,
   sevilleLocations, spanishAdBank, viralVideoBank, songLyricsBank,
 } from "./vocabulary";
 
@@ -339,10 +340,18 @@ const generateLaPeruanada: CatalogGenerator = (seed, difficulty) => {
 const generateTuLogoMeSuena: CatalogGenerator = (seed, difficulty) => {
   const template = templateById(1);
   const next = seededRandom(seed);
-  const candidates = brandBank.filter(b => b.difficulty === difficulty);
-  const pool = candidates.length ? candidates : brandBank;
+  const candidates = logoBank.filter(logo => logo.difficulty === difficulty);
+  const pool = candidates.length ? candidates : logoBank;
   const entry = pool[next(pool.length)];
-  return { ...baseTest(template), content: `¿De qué marca es este logo? Pista: ${entry.hint}`, solution: entry.name, logoMysteryImageUrl: "", logoSolutionImageUrl: "" };
+  return {
+    ...baseTest(template),
+    content: "¿De qué marca es este logo?",
+    solution: entry.brand,
+    logoMysteryImageUrl: `/banco-logos/${entry.mystery}.webp`,
+    logoMysteryImageName: "Logo sin texto",
+    logoSolutionImageUrl: `/banco-logos/${entry.solution}.webp`,
+    logoSolutionImageName: `Logo de ${entry.brand}`,
+  };
 };
 
 const generateTieneLosOjos: CatalogGenerator = (seed, difficulty) => {
@@ -514,7 +523,7 @@ export const catalogGenerators = new Map<number, CatalogGenerator>([
 ]);
 
 // Estas plantillas necesitan recursos autorizados o contenido que debe aportar el editor.
-export const catalogDraftIds: ReadonlySet<number> = new Set([1, 2, 5, 6, 8, 10, 14, 16, 18, 21, 23, 37]);
+export const catalogDraftIds: ReadonlySet<number> = new Set([2, 5, 6, 8, 10, 14, 16, 18, 21, 23, 37]);
 
 export function generateCatalogTest(libraryId: number, seed: string, difficulty: Difficulty): Test {
   const template = initialTests.find(test => test.id === libraryId);

@@ -228,12 +228,13 @@ Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por áre
 
 ## Generación automática y presentador virtual
 
-- [x] Implementar generadores de catálogo para 24 de las 37 mecánicas del catálogo original con contenido listo para revisar. Las pruebas automatizadas cubren las tres dificultades, el formato y la validación compartida con Presentador.
+- [x] Implementar generadores de catálogo para 25 de las 37 mecánicas del catálogo original con contenido listo para revisar. Las pruebas automatizadas cubren las tres dificultades, el formato y la validación compartida con Presentador.
 - [x] Habilitar la generación autónoma con 10 mecánicas verificadas del catálogo y tres variantes multimedia propias. La foto, el sonido y el vídeo requieren selección explícita como obligatorios.
-- [x] Abrir la ruta `/api/generador/plantilla` y el botón «Generar contenido» del editor a las 24 plantillas con contenido listo para revisar.
+- [x] Abrir la ruta `/api/generador/plantilla` y el botón «Generar contenido» del editor a las 25 plantillas con contenido listo para revisar.
 - [x] Crear banco de vocabulario local (`vocabulary.ts`) con cadenas de palabras, anagramas, pistas progresivas, títulos de películas, palabras raras, películas con emojis y pares de títulos latinoamericano/español.
-- [x] Preparar 12 borradores de catálogo que requieren edición o archivos multimedia. Studio permite incluirlos de forma explícita y muestra el número pendiente al abrir el concurso.
-- [ ] Completar los 12 borradores con recursos autorizados y contenido revisado. Verificar cada uno con el editor, la TV, el móvil y la puntuación.
+- [x] Preparar borradores de catálogo que requieren edición o archivos multimedia. Studio permite incluir los 11 pendientes de forma explícita y muestra el número pendiente al abrir el concurso.
+- [x] «Tu logo me suena»: conectar un banco de cinco parejas con símbolos sin texto y logotipos completos. Verificados la generación y regeneración desde Studio, la pista en TV y dos móviles simulados, dos respuestas y la revelación en la fase de solución.
+- [ ] Completar los 11 borradores restantes con recursos autorizados y contenido revisado. Verificar cada uno con el editor, la TV, el móvil y la puntuación.
 - [x] Preparar el generador específico de «La unión» con sus cinco parejas y los campos de su plantilla original. Verificados los tres niveles de dificultad y el rechazo de pruebas sin generador registrado.
 - [x] Conectar «La unión» al editor de Studio para rellenar opciones y parejas revisables antes de guardar.
 - [x] Añadir «La vuelta al cole» al registro y al editor con problema numérico, solución exacta, duración y puntuación originales. Verificados los tres niveles de dificultad.

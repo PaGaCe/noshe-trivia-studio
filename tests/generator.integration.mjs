@@ -88,13 +88,13 @@ test("Studio guarda concursos completos y cuenta los borradores multimedia optat
     action, id: randomUUID(), settings: { name, ...options },
   }, expected);
 
-  await send({ count: 24 }, 403, anonymous);
+  await send({ count: 25 }, 403, anonymous);
   await send({ count: 1.5 }, 400);
   await send({ count: 2, easyRatio: 0.8 }, 400);
   for (const includeDrafts of [false, true]) {
-    const count = includeDrafts ? 36 : 24;
+    const count = includeDrafts ? 36 : 25;
     const result = await send({ name: " " + name + " ", count, includeDrafts }, 201);
-    assert.deepEqual(result, { contestId: result.contestId, name, testCount: count, pendingTestCount: includeDrafts ? 12 : 0 });
+    assert.deepEqual(result, { contestId: result.contestId, name, testCount: count, pendingTestCount: includeDrafts ? 11 : 0 });
     const path = "contests/" + result.contestId;
     const contest = firestore.doc(path);
     assert.equal((await direct(path, owner)).status, 200);
@@ -106,12 +106,34 @@ test("Studio guarda concursos completos y cuenta los borradores multimedia optat
     assert.equal(rounds.size, count);
     assert.equal(new Set(rounds.docs.map(doc => doc.data().libraryId)).size, count);
     assert.deepEqual(rounds.docs.map(doc => doc.data().order), Array.from({ length: count }, (_, index) => index));
+    const logo = rounds.docs.find(doc => doc.data().libraryId === 1);
+    const { logoMysteryImageUrl, logoSolutionImageUrl, solution } = logo.data();
+    assert.ok(solution);
+    assert.notEqual(logoMysteryImageUrl, logoSolutionImageUrl);
+    for (const url of [logoMysteryImageUrl, logoSolutionImageUrl]) {
+      assert.match(url, /^\/banco-logos\/[a-f0-9]{12}\.webp$/);
+      const image = await fetch(origin + url);
+      assert.equal(image.status, 200);
+      assert.equal(image.headers.get("content-type"), "image/webp");
+    }
     const ordering = rounds.docs.find(doc => doc.data().libraryId === 5);
     assert.equal(ordering?.data().orderingItems.length, includeDrafts ? 5 : undefined);
     if (ordering) {
       assert.equal((await direct(path + "/tests/" + ordering.id, other)).status, 403);
     }
   }
+});
+
+test("el editor pide la pareja de logos con la solución en una sola respuesta autenticada", async () => {
+  const [owner, anonymous] = await Promise.all([login(randomUUID() + "@example.test"), login()]);
+  const path = "/api/generador/plantilla";
+  const body = { libraryId: 1, difficulty: "medium", seed: randomUUID() };
+  await request(path, anonymous, body, 403);
+  const { content, solution, logoImages } = await request(path, owner, body);
+  assert.ok(content && solution);
+  assert.notEqual(logoImages.mystery.url, logoImages.solution.url);
+  assert.equal(logoImages.mystery.name, "Logo sin texto");
+  assert.equal(logoImages.solution.name, `Logo de ${solution}`);
 });
 
 test("el Laboratorio rechaza participantes anónimos y datos incorrectos antes de llamar al proveedor", async () => {
