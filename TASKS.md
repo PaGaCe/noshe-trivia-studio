@@ -111,7 +111,7 @@ Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por áre
 - [x] Crear y unirse a equipos.
 - [x] Respuestas individuales o por equipo, configurables por prueba.
 - [x] Participación oral/manual.
-- [x] Marcadores en tiempo real.
+- [x] Marcadores en tiempo real. La clasificación del móvil permanece disponible durante la prueba cuando está activada e identifica el equipo propio. Verificados el ajuste manual y la sincronización en dos móviles simulados.
 - [x] Control manual de puntos desde el presentador.
 - [x] Mostrar/ocultar clasificación en TV.
 - [x] Mostrar desde Host en cualquier momento el QR y código de acceso en TV; permitir incorporaciones en directo solo si está habilitado en la sesión.

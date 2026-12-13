@@ -1096,19 +1096,6 @@ export default function JoinPage() {
           </section>
         )}
 
-        {joined && showLeaderboard && teams.length > 0 && (
-          <section className="mt-5 rounded-2xl bg-white/80 p-5 text-left">
-            <h2 className="text-lg font-black">Clasificación</h2>
-            <div className="mt-3 space-y-2">
-              {teams.map((team, index) => (
-                <div key={team.id} className="flex items-center justify-between rounded-xl bg-[#F6EEDC] px-3 py-2 text-sm font-bold">
-                  <span>{index + 1}. {team.name}</span>
-                  <span className="text-[#E77D62]">{team.score} pts</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
           </>
         )}
 
@@ -1666,6 +1653,19 @@ export default function JoinPage() {
           <p role={error ? "alert" : "status"} className={`mt-4 rounded-xl p-3 text-xs font-bold ${message ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
             {liveTestScreen ? error : message || error}
           </p>
+        )}
+        {joined && showLeaderboard && teams.length > 0 && (
+          <section aria-label="Clasificación" className="mt-5 rounded-2xl bg-white/90 p-5 text-left text-[#173F32]">
+            <h2 className="text-lg font-black">Clasificación</h2>
+            <ol className="mt-3 space-y-2">
+              {teams.map((team, index) => (
+                <li key={team.id} className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-bold ${team.id === joinedTeamId ? "bg-[#F7E5AB]" : "bg-[#F6EEDC]"}`}>
+                  <span>{index + 1}. {team.name}{team.id === joinedTeamId && <span className="ml-2 text-xs">· Tu equipo</span>}</span>
+                  <span className="shrink-0">{team.score} pts</span>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
       </section>
     </main>

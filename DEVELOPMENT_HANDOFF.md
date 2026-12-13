@@ -27,11 +27,13 @@ Actualizado el 13 de diciembre de 2026.
 - El Laboratorio valida la cuenta de Studio y el formato de la solicitud en el servidor. No se llamó a un proveedor de pago durante la validación.
 - Las instrucciones, el contexto, las tareas y la auditoría previa pasan a estar bajo control de versiones para que el siguiente agente pueda trabajar desde un clon de Git.
 
+- La clasificación del móvil estaba dentro de la pantalla de espera y desaparecía al abrir una prueba. Ahora se mantiene debajo del contenido cuando está activada y señala el equipo propio.
+
 ## Validaciones realizadas
 
 - Lint sin avisos, TypeScript y compilación de producción correctos. Las 40 pruebas de catálogo y las 16 de integración con Firebase Emulator pasan.
 - La batería de emulador verifica que Studio guarda y recupera 24 pruebas activables o 36 con los 12 borradores habilitados, que otras cuentas no pueden leerlas y que el Laboratorio rechaza participantes anónimos y cuerpos incorrectos. También verifica reanudación, permisos por fase, medios, puntuación y avisos simultáneos en el autónomo. Ante el cierre simultáneo, solo se confirma el aviso duplicado si Firestore registra una revisión posterior.
-- En Chrome se abrió el concurso generado en el editor, se creó la sesión y la TV proyectó el QR y el recuento de dos equipos creados desde móviles simulados.
+- En Chrome se abrió un concurso de 24 pruebas generado en Studio. Se creó la sesión, la TV proyectó el QR y entraron dos equipos desde móviles simulados. El recorrido cubrió piloto, Descansito, introducción, prueba, dos envíos, respuestas y solución de «Fake news». Tras sumar cinco puntos manuales, ambos móviles mostraron la clasificación actualizada y distinguieron su equipo. La TV presentó el marcador final y los móviles mostraron el cierre.
 - Java 21 está disponible en una carpeta temporal de una auditoría anterior. La CLI requiere que la ruta de Java 21 esté delante del Java 8 del sistema. Usa solo el proyecto ficticio y las variables de emulador documentadas en GENERADOR_IA.md.
 
 ## Próximos pasos
