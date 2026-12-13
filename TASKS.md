@@ -254,6 +254,8 @@ Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por áre
 - [x] Permitir que el propietario borre concursos generados desde Studio con confirmación. El borrado detiene la generación, cierra la partida abierta y elimina también partidas anteriores, equipos, respuestas y marcador. Verificados los permisos y el reintento en Firebase Emulator, y la cancelación, la confirmación y el cierre en Chrome.
 - [ ] Preparar el primer concurso definitivo tras validar estas fases y recibir autorización expresa.
 
+- [ ] «El orden de los factores»: preparar cinco videoclips de canciones con uso autorizado, título y año de lanzamiento comprobado para generación automática. El editor ya admite esos datos y el resumen los muestra.
+
 ## Próxima tarea recomendada
 
 **Ampliar la validación del catálogo generado y organizar una prueba presencial.** Comprueba las pruebas pendientes con TV física, móviles reales y audio. Para completar los borradores multimedia, conserva las reglas de cada prueba, valida la licencia y reutiliza los controles de medios de Studio.

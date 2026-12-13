@@ -39,6 +39,10 @@ Actualizado el 13 de diciembre de 2026.
 
 El usuario ha especificado fotos de infancia, preferiblemente de famosos españoles actuales. El banco anterior solo tenía adolescentes y se retiró de la selección de nuevos concursos. Las imágenes y créditos siguen disponibles para concursos existentes. Esta prueba vuelve a ser un borrador hasta reunir cinco parejas con identidad, edad y derechos documentados. Fuentes candidatas para continuar: Leonor de Borbón con ocho años en 2014, fotografía acreditada a Pool Moncloa/Fernando Calvo, https://commons.wikimedia.org/wiki/File:Leonor_de_Borbón_2014_(cropped).jpg. La resolución es muy baja y falta encontrar una foto posterior adecuada. También hay una foto infantil de Picasso, aunque el usuario prefiere famosos actuales: https://commons.wikimedia.org/wiki/File:Pablo_Picasso_with_his_sister_Lola,_1889.jpg.
 
+## El orden de los factores
+
+El usuario quiere cinco fragmentos de canciones, títulos visibles debajo de los clips durante el resumen y el año de lanzamiento de cada canción en la solución. Presentador publica el título durante la fase de prueba, manteniendo el año para solución. El generador ya prepara metadatos de canciones, pero deja los vídeos vacíos. Requiere cinco clips autorizados y fechas de lanzamiento verificadas antes de eliminar esta mecánica de los borradores. Archivos: src/app/host/page.tsx, src/app/tv/page.tsx, src/components/studio/TestEditorView.tsx, src/lib/contest-generator/catalog-generators.ts.
+
 ## Validaciones realizadas
 
 - Lint sin avisos, TypeScript y compilación de producción correctos. Las 40 pruebas de catálogo y las 16 de integración con Firebase Emulator pasan.

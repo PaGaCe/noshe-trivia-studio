@@ -1180,7 +1180,7 @@ export default function TvPage() {
                         </div>
                       )}
                       {item.label && (
-                        <p className="mt-1 truncate px-1 text-xs font-bold" style={{ opacity: .7 }}>{item.label}</p>
+                        <p className="mt-2 break-words px-1 text-sm font-bold">{item.label}</p>
                       )}
                     </article>
                   ))}

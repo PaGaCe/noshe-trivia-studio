@@ -294,6 +294,7 @@ function publicTestForPhase(
             mediaUrl: item.mediaUrl,
             mediaName: item.mediaName,
             mediaType: item.mediaType,
+            label: item.label || "",
           })),
         }
       : orderingTest && phase === "solution"

@@ -1293,7 +1293,7 @@ export function TestEditorView({
             <div className="space-y-4 rounded-2xl border border-[#E8BE50]/60 bg-[#F7EBCB]/50 p-4">
               <div>
                 <h3 className="font-black">Cinco fragmentos de vídeo</h3>
-                <p className="mt-1 text-xs text-[#829487]">Añade un clip y su año para cada letra.</p>
+                <p className="mt-1 text-xs text-[#829487]">Añade cada clip, el título de la canción y su año de lanzamiento.</p>
               </div>
               {editingOrderingItems.map((item) => (
                 <div key={item.letter} className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem]">
