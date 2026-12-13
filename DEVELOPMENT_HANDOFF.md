@@ -2,6 +2,10 @@
 
 Actualizado el 13 de diciembre de 2026.
 
+## Catálogo de referencia
+
+`TRIVIA_GAME_CATALOG.md` reúne las 37 pruebas de Studio y la piloto, sus datos y ejemplos ilustrativos. Se han contrastado los identificadores con la biblioteca y los 37 ejemplos con `canActivateTest`; no se ha cambiado el funcionamiento. Los ejemplos reales de todas las mecánicas siguen pendientes de acceso autorizado a concursos guardados o fuentes originales. Las URL de ejemplo no corresponden a archivos reales y no existe un importador general de los JSON.
+
 ## Decisión actual de producto
 
 El usuario decidió que ChatGPT prepare los concursos y sus recursos. La aplicación debe proporcionar las herramientas de edición, multimedia, presentación y participación. La generación automática de concursos y de contenido de catálogo se retiró de Studio y de sus rutas. Se mantienen los concursos autónomos guardados, su juego y su borrado. El Laboratorio IA de borradores se conserva y no crea concursos completos.

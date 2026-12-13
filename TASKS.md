@@ -2,6 +2,8 @@
 
 Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por área se encuentran en DEVELOPMENT_HANDOFF.md.
 
+- [x] Documentar las 37 pruebas de biblioteca y la piloto en `TRIVIA_GAME_CATALOG.md`, con ejemplos JSON validados contra el código. Los ejemplos reales por mecánica quedan pendientes: el repositorio no contiene concursos completos y no se ha consultado Firebase privado.
+
 ## Estado actual conocido
 
 ### Entorno
