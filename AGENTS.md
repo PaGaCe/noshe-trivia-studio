@@ -7,14 +7,14 @@ Studio prepara concursos multimedia presenciales con identidad de programa de te
 - Next.js App Router, TypeScript, Tailwind CSS y alias `@/*`. Los iconos son de `lucide-react`, el QR de `qrcode.react` y las animaciones usan CSS y JavaScript.
 - `src/app/` contiene Studio, Presentador (`/host`), TV, móvil (`/join`), multimedia, modo autónomo y API. `src/components/studio/` contiene las vistas y el tipo `Test`. `src/lib/` contiene los esquemas, la proyección por fase y las reglas compartidas de mecánicas.
 - Firebase Auth separa cuentas de Studio y participantes anónimos. Firestore persiste concursos y sincroniza sesiones. Storage aloja medios. La inicialización cliente está en `src/lib/firebase.ts`. El acceso Admin del servidor está en `src/lib/contest-generator/firebase-server.ts`. Mantén las reglas en `firestore.rules` y `storage.rules`.
-- El catálogo de Studio está en `src/components/studio/data.ts`. Los generadores de catálogo producen `Test`. El modo autónomo consume `Round` y publica únicamente los datos permitidos de la fase activa. No publiques soluciones ni contenidos futuros del modo sorpresa en clientes, logs o documentación.
+- El catálogo de Studio está en `src/components/studio/data.ts`. ChatGPT prepara los concursos y sus recursos utilizando el acceso disponible. El modo autónomo conserva las partidas guardadas en `Round` y publica únicamente los datos permitidos de la fase activa. No publiques soluciones ni contenidos futuros del modo sorpresa en clientes, logs o documentación.
 - Ejecuta los comandos desde este checkout. Las validaciones automatizadas están en `tests/`. Vercel despliega desde `main`.
 
 ## Continuidad
 
 Lee [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [TASKS.md](TASKS.md) y [DEVELOPMENT_HANDOFF.md](DEVELOPMENT_HANDOFF.md) antes de un cambio relevante. Actualiza el traspaso después de cada bloque con estado, decisiones, comprobaciones y archivos para retomar. Mantén el estado detallado en TASKS.md y registra en el traspaso cualquier validación pendiente. Conserva el bloque que genera Next.js al final de este archivo.
 
-Usa el proyecto ficticio de [GENERADOR_IA.md](GENERADOR_IA.md) para pruebas con Firebase. El Laboratorio IA y el generador son flujos distintos. No habilites facturación ni generes el concurso definitivo sin autorización.
+Usa Firebase Emulator con el proyecto ficticio para las pruebas. No reactives la creación automática de concursos en código. El Laboratorio IA es un flujo independiente. No habilites facturación ni prepares el concurso definitivo sin autorización.
 
 ## Antes de empezar
 1. Lee `PROJECT_CONTEXT.md` y `TASKS.md` antes de realizar cambios relevantes.

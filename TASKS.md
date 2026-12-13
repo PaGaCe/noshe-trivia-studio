@@ -226,7 +226,12 @@ Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por áre
 - [x] Mantener actualizada la documentación tras los próximos cambios.
 - [x] Documentar cómo ejecutar, configurar Firebase y desplegar el proyecto.
 
-## Generación automática y presentador virtual
+## Cambio de dirección acordado
+
+- [x] Retirar la creación automática de concursos y la generación de contenido de las plantillas. Mantener el editor, la biblioteca multimedia y el acceso a partidas autónomas guardadas.
+- [ ] Diseñar una integración para que ChatGPT pueda preparar concursos y recursos en Studio con el acceso y permisos adecuados.
+
+## Historial del generador y presentador virtual
 
 - [x] Implementar generadores de catálogo para 25 de las 37 mecánicas del catálogo original con contenido listo para revisar. Las pruebas automatizadas cubren las tres dificultades, el formato y la validación compartida con Presentador.
 - [x] Habilitar la generación autónoma con 10 mecánicas verificadas del catálogo y tres variantes multimedia propias. La foto, el sonido y el vídeo requieren selección explícita como obligatorios.

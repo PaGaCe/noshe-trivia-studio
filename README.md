@@ -35,9 +35,9 @@ Después de cambiar `firestore.rules`, publícalas desde Firebase Console en **F
 
 Después de cambiar `storage.rules`, publícalas en **Storage → Rules**. La biblioteca limita cada archivo a 50 MB y solo permite imágenes, audios y vídeos del usuario autenticado.
 
-## Generador de concursos IA
+## Concursos autónomos guardados
 
-Studio permite generar y guardar pruebas verificables en modo sorpresa y jugarlas con TV, QR, móviles y mando autónomo. Consulta [la configuración y el seguimiento por fases](GENERADOR_IA.md).
+La sección «Concursos autónomos guardados» permite abrir o borrar concursos autónomos creados previamente. Los concursos nuevos se preparan en Studio. ChatGPT puede ayudar a preparar sus contenidos y recursos mediante las herramientas disponibles en cada sesión.
 
 ## Laboratorio IA
 
@@ -107,7 +107,6 @@ La biblioteca multimedia limpia los avisos anteriores al iniciar una acción y d
 ```bash
 npm run lint
 npm exec -- tsc --noEmit
-node --test --test-isolation=none tests/catalog-generators.test.cjs
 npm run build
 ```
 

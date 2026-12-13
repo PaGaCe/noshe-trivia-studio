@@ -12,10 +12,7 @@ import { SilhouetteEditor } from "./SilhouetteEditor";
 import { MediaField } from "./MediaField";
 import { PasitoCluesEditor } from "./PasitoCluesEditor";
 import { useState } from "react";
-import type { User } from "firebase/auth";
-import { contestRequest } from "@/lib/contest-generator/client";
 
-const CATALOG_GENERATOR_IDS = new Set([1, 3, 4, 7, 9, 11, 12, 13, 15, 17, 19, 20, 22, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
 import type { PresentationSettings } from "@/lib/domain";
 import {
   ALTO_EL_LAPIZ_LETTERS,
@@ -81,7 +78,6 @@ import type {
 import type { MediaAsset, Test, TestParticipationMode, UploadMedia } from "./types";
 
 type TestEditorViewProps = {
-  user: User | null;
   selectedTest?: Test;
   testNumber: number;
   saving: boolean;
@@ -236,7 +232,6 @@ function PriceProductsEditor({
 }
 
 export function TestEditorView({
-  user,
   selectedTest,
   testNumber,
   saving,
@@ -288,9 +283,6 @@ export function TestEditorView({
   onDiscard,
 }: TestEditorViewProps) {
   const [presentationReplay, setPresentationReplay] = useState(0);
-  const [generatingCatalog, setGeneratingCatalog] = useState(false);
-  const [catalogDifficulty, setCatalogDifficulty] = useState<"easy" | "medium" | "hard">("medium");
-  const [catalogMessage, setCatalogMessage] = useState("");
   const mechanicTitle = selectedTest ? readMechanicTitle(selectedTest.mechanicTitle, selectedTest.name, selectedTest.libraryId) : editingTestName;
   const previewBackground = presentationBackdrop(presentationContestColor, editingPresentation);
   const previewInk = editingPresentation.backgroundImageUrl ? "#FFFFFF" : contrastInk(previewBackground);
@@ -300,8 +292,6 @@ export function TestEditorView({
   const laPeruanada = isLaPeruanadaTest(mechanicTitle);
   const laLista = isLaListaTest(mechanicTitle);
   const laUnion = isLaUnionTest(mechanicTitle, editingTestMechanicId);
-  const catalogLibraryId = selectedTest?.libraryId != null && CATALOG_GENERATOR_IDS.has(selectedTest.libraryId)
-    ? selectedTest.libraryId : null;
   const pasitoAPasito = isPasitoAPasitoTest(mechanicTitle);
   const mapRound = editingTestMechanicId === "geo_pin";
   const advertRound = editingTestMechanicId === "hidden_ad";
@@ -336,39 +326,6 @@ export function TestEditorView({
   const milOjosSolutions = readMilOjosSolutions(editingTestSolution);
   const laUnionPairs = readLaUnionPairs(editingTestSolution);
   const laUnionLabels = readLaUnionLabels(editingTestContent);
-  async function fillCatalogTest() {
-    if (!user || user.isAnonymous || generatingCatalog || catalogLibraryId === null) return;
-    const usesLogoBank = catalogLibraryId === 1 || catalogLibraryId === 2;
-    const hasExistingContent = editingTestSolution.trim() || (editingTestContent.trim() && editingTestContent !== selectedTest?.content)
-      || (usesLogoBank && (editingLogoMysteryImageUrl || editingLogoSolutionImageUrl));
-    if (hasExistingContent && !window.confirm(usesLogoBank
-      ? "¿Sustituir las dos imágenes y la solución actuales por una pareja del banco?"
-      : "¿Sustituir el contenido y la solución actuales de esta prueba?")) return;
-    setGeneratingCatalog(true);
-    setCatalogMessage("");
-    try {
-      const generated = await contestRequest<{
-        content: string; solution: string; logoImages?: { mystery: MediaAsset; solution: MediaAsset };
-      }>(
-        user, "/api/generador/plantilla",
-        { libraryId: catalogLibraryId, difficulty: catalogDifficulty, seed: crypto.randomUUID() },
-      );
-      if (usesLogoBank && !generated.logoImages) throw new Error("No se pudieron cargar las dos imágenes.");
-      onEditingTestContentChange(generated.content);
-      onEditingTestSolutionChange(generated.solution);
-      if (generated.logoImages) {
-        onEditingLogoMysteryImageChange(generated.logoImages.mystery);
-        onEditingLogoSolutionImageChange(generated.logoImages.solution);
-      }
-      setCatalogMessage(usesLogoBank
-        ? "Las dos imágenes y la solución están preparadas. Guarda la prueba para aplicar los cambios."
-        : "Contenido y solución preparados. Revísalos y guarda la prueba cuando estén listos.");
-    } catch (error) {
-      setCatalogMessage(error instanceof Error ? error.message : "No se pudo preparar la prueba.");
-    } finally {
-      setGeneratingCatalog(false);
-    }
-  }
   const geoGuessrAnswers = readGeoGuessrAnswers(editingTestSolution);
   const priceProducts = readPriceProducts(editingTestContent);
   const priceTotal = priceProductsTotal(priceProducts);
@@ -660,22 +617,6 @@ export function TestEditorView({
 
       {testTab === "Contenido" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
-          {catalogLibraryId !== null && <div className="space-y-2 rounded-xl bg-[#DCE9DF] p-4 text-sm text-[#37664B]">
-            <div className="flex flex-wrap items-center gap-3">
-              <label>Dificultad
-                <select className="ml-2 rounded-lg border border-[#173F32]/20 bg-white px-2 py-1" value={catalogDifficulty}
-                  onChange={event => setCatalogDifficulty(event.target.value as typeof catalogDifficulty)}>
-                  <option value="easy">Fácil</option><option value="medium">Media</option><option value="hard">Difícil</option>
-                </select>
-              </label>
-              <button type="button" disabled={!user || user.isAnonymous || generatingCatalog || saving}
-                onClick={() => void fillCatalogTest()}
-                className="rounded-lg bg-[#173F32] px-3 py-2 font-bold text-white disabled:opacity-50">
-                {generatingCatalog ? "Preparando…" : "Generar contenido"}
-              </button>
-            </div>
-            {catalogMessage && <p role="status">{catalogMessage}</p>}
-          </div>}
           <div>
             {!advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !commonSense && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
               {movieEmoji

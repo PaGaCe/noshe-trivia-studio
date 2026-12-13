@@ -1,6 +1,6 @@
 import type { LaUnionLabels, MultipleChoiceAnswers, orderingLetters } from "@/lib/domain";
 
-export const generatorSection = "Generador de concursos IA";
+export const generatorSection = "Concursos autónomos guardados";
 export const mechanics = {
   multiple_choice: "Elegir entre cuatro opciones",
   number: "Respuesta numérica exacta",

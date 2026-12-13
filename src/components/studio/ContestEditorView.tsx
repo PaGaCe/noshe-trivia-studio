@@ -23,7 +23,6 @@ import type {
 
 type ContestEditorViewProps = {
   featured?: Contest;
-  generationNotice: string;
   liveSession: LiveSession | null;
   linkCopied: boolean;
   sessionBusy: boolean;
@@ -82,7 +81,6 @@ type ContestEditorViewProps = {
 
 export function ContestEditorView({
   featured,
-  generationNotice,
   liveSession,
   linkCopied,
   sessionBusy,
@@ -138,7 +136,6 @@ export function ContestEditorView({
 }: ContestEditorViewProps) {
   return (
     <div className="space-y-7">
-      {generationNotice && <p role="status" className="rounded-xl bg-[#F7E5AB] p-3 text-sm text-[#173F32]">{generationNotice}</p>}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <button

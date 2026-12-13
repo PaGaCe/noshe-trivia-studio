@@ -1,4 +1,6 @@
-# Generador de concursos IA y presentación autónoma
+# Historial del generador y presentación autónoma
+
+> La generación automática descrita en este documento se retiró por decisión del usuario. Los concursos autónomos existentes siguen disponibles desde Studio. El resto del documento describe el desarrollo anterior.
 
 ## Generar para Studio o jugar en modo autónomo
 

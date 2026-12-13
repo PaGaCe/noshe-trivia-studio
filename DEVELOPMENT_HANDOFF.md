@@ -2,6 +2,12 @@
 
 Actualizado el 13 de diciembre de 2026.
 
+## Decisión actual de producto
+
+El usuario decidió que ChatGPT prepare los concursos y sus recursos. La aplicación debe proporcionar las herramientas de edición, multimedia, presentación y participación. La generación automática de concursos y de contenido de catálogo se retiró de Studio y de sus rutas. Se mantienen los concursos autónomos guardados, su juego y su borrado. El Laboratorio IA de borradores se conserva y no crea concursos completos.
+ChatGPT necesita una herramienta o acceso de usuario apropiado para operar Studio. La aplicación no incorpora todavía una conexión automática con ChatGPT. Comprobados en Firebase Emulator el rechazo de las rutas anteriores, la consulta del propietario y la apertura de un concurso autónomo guardado. La antigua batería del generador se sustituyó por dos pruebas centradas en compatibilidad y retirada; queda pendiente ampliar la cobertura de las partidas autónomas completas.
+Las secciones siguientes documentan el desarrollo anterior y pueden contener referencias históricas al generador.
+
 ## Punto de partida y decisiones
 
 - Rama `main`, repositorio `PaGaCe/noshe-trivia-studio`. Al retomar, árbol limpio en `819419f`. El contexto previo está en [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [TASKS.md](TASKS.md), la [matriz multijugador](AUDITORIA_MULTIJUGADOR.csv) y el historial de Git.
