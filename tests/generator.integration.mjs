@@ -63,12 +63,13 @@ test("La unión y La vuelta al cole rellenan sus campos originales desde Studio"
   assert.ok(Number.isInteger(Number(math.solution)));
 });
 
-test("rechaza mecánicas desconocidas y generación incompatible con Studio", async () => {
+test("el modo autónomo rechaza mecánicas fuera de su catálogo", async () => {
   const owner = await login(randomUUID() + "@example.test");
-  await request(generator, owner, {
-    action: "create", id: randomUUID(), settings: { ...settings, required: ["mecanica_inexistente"] },
-  }, 400);
-  await request(generator, owner, { action: "create", id: randomUUID(), settings }, 409);
+  for (const mechanic of ["mecanica_inexistente", "toString"]) {
+    await request(generator, owner, {
+      action: "create", id: randomUUID(), settings: { ...settings, required: [mechanic] },
+    }, 400);
+  }
   assert.deepEqual((await request(generator, owner)).jobs, []);
 });
 
@@ -78,6 +79,48 @@ async function direct(path, token, body) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
 }
+
+test("Studio guarda concursos completos y cuenta los borradores multimedia optativos", async () => {
+  const [owner, anonymous, other] = await Promise.all([login(randomUUID() + "@example.test"), login(), login(randomUUID() + "@example.test")]);
+  const action = "generate-studio";
+  const name = "Concurso ficticio de catálogo";
+  const send = (options, expected, token = owner) => request(generator, token, {
+    action, id: randomUUID(), settings: { name, ...options },
+  }, expected);
+
+  await send({ count: 24 }, 403, anonymous);
+  await send({ count: 1.5 }, 400);
+  await send({ count: 2, easyRatio: 0.8 }, 400);
+  for (const includeDrafts of [false, true]) {
+    const count = includeDrafts ? 36 : 24;
+    const result = await send({ name: " " + name + " ", count, includeDrafts }, 201);
+    assert.deepEqual(result, { contestId: result.contestId, name, testCount: count, pendingTestCount: includeDrafts ? 12 : 0 });
+    const path = "contests/" + result.contestId;
+    const contest = firestore.doc(path);
+    assert.equal((await direct(path, owner)).status, 200);
+    assert.equal((await direct(path, anonymous)).status, 403);
+    assert.equal((await direct(path, other)).status, 403);
+    assert.equal((await contest.get()).data().name, name);
+
+    const rounds = await contest.collection("tests").orderBy("order").get();
+    assert.equal(rounds.size, count);
+    assert.equal(new Set(rounds.docs.map(doc => doc.data().libraryId)).size, count);
+    assert.deepEqual(rounds.docs.map(doc => doc.data().order), Array.from({ length: count }, (_, index) => index));
+    const ordering = rounds.docs.find(doc => doc.data().libraryId === 5);
+    assert.equal(ordering?.data().orderingItems.length, includeDrafts ? 5 : undefined);
+    if (ordering) {
+      assert.equal((await direct(path + "/tests/" + ordering.id, other)).status, 403);
+    }
+  }
+});
+
+test("el Laboratorio rechaza participantes anónimos y datos incorrectos antes de llamar al proveedor", async () => {
+  const [owner, participant] = await Promise.all([login(randomUUID() + "@example.test"), login()]);
+  const api = "/api/ai/generate";
+  await request(api, participant, { mode: "generate", topic: "Prueba ficticia" }, 403);
+  await request(api, owner, { mode: "review", content: 42 }, 400);
+  await request(api, owner, { mode: ["generate"] }, 400);
+});
 
 test("generación persistente, reglas de sorpresa y partida autónoma con puntuación idempotente", { timeout: 100_000 }, async () => {
   const [owner, participant, other] = await Promise.all([login(randomUUID() + "@example.test"), login(), login()]);

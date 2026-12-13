@@ -107,6 +107,7 @@ La biblioteca multimedia limpia los avisos anteriores al iniciar una acción y d
 ```bash
 npm run lint
 npm exec -- tsc --noEmit
+node --test --test-isolation=none tests/catalog-generators.test.cjs
 npm run build
 ```
 
@@ -122,4 +123,4 @@ No subas `.env.local`, credenciales privadas ni cuentas de servicio al repositor
 
 ## Estado actual
 
-La aplicación permite crear y editar concursos y pruebas, guardar la configuración en Firestore, abrir sesiones, generar QR, recibir participantes, activar pruebas, recibir respuestas y asignar puntos desde Host. La prueba simultánea con varios dispositivos y la auditoría final de producción siguen pendientes.
+La aplicación permite crear y editar concursos y pruebas, guardar la configuración en Firestore, abrir sesiones, generar QR, recibir participantes, activar pruebas, recibir respuestas y asignar puntos desde Presentador. Consulta [DEVELOPMENT_HANDOFF.md](DEVELOPMENT_HANDOFF.md) para el estado y las comprobaciones más recientes.

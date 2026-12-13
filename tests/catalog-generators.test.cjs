@@ -28,14 +28,28 @@ Module._extensions[".tsx"] = (module, filename) => {
   module._compile(output.outputText, filename);
 };
 
-const { generateCatalogTest } = require("../src/lib/contest-generator/catalog-generators.ts");
-const { initialTests } = require("../src/components/studio/data.ts");
-const { hasCompleteLaUnionPairs, readLaUnionLabels, readLaUnionPairs } = require("../src/lib/domain.ts");
+const { catalogDraftIds, catalogGenerators, generateCatalogTest } = require("../src/lib/contest-generator/catalog-generators.ts");
+const { initialTests, readMechanicTitle } = require("../src/components/studio/data.ts");
+const { hasCompleteLaUnionPairs, readLaUnionLabels, readLaUnionPairs, readTestMechanicId } = require("../src/lib/domain.ts");
+const { canActivateTest } = require("../src/lib/test-readiness.ts");
 const { projectRound, roundContentError, roundDuration } = require("../src/lib/rounds.ts");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { LaUnionBoard } = require("../src/components/LaUnionBoard.tsx");
 const { LaUnionInput } = require("../src/components/LaUnionInput.tsx");
+
+test("los generadores distinguen contenido activable y borradores multimedia", () => {
+  for (const id of catalogGenerators.keys()) {
+    for (const difficulty of ["easy", "medium", "hard"]) {
+      for (let variant = 0; variant < 5; variant++) {
+        const generated = generateCatalogTest(id, `auditoria-${difficulty}-${variant}`, difficulty);
+        const mechanicTitle = readMechanicTitle(generated.mechanicTitle, generated.name, generated.libraryId);
+        const mechanicId = readTestMechanicId(generated.mechanicId, mechanicTitle);
+        assert.equal(canActivateTest({ ...generated, mechanicTitle, mechanicId }), !catalogDraftIds.has(id), generated.name);
+      }
+    }
+  }
+});
 
 test("La unión generada conserva los datos de su plantilla de Studio", () => {
   const template = initialTests.find(test => test.id === 19);
@@ -431,6 +445,8 @@ test("El orden de los factores genera 5 canciones con años", () => {
   assert.equal(generated.orderingItems.length, 5);
   assert.ok(generated.orderingItems.every(i => i.year && i.label), "Falta año o título en algún item");
   assert.equal(generated.solution.length, 5, "La solución debe tener 5 letras");
+  assert.equal(new Set(generated.orderingItems.map(item => item.year)).size, 5);
+  assert.equal([...generated.orderingItems].sort((a, b) => Number(a.year) - Number(b.year)).map(item => item.letter).join(""), generated.solution);
 });
 
 test("¿Cómo decIA? genera título de canción", () => {
@@ -483,11 +499,11 @@ test("Al pie de la letra genera frase de continuación", () => {
   assert.ok(generated.solution.trim(), "Falta la frase de continuación");
 });
 
-test("¿Qué pasará? genera 4 opciones", () => {
+test("¿Qué pasará? deja las opciones y la solución vacías hasta elegir el vídeo", () => {
   const generated = generateCatalogTest(8, "quepasara-easy", "easy");
   const options = JSON.parse(generated.content);
-  assert.ok(options.A && options.B && options.C && options.D, "Faltan opciones");
-  assert.ok(["A", "B", "C", "D"].includes(generated.solution), "La solución debe ser A, B, C o D");
+  assert.deepEqual(options, { A: "", B: "", C: "", D: "" });
+  assert.equal(generated.solution, "");
 });
 
 test("Tiene los ojos de la madre genera nombre", () => {

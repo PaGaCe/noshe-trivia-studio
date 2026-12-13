@@ -45,11 +45,20 @@ export async function POST(request: Request) {
       case "generate-studio": {
         const settings = asRecord(body.settings);
         const name = typeof settings.name === "string" ? settings.name : "";
-        const count = typeof settings.count === "number" ? settings.count : 30;
-        const easyRatio = typeof settings.easyRatio === "number" ? settings.easyRatio : 0.3;
-        const mediumRatio = typeof settings.mediumRatio === "number" ? settings.mediumRatio : 0.5;
-        const hardRatio = typeof settings.hardRatio === "number" ? settings.hardRatio : 0.2;
-        const result = await generateStudioContest(db, uid, { name, count, easyRatio, mediumRatio, hardRatio });
+        const numberSetting = (key: string, fallback: number) => {
+          const value = settings[key];
+          if (value === undefined) return fallback;
+          if (typeof value !== "number") throw new ApiError(400, "Los ajustes numéricos no son válidos.");
+          return value;
+        };
+        const result = await generateStudioContest(db, uid, {
+          name,
+          count: numberSetting("count", 30),
+          easyRatio: numberSetting("easyRatio", 0.3),
+          mediumRatio: numberSetting("mediumRatio", 0.5),
+          hardRatio: numberSetting("hardRatio", 0.2),
+          includeDrafts: settings.includeDrafts === true,
+        });
         return reply(result, 201);
       }
       default: throw new ApiError(400, "Operación no válida.");

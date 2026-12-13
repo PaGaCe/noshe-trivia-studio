@@ -21,6 +21,7 @@ import {
   type DocumentReference,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { canActivateTest } from "@/lib/test-readiness";
 import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
 import { getContestTestProgress, readContestTestProgress, shouldShowIntermission } from "@/lib/contest-progress";
 import { readResponseProgress, responseProgressScope } from "@/lib/response-progress";
@@ -37,11 +38,9 @@ import { usePublishTopTenProgress } from "@/components/TopTenProgress";
 import {
   CINEMA_CLIP_DURATION_MS,
   CINEMA_LETTERS,
-  areDistinctWhatNextOptions,
   cinemaAwardedPoints,
   isAltoElLapizTest,
   isAlPieDeLaLetraTest,
-  isAnagramTest,
   isCinemaTest,
   isCommonSenseTest,
   isImageGuessTest,
@@ -50,13 +49,11 @@ import {
   isLaListaTest,
   isLaUnionTest,
   isMilOjosTest,
-  isCompleteLetterSequence,
   isMovieEmojiTest,
   isOrderingTest,
   isPasitoAPasitoTest,
   isSongGuessTest,
   isUnoArribaUnoAbajoTest,
-  isWhatNextOption,
   isWhatNextTest,
   isMobilePilotOption,
   readPilotSettings,
@@ -67,15 +64,10 @@ import {
   readCinemaItems,
   readCinemaResponse,
   readOrderingItems,
-  PASITO_CLUE_LIMIT,
   readPlayablePasitoClues,
   readAltoElLapizPrompt,
   readAlPieDeLaLetraKaraoke,
-  readMilOjosQuestions,
   readMilOjosResponse,
-  readMilOjosSolutions,
-  readGeoGuessrAnswers,
-  hasCompleteLaUnionPairs,
   readLaUnionPairs,
   readLaUnionLabels,
   readPriceProducts,
@@ -83,7 +75,6 @@ import {
   priceProductsTotal,
   closestPriceGuessTeamIds,
   normalizeAltoElLapizAnswer,
-  readWhatNextOptions,
   readTestPoints,
   readTestMechanicId,
   readTestPresentation,
@@ -176,76 +167,6 @@ function mobilePilotDataForPhase(
   }
 
   return data;
-}
-
-function canActivateTest(test: HostTest) {
-  if (roundContentError(test)) return false;
-  if (isAdvancedRound(test.mechanicId) || test.mechanicId === "taboo") return true;
-  const whatNextOptions = readWhatNextOptions(test.content);
-  const altoPrompt = readAltoElLapizPrompt(test.content);
-  const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
-  const milOjosQuestions = readMilOjosQuestions(test.content);
-  const milOjosSolutions = readMilOjosSolutions(test.solution);
-  const pasitoClues = readPlayablePasitoClues(test.content);
-  const geoGuessrAnswers = readGeoGuessrAnswers(test.solution);
-  const priceProducts = readPriceProducts(test.content);
-  const laUnionPairs = readLaUnionPairs(test.solution);
-  return !(
-    (isImageGuessTest(test.mechanicTitle, test.mechanicId) &&
-      (!test.logoMysteryImageUrl ||
-        !test.logoSolutionImageUrl ||
-        !test.solution.trim())) ||
-    (isOrderingTest(test.mechanicTitle, test.mechanicId) &&
-      (test.orderingItems.some((item) => !item.mediaUrl) ||
-        !isCompleteLetterSequence(test.solution))) ||
-    (isSongGuessTest(test.mechanicTitle, test.mechanicId) &&
-      (!test.mediaUrl ||
-        !test.mediaType.startsWith("audio/") ||
-        !test.solution.trim())) ||
-    (isAlPieDeLaLetraTest(test.mechanicTitle) &&
-      (!test.mediaUrl ||
-        !test.mediaType.startsWith("audio/") ||
-        !karaokeAudio.url ||
-        !karaokeAudio.type.startsWith("audio/") ||
-        !test.solution.trim())) ||
-    (isAltoElLapizTest(test.mechanicTitle) && !altoPrompt.theme.trim()) ||
-    (isLaListaTest(test.mechanicTitle) && !test.content.trim()) ||
-    (isGeoGuessrTest(test.mechanicTitle) &&
-      (!test.mediaUrl ||
-        !test.mediaType.startsWith("image/") ||
-        !geoGuessrAnswers.street.trim() ||
-        !geoGuessrAnswers.neighborhood.trim())) ||
-    (isUnoArribaUnoAbajoTest(test.mechanicTitle) &&
-      (!test.content.trim() ||
-        !Number.isInteger(Number(test.solution)) ||
-        !test.solution.trim())) ||
-    (isPasitoAPasitoTest(test.mechanicTitle) &&
-      (pasitoClues.length === 0 ||
-        pasitoClues.length > PASITO_CLUE_LIMIT ||
-        !test.solution.trim())) ||
-    (isElPrecioJustoTest(test.mechanicTitle) &&
-      priceProductsTotal(priceProducts) === null) ||
-    (isLaUnionTest(test.mechanicTitle, test.mechanicId) && !hasCompleteLaUnionPairs(laUnionPairs)) ||
-    (isWhatNextTest(test.mechanicTitle) &&
-      (!test.mediaUrl ||
-        !test.mediaType.startsWith("video/") ||
-        !test.whatNextPreviewUrl ||
-        !test.whatNextPreviewType.startsWith("video/") ||
-        test.whatNextPreviewUrl === test.mediaUrl ||
-        !areDistinctWhatNextOptions(whatNextOptions) ||
-        !isWhatNextOption(test.solution))) ||
-    (isAnagramTest(test.mechanicTitle) &&
-      (!test.content.trim() || !test.solution.trim())) ||
-    (isCinemaTest(test.mechanicTitle) &&
-      test.cinemaItems.some((item) => !item.mediaUrl || !item.movieTitle.trim())) ||
-    (isMilOjosTest(test.mechanicTitle) &&
-      (!test.mediaUrl ||
-        !test.mediaType.startsWith("video/") ||
-        !milOjosQuestions.first.trim() ||
-        !milOjosQuestions.second.trim() ||
-        !milOjosSolutions.first.trim() ||
-        !milOjosSolutions.second.trim()))
-  );
 }
 
 async function fetchTopTenResults(sessionRef: DocumentReference, testId: string, solution: string, individual: boolean) {

@@ -33,7 +33,7 @@ export async function identity(request: Request, registered = false) {
     throw new ApiError(401, "La sesión ha caducado. Vuelve a entrar.");
   });
   if (registered && user.firebase.sign_in_provider === "anonymous")
-    throw new ApiError(403, "Inicia sesión en Studio para generar concursos.");
+    throw new ApiError(403, "Inicia sesión con una cuenta de Studio para continuar.");
   return { ...services, uid: user.uid };
 }
 
@@ -50,7 +50,7 @@ export function failure(error: unknown) {
   return reply({ error: `${name}: ${redacted}`.slice(0, 300) }, 500);
 }
 
-export async function readBody(request: Request) {
+export async function readBody(request: Request, maxBytes = 10_000) {
   if (!request.body) throw new ApiError(400, "Solicitud incompleta.");
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -58,7 +58,7 @@ export async function readBody(request: Request) {
   try {
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
       size += part.value.byteLength;
-      if (size > 10_000) {
+      if (size > maxBytes) {
         await reader.cancel();
         throw new ApiError(413, "Solicitud demasiado grande.");
       }

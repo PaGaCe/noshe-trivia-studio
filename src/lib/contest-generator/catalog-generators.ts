@@ -200,7 +200,7 @@ const generateDeSentidoComun: CatalogGenerator = (seed, difficulty) => {
   return { ...baseTest(template), content: entry.question, solution: entry.answer };
 };
 
-const generateTabu: CatalogGenerator = (seed, _difficulty) => {
+const generateTabu: CatalogGenerator = (seed) => {
   const template = templateById(32);
   const next = seededRandom(seed);
   const categories = shuffle(allCategoryEntries, next);
@@ -218,7 +218,7 @@ const generateTabu: CatalogGenerator = (seed, _difficulty) => {
   return { ...baseTest(template, "taboo"), participationMode: "oral" as const, content, solution: "" };
 };
 
-const generateLaSubasta: CatalogGenerator = (seed, _difficulty) => {
+const generateLaSubasta: CatalogGenerator = (seed) => {
   const template = templateById(33);
   const next = seededRandom(seed);
   const category = allCategoryEntries[next(allCategoryEntries.length)];
@@ -227,7 +227,7 @@ const generateLaSubasta: CatalogGenerator = (seed, _difficulty) => {
   return { ...baseTest(template, "auction"), content, solution: "" };
 };
 
-const generateLaPatataCaliente: CatalogGenerator = (seed, _difficulty) => {
+const generateLaPatataCaliente: CatalogGenerator = (seed) => {
   const template = templateById(34);
   const next = seededRandom(seed);
   const category = allCategoryEntries[next(allCategoryEntries.length)];
@@ -245,7 +245,7 @@ const generateUnoArribaUnoAbajo: CatalogGenerator = (seed, difficulty) => {
   return { ...baseTest(template), content: round.public.question, solution: round.solution };
 };
 
-const generateAltoElLapiz: CatalogGenerator = (seed, _difficulty) => {
+const generateAltoElLapiz: CatalogGenerator = (seed) => {
   const template = templateById(7);
   const next = seededRandom(seed);
   const letters = ["A", "B", "C", "D", "E", "F", "G", "L", "M", "N", "P", "R", "S", "T", "V"];
@@ -255,14 +255,14 @@ const generateAltoElLapiz: CatalogGenerator = (seed, _difficulty) => {
   return { ...baseTest(template), content, solution: "" };
 };
 
-const generateLaLista: CatalogGenerator = (seed, _difficulty) => {
+const generateLaLista: CatalogGenerator = (seed) => {
   const template = templateById(15);
   const next = seededRandom(seed);
   const category = allCategoryEntries[next(allCategoryEntries.length)];
   return { ...baseTest(template), content: category.label, solution: "" };
 };
 
-const generateReaccionEnCadena: CatalogGenerator = (seed, _difficulty) => {
+const generateReaccionEnCadena: CatalogGenerator = (seed) => {
   const template = templateById(4);
   const next = seededRandom(seed);
   const chain = wordChains[next(wordChains.length)];
@@ -280,7 +280,7 @@ const generateLaPalabreja: CatalogGenerator = (seed, difficulty) => {
   return { ...baseTest(template), content, solution: entry.word };
 };
 
-const generateCineParaSordos: CatalogGenerator = (seed, _difficulty) => {
+const generateCineParaSordos: CatalogGenerator = (seed) => {
   const template = templateById(29);
   const next = seededRandom(seed);
   const titles = shuffle([...movieTitles], next);
@@ -299,7 +299,7 @@ const generatePasitoAPasito: CatalogGenerator = (seed, difficulty) => {
   return { ...baseTest(template), content, solution: entry.answer };
 };
 
-const generateAloPicasso: CatalogGenerator = (seed, _difficulty) => {
+const generateAloPicasso: CatalogGenerator = (seed) => {
   const template = templateById(28);
   const next = seededRandom(seed);
   const words = shuffle(allCategoryEntries.flatMap(c => c.words), next);
@@ -348,16 +348,19 @@ const generateTuLogoMeSuena: CatalogGenerator = (seed, difficulty) => {
 const generateTieneLosOjos: CatalogGenerator = (seed, difficulty) => {
   const template = templateById(2);
   const next = seededRandom(seed);
-  const candidates = brandBank.filter(b => b.difficulty === difficulty);
-  const pool = candidates.length ? candidates : brandBank;
-  const entry = pool[next(pool.length)];
-  return { ...baseTest(template), content: "¿De quién son estos ojos?", solution: entry.name, logoMysteryImageUrl: "", logoSolutionImageUrl: "" };
+  const people = {
+    easy: ["Lionel Messi", "Taylor Swift", "Rafael Nadal"],
+    medium: ["Pedro Almodóvar", "Penélope Cruz", "Pau Gasol"],
+    hard: ["María del Monte", "Lola Flores", "Montserrat Caballé"],
+  }[difficulty];
+  return { ...baseTest(template), content: "¿Quién aparece en esta foto de su infancia?", solution: people[next(people.length)], logoMysteryImageUrl: "", logoSolutionImageUrl: "" };
 };
 
-const generateElOrdenDeLosFactores: CatalogGenerator = (seed, _difficulty) => {
+const generateElOrdenDeLosFactores: CatalogGenerator = (seed) => {
   const template = templateById(5);
   const next = seededRandom(seed);
-  const songs = shuffle([...songBank], next).slice(0, 5);
+  const songsByYear = new Map(shuffle(songBank, next).map(song => [song.year, song]));
+  const songs = [...songsByYear.values()].slice(0, 5);
   const sorted = [...songs].sort((a, b) => a.year - b.year);
   const letters = ["A", "B", "C", "D", "E"] as const;
   const orderingItems: OrderingVideo[] = songs.map((song, i) => ({
@@ -381,15 +384,12 @@ const generateComoDecIA: CatalogGenerator = (seed, difficulty) => {
   return { ...baseTest(template), content: `${entry.artist} (${entry.year})`, solution: entry.title, mediaUrl: "" };
 };
 
-const generateQuePasara: CatalogGenerator = (seed, _difficulty) => {
+const generateQuePasara: CatalogGenerator = () => {
   const template = templateById(8);
-  const next = seededRandom(seed);
-  const options = { A: "Opción A — edita desde el editor", B: "Opción B — edita desde el editor", C: "Opción C — edita desde el editor", D: "Opción D — edita desde el editor" };
-  const solution = (["A", "B", "C", "D"] as const)[next(4)];
-  return { ...baseTest(template), content: writeWhatNextOptions(options), solution, mediaUrl: "", whatNextPreviewUrl: "" };
+  return { ...baseTest(template), content: writeWhatNextOptions({ A: "", B: "", C: "", D: "" }), solution: "", mediaUrl: "", whatNextPreviewUrl: "" };
 };
 
-const generateCinefilos: CatalogGenerator = (seed, _difficulty) => {
+const generateCinefilos: CatalogGenerator = (seed) => {
   const template = templateById(10);
   const next = seededRandom(seed);
   const movies = shuffle([...movieClipBank], next).slice(0, 7);
@@ -512,6 +512,9 @@ export const catalogGenerators = new Map<number, CatalogGenerator>([
   [23, generateElPrecioJusto],
   [37, generatePublicidadEncubierta],
 ]);
+
+// Estas plantillas necesitan recursos autorizados o contenido que debe aportar el editor.
+export const catalogDraftIds: ReadonlySet<number> = new Set([1, 2, 5, 6, 8, 10, 14, 16, 18, 21, 23, 37]);
 
 export function generateCatalogTest(libraryId: number, seed: string, difficulty: Difficulty): Test {
   const template = initialTests.find(test => test.id === libraryId);

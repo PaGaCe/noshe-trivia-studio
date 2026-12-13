@@ -16,6 +16,9 @@ const verifiedGenerators: Partial<Record<TestMechanicId, true>> = {
   short_answer: true,
 };
 const originalIds = new Set<string>(TEST_MECHANICS.map(item => item.id));
+// El modo autónomo tiene sus propios recursos con licencia y componentes de juego.
+// Estas variantes requieren activación explícita y no generan pruebas en Studio.
+const verifiedAutonomousMedia: ReadonlySet<string> = new Set<Mechanic>(["image_guess", "audio_guess", "what_next"]);
 
 export const originalCatalog = initialTests.map(test => {
   const mechanicTitle = readMechanicTitle(test.mechanicTitle, test.name, test.libraryId);
@@ -37,5 +40,5 @@ export function isVerifiedGenerator(id: string): id is Mechanic & TestMechanicId
 }
 
 export function supportsRequestedContest(ids: readonly string[]) {
-  return ids.length > 0 && ids.every(isVerifiedGenerator);
+  return ids.length > 0 && ids.every(id => isVerifiedGenerator(id) || verifiedAutonomousMedia.has(id));
 }

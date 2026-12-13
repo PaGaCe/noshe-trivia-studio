@@ -1,18 +1,12 @@
 # Generador de concursos IA y presentación autónoma
 
-## Corrección de compatibilidad con Studio
+## Generar para Studio o jugar en modo autónomo
 
-La generación de trabajos nuevos y la reanudación están suspendidas hasta que los generadores produzcan documentos compatibles con el editor, la presentación, las reglas de participación y la puntuación originales. El catálogo fuente es `TEST_MECHANICS` junto con las 37 pruebas de `initialTests`. El registro de compatibilidad rechaza identificadores desconocidos y solo permitirá activar generadores verificados. Los concursos ya preparados pueden seguir jugándose y borrándose.
+En **Generar concurso para Studio** el banco local rellena las plantillas originales del catálogo y guarda el concurso en Firestore con sus pruebas. Por defecto solo incluye plantillas cuyo resultado supera la misma validación que aplica Presentador al activar una prueba. La casilla **Incluir borradores multimedia** permite incluir otras 12 plantillas para completar recursos y contenido en el editor. Revisa las preguntas, soluciones y medios antes de la partida. Si pides más pruebas que plantillas disponibles, pueden repetirse mecánicas.
 
-El motor anterior usa `Round`, un esquema propio, y sus componentes `AutonomousGame`. Las pruebas de ese motor no se pueden tratar como instancias completas de `TestDocument`. También introdujo `what_next` como identificador autónomo para «¿Qué pasará?», que en Studio pertenece a `custom`. `image_guess` y `audio_guess` sí existían en el catálogo, aunque los generadores de fotografías de animales y sonidos genéricos no cumplían las plantillas concretas de «Tu logo me suena», «Tiene los ojos de la madre» y «Batidora musical». Ninguno de estos generadores se ha declarado compatible.
+La pestaña **Contenido** del editor permite generar contenido y solución para las 24 plantillas con contenido listo para revisar. Las pruebas multimedia del generador de Studio se guardan como borradores que requieren edición.
 
-La ampliación requiere registrar cada prueba original por su identificador y nombre de catálogo, producir sus campos reales, abrirla en el editor y reproducirla con los componentes existentes antes de habilitarla. El objetivo de 30 pruebas originales continúa pendiente.
-
-«La unión» tiene ahora un generador específico asociado a la entrada 19 del catálogo. Produce los campos del tipo `Test` que usa el editor, con cinco textos en cada columna y una correspondencia completa. Comprueba los datos con los lectores y validadores existentes para La unión. La prueba automatizada cubre los tres niveles de dificultad y el rechazo de entradas sin generador. Falta conectar la creación de concursos de 30 pruebas al esquema de Studio y verificar la partida completa con Host, TV y móviles antes de activar la generación.
-
-En el editor de «La unión», la pestaña **Contenido** permite elegir dificultad y generar las diez opciones con sus cinco parejas. El resultado rellena los controles existentes y queda pendiente de revisión y guardado por el usuario. La ruta autenticada `/api/generador/plantilla` admite las entradas 19 y 27 y devuelve solo el contenido y la solución de la plantilla solicitada.
-
-«La vuelta al cole» usa ahora esa misma acción en su editor, asociada a la entrada 27 del catálogo. Genera un problema de cálculo mental y una respuesta numérica exacta, conserva la duración de dos minutos y medio y el punto de la plantilla original. Ambas entradas se comprueban con `roundContentError` y se dejan para revisión antes de guardar.
+El **Modo autónomo** genera partidas con su propio esquema, mando y TV. Sus bancos multimedia con licencia se habilitan al marcar cada prueba como obligatoria. Las variantes autónomas con fotos o sonidos conservan sus propios nombres y recursos. Las pruebas originales de Studio mantienen su contenido y sus reglas. En este modo, el servidor publica el contenido según la fase para que el organizador pueda jugar sin abrir el editor.
 
 ## Inventario y reutilización
 

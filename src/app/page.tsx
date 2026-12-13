@@ -144,6 +144,7 @@ export default function HomePage() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [generationNotice, setGenerationNotice] = useState("");
   const [contestSaving, setContestSaving] = useState(false);
   const [testSaving, setTestSaving] = useState(false);
   const [testAdding, setTestAdding] = useState(false);
@@ -845,11 +846,13 @@ export default function HomePage() {
   }
 
   function openContest(contest: Contest) {
+    setGenerationNotice("");
     selectContest(contest);
     setActiveSection("Editor de concurso");
   }
 
   function editTest(test: Test) {
+    setGenerationNotice("");
     const mechanicTitle = readMechanicTitle(test.mechanicTitle, test.name, test.libraryId);
     const mechanicId = readTestMechanicId(test.mechanicId, mechanicTitle);
     setSelectedTestId(test.id);
@@ -1724,6 +1727,7 @@ export default function HomePage() {
               />
             ) : activeSection === "Editor de concurso" ? (
               <ContestEditorView
+                generationNotice={generationNotice}
                 featured={featured}
                 liveSession={liveSession}
                 linkCopied={linkCopied}
@@ -1846,15 +1850,17 @@ export default function HomePage() {
                 onSave={saveTestAndExit}
               />
             ) : activeSection === generatorSection ? (
-              <ContestGeneratorView key={authUser?.uid} user={authUser} onContestGenerated={(contestId) => {
+              <ContestGeneratorView key={authUser?.uid} user={authUser} onContestGenerated={({ contestId, name, testCount, pendingTestCount }) => {
                 const generated: Contest = {
-                  id: Date.now(), firestoreId: contestId, name: "Concurso generado",
-                  subtitle: "", tests: 0, status: "draft", category: "Guardado en Firebase",
+                  id: Date.now(), firestoreId: contestId, name,
+                  subtitle: "", tests: testCount, status: "draft", category: "Guardado en Firebase",
                   color: "bg-[#9BB6A0]", icon: "🎲",
                 };
                 setContests(prev => [generated, ...prev]);
-                selectContest(generated);
-                setActiveSection("Editor de concurso");
+                openContest(generated);
+                setGenerationNotice(pendingTestCount
+                  ? `Concurso creado. Hay ${pendingTestCount} pruebas que requieren completar su contenido multimedia.`
+                  : `Concurso creado con ${testCount} pruebas.`);
               }} />
             ) : activeSection === "Laboratorio IA" ? (
               <AiLabView

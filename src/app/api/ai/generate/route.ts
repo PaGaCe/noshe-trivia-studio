@@ -1,13 +1,5 @@
 import { NextResponse } from "next/server";
-
-type GenerateRequest = {
-  mode?: "generate" | "review" | "mechanic" | "template";
-  topic?: string;
-  mechanic?: string;
-  difficulty?: string;
-  count?: number;
-  content?: string;
-};
+import { ApiError, failure, identity, readBody } from "@/lib/contest-generator/firebase-server";
 
 function extractOutputText(payload: { output?: { content?: { text?: string }[] }[] }) {
   return (payload.output || [])
@@ -18,23 +10,21 @@ function extractOutputText(payload: { output?: { content?: { text?: string }[] }
 }
 
 export async function POST(request: Request) {
-  const authorization = request.headers.get("authorization");
-  const firebaseApiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-  if (!authorization?.startsWith("Bearer ") || !firebaseApiKey) {
-    return NextResponse.json({ error: "Debes iniciar sesión para usar el Laboratorio IA." }, { status: 401 });
-  }
-
+  let body: Record<string, unknown>;
   try {
-    const identityResponse = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseApiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken: authorization.slice("Bearer ".length) }),
-    });
-    if (!identityResponse.ok) {
-      return NextResponse.json({ error: "La sesión ya no es válida. Vuelve a iniciar sesión." }, { status: 401 });
+    await identity(request, true);
+    const payload = await readBody(request, 96_000);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new ApiError(400, "La solicitud no tiene un formato válido.");
     }
-  } catch {
-    return NextResponse.json({ error: "No se pudo validar la sesión del usuario." }, { status: 401 });
+    body = payload as Record<string, unknown>;
+    if ((body.mode !== undefined && (typeof body.mode !== "string" || !["generate", "review", "mechanic", "template"].includes(body.mode)))
+      || ["topic", "mechanic", "difficulty", "content"].some(key => body[key] !== undefined && typeof body[key] !== "string")
+      || (body.count !== undefined && (typeof body.count !== "number" || !Number.isInteger(body.count)))) {
+      throw new ApiError(400, "Revisa los datos del Laboratorio IA.");
+    }
+  } catch (error) {
+    return failure(error);
   }
 
   if (!process.env.OPENAI_API_KEY) {
@@ -44,17 +34,10 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: GenerateRequest;
-  try {
-    body = (await request.json()) as GenerateRequest;
-  } catch {
-    return NextResponse.json({ error: "La solicitud no tiene un formato válido." }, { status: 400 });
-  }
-
-  const topic = body.topic?.trim();
-  const mechanic = body.mechanic?.trim() || "Preguntas de respuesta libre";
-  const difficulty = body.difficulty?.trim() || "Intermedia";
-  const count = Math.min(10, Math.max(1, Number(body.count) || 5));
+  const topic = typeof body.topic === "string" ? body.topic.trim() : "";
+  const mechanic = (typeof body.mechanic === "string" && body.mechanic.trim()) || "Preguntas de respuesta libre";
+  const difficulty = (typeof body.difficulty === "string" && body.difficulty.trim()) || "Intermedia";
+  const count = Math.min(10, Math.max(1, typeof body.count === "number" ? body.count : 5));
 
   if (body.mode === "mechanic") {
     if (!topic || topic.length < 3) {
@@ -83,7 +66,7 @@ Debe ser clara para un presentador y adaptable a grupos de distinto tamaño.`;
   }
 
   if (body.mode === "review") {
-    const content = body.content?.trim();
+    const content = typeof body.content === "string" ? body.content.trim() : "";
     if (!content || content.length < 20) {
       return NextResponse.json({ error: "El borrador es demasiado corto para revisarlo." }, { status: 400 });
     }

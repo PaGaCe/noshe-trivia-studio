@@ -115,7 +115,7 @@ export async function gameAction(db: Firestore, uid: string, id: string, body: R
   const ref = privateRef(db, id);
   const display = displayRef(db, id);
   return db.runTransaction(async tx => {
-    const [privateSnapshot, snapshot] = await Promise.all([tx.get(ref), tx.get(display)]);
+    const [privateSnapshot, snapshot] = await tx.getAll(ref, display);
     const privateGame = privateSnapshot.data() as PrivateGame | undefined;
     const game = snapshot.data() as Game | undefined;
     if (!privateGame || !game) throw new ApiError(404, "Partida desconocida.");
@@ -305,5 +305,14 @@ export async function gameAction(db: Firestore, uid: string, id: string, body: R
       ...(topTenResults ? { topTenResults: topTenResults.map(({ name, hits, points }) => ({ name, hits, points })) } : {}),
       solution, explanation: round.explanation, narration: `${solution}. ${round.explanation} ${reaction}`,
     });
+  }).catch(async (error: unknown) => {
+    // Un tick paralelo puede llegar después de que otra pantalla confirme la transición.
+    if (body.action === "tick" && typeof body.revision === "number"
+      && error instanceof Error && "code" in error && error.code === 3
+      && error.message.includes("Transaction is invalid or closed")) {
+      const currentRevision: unknown = (await display.get()).get("revision");
+      if (typeof currentRevision === "number" && currentRevision > body.revision) return { ok: true };
+    }
+    throw error;
   });
 }

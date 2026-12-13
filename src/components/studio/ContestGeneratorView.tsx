@@ -17,7 +17,9 @@ const statuses = { pending: "Pendiente", running: "Generando y validando", compl
 const levelLabels = { easy: "Fáciles", medium: "Medias", hard: "Difíciles" };
 const formatLabels = { text: "Texto", image: "Imágenes", audio: "Audio", video: "Secuencias animadas" };
 
-export function ContestGeneratorView({ user, onContestGenerated }: { user: User | null; onContestGenerated?: (contestId: string) => void }) {
+type StudioGeneration = { contestId: string; name: string; testCount: number; pendingTestCount: number };
+
+export function ContestGeneratorView({ user, onContestGenerated }: { user: User | null; onContestGenerated?: (result: StudioGeneration) => void }) {
   const router = useRouter();
   const [settings, setSettings] = useState<Settings>(defaults);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
@@ -90,7 +92,8 @@ export function ContestGeneratorView({ user, onContestGenerated }: { user: User 
     finally { setBusy(false); }
   }
   const [studioName, setStudioName] = useState("");
-  const [studioCount, setStudioCount] = useState(25);
+  const [studioCount, setStudioCount] = useState(24);
+  const [includeDrafts, setIncludeDrafts] = useState(false);
   const [studioBusy, setStudioBusy] = useState(false);
   const [studioMessage, setStudioMessage] = useState("");
 
@@ -99,13 +102,13 @@ export function ContestGeneratorView({ user, onContestGenerated }: { user: User 
     setStudioBusy(true);
     setStudioMessage("");
     try {
-      const result = await contestRequest<{ contestId: string; testCount: number }>(authorized, api, {
+      const result = await contestRequest<StudioGeneration>(authorized, api, {
         action: "generate-studio", id: crypto.randomUUID(),
-        settings: { name: studioName, count: studioCount, easyRatio: 0.3, mediumRatio: 0.5, hardRatio: 0.2 },
+        settings: { name: studioName, count: studioCount, includeDrafts },
       });
       setStudioMessage(`Concurso creado con ${result.testCount} pruebas.`);
       setStudioName("");
-      if (onContestGenerated) onContestGenerated(result.contestId);
+      onContestGenerated?.(result);
     } catch (error) { setStudioMessage(error instanceof Error ? error.message : "Error al generar."); }
     finally { setStudioBusy(false); }
   }
@@ -117,7 +120,7 @@ export function ContestGeneratorView({ user, onContestGenerated }: { user: User 
       <header className="flex items-center gap-4">
         <span className="rounded-2xl bg-[#E8BE50] p-3"><Sparkles size={26} /></span>
         <div><h1 className="text-2xl font-black sm:text-4xl">Generador de concursos IA</h1>
-          <p>Genera un concurso completo y ábrelo en Studio con todas las presentaciones.</p></div>
+          <p>Prepara un concurso editable o juega con el presentador virtual.</p></div>
       </header>
       {!authorized ? <p className={panel}>Inicia sesión en Studio para generar y guardar concursos.</p> : <>
         {studioMessage && <p role="status" className="rounded-xl bg-[#F7E5AB] p-3">{studioMessage}</p>}
@@ -126,11 +129,15 @@ export function ContestGeneratorView({ user, onContestGenerated }: { user: User 
           if (studioName.trim() && !studioBusy) void generateStudio();
         }}>
           <h2 className="text-xl font-black">Generar concurso para Studio</h2>
-          <p className="text-sm text-[#37664B]">Crea un concurso con pruebas del catálogo, listo para abrir con Host, TV y móviles.</p>
+          <p className="text-sm text-[#37664B]">Genera pruebas del catálogo con un banco local. Revisa el contenido en Studio antes de la partida.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="font-bold">Nombre del concurso<input className={field} required maxLength={70} value={studioName} onChange={event => setStudioName(event.target.value)} /></label>
-            <label className="font-bold">Número de pruebas<input className={field} type="number" min={1} max={40} value={studioCount} onChange={event => setStudioCount(Number(event.target.value))} /></label>
+            <label className="font-bold">Número de pruebas<input className={field} type="number" required min={1} max={40} value={studioCount || ""} onChange={event => setStudioCount(Number(event.target.value))} /></label>
           </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input className="mt-1" type="checkbox" checked={includeDrafts} onChange={event => setIncludeDrafts(event.target.checked)} />
+            <span>Incluir borradores multimedia. Tendrás que completar sus archivos y revisar el contenido antes de activarlos.</span>
+          </label>
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className={button} disabled={!studioName.trim() || studioBusy}>
               {studioBusy ? "Generando…" : "Generar concurso"}
