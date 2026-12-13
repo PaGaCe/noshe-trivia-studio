@@ -223,7 +223,7 @@ export function isMovieEmojiTest(name: string) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  return normalizedName === "adivina la pelicula";
+  return normalizedName === "adivina la pelicula" || normalizedName === "emojio enganao";
 }
 
 export function isLaPeruanadaTest(name: string) {

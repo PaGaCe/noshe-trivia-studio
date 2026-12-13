@@ -120,7 +120,7 @@ Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por áre
 - [x] Editar pregunta, textos A–D y respuesta correcta de la piloto desde la pestaña «Prueba piloto» del concurso; guardar en el concurso y cargar desde Host al iniciar, con solución publicada solo en su fase.
 - [x] Reutilizar el flujo de identificación por imagen para «Tiene los ojos de la madre», con pregunta y dos imágenes independientes.
 - [x] Animar el título de cada fase de presentación con ambientación visual basada en la temática de la prueba.
-- [x] «Adivina la película»: mostrar emoticonos durante la prueba y revelar portada y título solo en la solución.
+- [x] «Emojio engañao» (antes «Adivina la película»): mostrar emoticonos durante la prueba y revelar portada y título solo en la solución. El nombre anterior sigue siendo compatible con concursos guardados.
 - [x] «Reacción en cadena»: configurar las dos palabras visibles, limitar las respuestas a una palabra y mostrar la cadena completa en la solución.
 - [x] «El orden de los factores»: configurar cinco clips A–E, ordenar las letras desde el móvil, mostrar las combinaciones enviadas y revelar el orden correcto.
 - [x] «El orden de los factores»: reproducir clips A–E por separado, con sonido y unos 20 segundos por clip; mostrar después el mosaico de repaso y habilitar la respuesta móvil.

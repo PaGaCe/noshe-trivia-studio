@@ -5,6 +5,7 @@ const scenes = {
   "tu logo me suena": "logo",
   "tiene los ojos de la madre": "eyes",
   "adivina la pelicula": "curtain",
+  "emojio enganao": "curtain",
   "reaccion en cadena": "chain",
   "el orden de los factores": "ordering",
   "¿como decia?": "audio",

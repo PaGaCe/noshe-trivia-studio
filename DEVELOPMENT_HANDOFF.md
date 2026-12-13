@@ -8,6 +8,10 @@ El usuario decidió que ChatGPT prepare los concursos y sus recursos. La aplicac
 ChatGPT necesita una herramienta o acceso de usuario apropiado para operar Studio. La aplicación no incorpora todavía una conexión automática con ChatGPT. Comprobados en Firebase Emulator el rechazo de las rutas anteriores, la consulta del propietario y la apertura de un concurso autónomo guardado. La antigua batería del generador se sustituyó por dos pruebas centradas en compatibilidad y retirada; queda pendiente ampliar la cobertura de las partidas autónomas completas.
 Las secciones siguientes documentan el desarrollo anterior y pueden contener referencias históricas al generador.
 
+## Nombre de prueba actualizado
+
+«Adivina la película» se llama «Emojio engañao». La lectura de concursos antiguos reconoce el nombre anterior y muestra el nuevo sin cambiar los datos guardados. Las dos variantes mantienen la mecánica de emojis y la presentación de cine.
+
 ## Punto de partida y decisiones
 
 - Rama `main`, repositorio `PaGaCe/noshe-trivia-studio`. Al retomar, árbol limpio en `819419f`. El contexto previo está en [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [TASKS.md](TASKS.md), la [matriz multijugador](AUDITORIA_MULTIJUGADOR.csv) y el historial de Git.

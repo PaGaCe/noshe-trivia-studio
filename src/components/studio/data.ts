@@ -120,7 +120,7 @@ export const initialTests: Test[] = [
   },
   {
     id: 3,
-    name: "Adivina la película",
+    name: "Emojio engañao",
     type: "Emojis",
     icon: "🎬",
     description: "",
@@ -472,9 +472,13 @@ export const initialTests: Test[] = [
   { id: 37, name: "Publicidad encubierta", type: "Vídeo", icon: "📺", mechanicId: "hidden_ad", participationMode: "team", description: "Observa el anuncio e identifica qué producto, marca o empresa se anunciaba.", duration: "", points: 2, content: "", solution: "" },
 ];
 
+export function readTestName(name: string) {
+  return name.trim().toLocaleLowerCase("es") === "adivina la película" ? "Emojio engañao" : name;
+}
+
 export function readMechanicTitle(value: unknown, name: string, libraryId?: unknown) {
-  if (typeof value === "string" && value.trim()) return value;
-  return initialTests.find((test) => test.id === libraryId)?.name ?? name;
+  if (typeof value === "string" && value.trim()) return readTestName(value);
+  return initialTests.find((test) => test.id === libraryId)?.name ?? readTestName(name);
 }
 
 export function isCatalogTestInContest(

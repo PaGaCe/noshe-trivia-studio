@@ -37,6 +37,7 @@ import {
   initialTests,
   isCatalogTestInContest,
   readMechanicTitle,
+  readTestName,
   readTestParticipationMode,
 } from "@/components/studio/data";
 import { HomeView } from "@/components/studio/HomeView";
@@ -99,7 +100,7 @@ function isOpenContestSession(data: { contestId?: unknown; status?: unknown }, c
 
 function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrder: number): Test {
   const data = document.data();
-  const name = data.name || "Nueva prueba";
+  const name = readTestName(data.name || "Nueva prueba");
   const mechanicTitle = readMechanicTitle(data.mechanicTitle, name, data.libraryId);
   const mechanicId = readTestMechanicId(data.mechanicId, mechanicTitle);
 

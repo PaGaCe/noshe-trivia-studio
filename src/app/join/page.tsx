@@ -1,5 +1,7 @@
 "use client";
 
+import { readTestName } from "@/components/studio/data";
+
 import { startTransition, useEffect, useRef, useState } from "react";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { LetterOrderInput } from "@/components/LetterOrderInput";
@@ -454,7 +456,7 @@ export default function JoinPage() {
         );
         setActiveTest({
           mechanicTitle,
-          name: test.name || "Prueba activa",
+          name: readTestName(test.name || "Prueba activa"),
           type: test.type || "",
           mechanicId: readTestMechanicId(test.mechanicId, mechanicTitle),
           description: test.description || "",

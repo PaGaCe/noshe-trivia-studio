@@ -30,7 +30,7 @@ import {
   evaluatePasitoClue, pasitoClueKey, rankTopTen, readExactNumber, readPasitoRoster, readPasitoWinners, readPerformanceRound, readPrompts, readTopTen, readTopTenResults,
   roundContentError, readTopTenDescription, TOP_TEN_FULL_POINTS, type PasitoWinner, type PerformanceRound, type TopTenResult,
 } from "@/lib/rounds";
-import { readMechanicTitle } from "@/components/studio/data";
+import { readMechanicTitle, readTestName } from "@/components/studio/data";
 import { AdvancedRoundHost } from "@/components/AdvancedRoundHost";
 import { connectionBoard, formatConnectionAnswer, isAdvancedRound, startAuction, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformanceControls } from "@/components/PerformanceControls";
@@ -781,7 +781,7 @@ export default function HostPage() {
       const orderedTests = testSnapshot.docs
           .map((testDocument, fallbackOrder) => {
             const data = testDocument.data();
-            const name = data.name || "Prueba sin nombre";
+            const name = readTestName(data.name || "Prueba sin nombre");
             const mechanicTitle = readMechanicTitle(data.mechanicTitle, name, data.libraryId);
             const mechanicId = readTestMechanicId(data.mechanicId, mechanicTitle);
             return {

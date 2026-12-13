@@ -13,6 +13,7 @@ import {
   where,
 } from "firebase/firestore";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
+import { readTestName } from "@/components/studio/data";
 import { PresentationScenery } from "@/components/PresentationScenery";
 import { PresentationPlayback } from "@/components/PresentationPlayback";
 import { IntermissionPresentation } from "@/components/IntermissionPresentation";
@@ -300,7 +301,7 @@ export default function TvPage() {
         const mechanicId = readTestMechanicId(activeTest.mechanicId, mechanicTitle);
         setTest({
           mechanicTitle,
-          name: activeTest.name || "Prueba activa",
+          name: readTestName(activeTest.name || "Prueba activa"),
           type: activeTest.type || "",
           mechanicId,
           presentation: readTestPresentation(activeTest.presentation, mechanicTitle, mechanicId),
