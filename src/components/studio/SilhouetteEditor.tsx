@@ -1,3 +1,4 @@
+import { OwnerImage } from "./OwnerImage";
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { useEffect, useRef, useState } from "react";
 import { auth, storage } from "@/lib/firebase";
@@ -161,8 +162,7 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
         <div className="grid grid-cols-2 gap-3">
           {[{ title: "Pista 1 · Silueta", url: images.silhouetteUrl }, { title: "Pista 2 · Borrosa", url: images.blurredUrl }].map(({ title, url }) => (
             <figure key={title} className="rounded-xl bg-[#F7EBCB] p-2 text-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={title} className="h-28 w-full object-contain" />
+              <OwnerImage src={url} alt={title} className="h-28 w-full object-contain" />
               <figcaption className="text-xs font-bold">{title}</figcaption>
             </figure>
           ))}

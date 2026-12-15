@@ -1,9 +1,13 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { liveDocument, resolveSurpriseRoom, surpriseQaClient, useSurpriseProgress } from "@/lib/surprise-client";
+
+import { useImportMedia } from "@/lib/use-import-media";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Volume2 } from "lucide-react";
+import { signInAnonymously } from "firebase/auth";
 import {
   collection,
   doc,
@@ -26,7 +30,7 @@ import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/li
 import { getPresentationScene } from "@/lib/presentation-scenes";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
 import { WordChainPresentation } from "@/components/WordChainPresentation";
-import { db, getSessionUser } from "@/lib/firebase";
+import { auth, db, getSessionUser, getTvFirebase } from "@/lib/firebase";
 import { TopTenReviewScreen } from "@/components/TopTenReviewScreen";
 import { isPerformanceRound, readPasitoReplies, readPasitoWinners, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, TOP_TEN_FULL_POINTS, type PasitoReply, type PasitoWinner, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
 import { contrastInk, readableAccent, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, motionTiming, phaseLayout, phasePanelStyle, presentationBackdrop, presentationBackgroundImage, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
@@ -147,6 +151,14 @@ function PriceProductGallery({ items, reveal = false }: { items: PriceImage[]; r
 export default function TvPage() {
   const [sessionCode, setSessionCode] = useState("");
   const [autoConnectCode, setAutoConnectCode] = useState("");
+  const [surprise,setSurprise] = useState(false);
+  const [screenUid,setScreenUid] = useState("");
+  const [screenClient,setScreenClient] = useState<ReturnType<typeof getTvFirebase>>();
+  const pictureDb = screenClient?.db ?? db;
+  const pictureAuth = screenClient?.auth ?? auth;
+  const [mediaPaused,setMediaPaused] = useState(false);
+  const [clueId,setClueId] = useState("");
+  const [pausedSeconds,setPausedSeconds] = useState(0);
   const [sessionId, setSessionId] = useState("");
   const [accessCode, setAccessCode] = useState("");
   const [contestName, setContestName] = useState("");
@@ -184,7 +196,7 @@ export default function TvPage() {
   const autoConnectStartedRef = useRef("");
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
   const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; authUid: string; participantName: string; submittedAt: number }[]>([]);
-  const [test, setTest] = useState<{
+  const [storedProjection, setTest] = useState<{
     name: string;
     mechanicTitle: string;
     type: string;
@@ -236,6 +248,16 @@ export default function TvPage() {
     pasitoWinners: PasitoWinner[];
     pasitoReplies: PasitoReply[] | null;
   } | null>(null);
+  const tvProjection = useMemo(() => storedProjection && {
+    ...storedProjection,
+    cinemaItems: storedProjection.cinemaItems.map((item, index) =>
+      phase === "test" && index === cinemaPlaybackIndex ? item : { ...item, mediaUrl: "" }),
+    orderingItems: storedProjection.orderingItems.map((item, index, clips) =>
+      phase === "test" && (index === orderingPlaybackIndex || orderingPlaybackIndex >= clips.length)
+        ? item : { ...item, mediaUrl: "" }),
+  }, [storedProjection, phase, cinemaPlaybackIndex, orderingPlaybackIndex]);
+  const {data:test,loading:importMediaLoading,failed:importMediaFailed,retry:retryImportMedia} =
+    useImportMedia(tvProjection, sessionId, phase, pictureAuth);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -253,13 +275,15 @@ export default function TvPage() {
     if (!sessionId) return;
 
     const unsubscribeSession = onSnapshot(
-      doc(db, "sessions", sessionId),
+      liveDocument(sessionId,surprise,pictureDb),
       (snapshot) => {
         const data = snapshot.data();
         if (!data) return;
 
         if (data.status === "waiting" || data.status === "live" || data.status === "finished") {
           setStatus(data.status);
+          setMediaPaused(data.mediaPaused === true);
+          setPausedSeconds(data.paused ? Math.ceil(data.remainingMs/1000) : 0);
         }
         if (data.activePhase === "introduction" || data.activePhase === "test" || data.activePhase === "answers" || data.activePhase === "solution") {
           setPhase(data.activePhase);
@@ -290,6 +314,7 @@ export default function TvPage() {
         setAmbience(readAmbienceSettings(data.settings?.ambience));
 
         const activeTest = data.activeTestData;
+        setClueId(activeTest?.pasitoClueId ?? "");
         if (!data.activeTestId || !activeTest) {
           setTest(null);
           return;
@@ -372,11 +397,14 @@ export default function TvPage() {
           laUnionLabels: readLaUnionLabels(activeTest.laUnionLabels ?? activeTest.content),
         });
       },
-      () => setError("Se perdió la conexión con la sesión."),
+      () => {
+        if (surprise) { setSessionId(""); setTest(null); setPhase(null); }
+        setError(surprise ? "Televisión desvinculada." : "Se perdió la conexión con la sesión.");
+      },
     );
 
     const unsubscribeTeams = onSnapshot(
-      collection(db, "sessions", sessionId, "teams"),
+      collection(pictureDb, "sessions", sessionId, "teams"),
       (snapshot) =>
         setTeams(
           snapshot.docs
@@ -394,7 +422,24 @@ export default function TvPage() {
       unsubscribeSession();
       unsubscribeTeams();
     };
-  }, [sessionId]);
+  }, [sessionId,surprise,pictureDb]);
+
+  useEffect(() => {
+    if (!sessionId || !screenUid || !surprise) return;
+    function disconnect() {
+      setSessionId(""); setTest(null); setPhase(null); setError("Televisión desvinculada.");
+    }
+    return onSnapshot(doc(pictureDb,"sessions",sessionId,"screens",screenUid), snapshot => {
+      if (!snapshot.metadata.fromCache && !snapshot.data()?.enabled) disconnect();
+    },disconnect);
+  },[sessionId,screenUid,surprise,pictureDb]);
+
+  useEffect(() => {
+    const media = mediaRef.current;
+    if (!surprise || !media || phase !== "test") return;
+    if (mediaPaused) media.pause();
+    else if (!media.ended && media.paused) void media.play().catch(() => undefined);
+  },[mediaPaused,surprise,phase,test?.mediaUrl,test?.whatNextPreviewUrl,cinemaPlaybackIndex,orderingPlaybackIndex]);
 
   const hasPasitoReplies = Boolean(test?.pasitoReplies);
   const topTenRound = test?.mechanicId === "top_ten";
@@ -403,7 +448,7 @@ export default function TvPage() {
 
     return onSnapshot(
       query(
-        collection(db, "sessions", sessionId, "answers"),
+        collection(pictureDb, "sessions", sessionId, "answers"),
         where("testId", "==", activeTestId),
       ),
       (snapshot) => {
@@ -423,7 +468,7 @@ export default function TvPage() {
       },
       () => setError("No se pudieron mostrar las respuestas de los equipos."),
     );
-  }, [sessionId, phase, activeTestId, hasPasitoReplies, topTenRound]);
+  }, [sessionId, phase, activeTestId, hasPasitoReplies, topTenRound,pictureDb]);
 
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.volume = mediaVolume;
@@ -464,7 +509,7 @@ export default function TvPage() {
       "audio[autoplay], video[autoplay], audio[data-tv-sound]",
     );
     for (const media of autoplayMedia ?? []) {
-      if (!media.muted && media.paused && !media.ended) void media.play().catch(() => undefined);
+      if (!mediaPaused && !media.muted && media.paused && !media.ended) void media.play().catch(() => undefined);
     }
 
     try {
@@ -503,26 +548,49 @@ export default function TvPage() {
     setError("");
 
     try {
-      await getSessionUser();
-      const sessionSnapshot = await getDocs(
-        query(
+      const ticket = new URLSearchParams(location.hash.slice(1)).get("pair");
+      const pairing = new URLSearchParams(location.search).get("session") === code ? ticket : null;
+      let session;
+      if (!pairing) {
+        await getSessionUser();
+        const snapshot = await getDocs(query(
           collection(db, "sessions"),
           where("accessCode", "==", code),
           where("status", "in", ["waiting", "live"]),
-        ),
-      );
-      const session = sessionSnapshot.docs[0];
+        ));
+        session = snapshot.docs[0];
+      }
+      let client;
+      let uid = "";
+      if (!session && surpriseQaClient) {
+        client = getTvFirebase();
+        await client.auth.authStateReady();
+        const user = client.auth.currentUser ?? (pairing ? (await signInAnonymously(client.auth)).user : null);
+        if (!user?.isAnonymous) {
+          setError("Abre el enlace de TV generado en Presentador para vincular esta pestaña.");
+          return;
+        }
+        uid = user.uid;
+        session = await resolveSurpriseRoom(code,"tv",pairing,client);
+      }
 
       if (!session) {
         setError("No encontramos una sesión abierta con ese código.");
         return;
       }
 
+      const protectedRoom = session.data().surprise === true;
+      if (ticket) history.replaceState(history.state,"",location.pathname+location.search);
+      setScreenClient(client);
+      setScreenUid(uid);
+      setSurprise(protectedRoom);
+      setTeams([]);
+      setAnswers([]);
       setSessionId(session.id);
       setSessionCode(code);
     } catch (connectError) {
-      console.error(connectError);
-      setError("No se pudo conectar con la sesión.");
+      setError(connectError instanceof Error && connectError.message.startsWith("El enlace de TV")
+        ? connectError.message : "No se pudo conectar. Comprueba el código o solicita un nuevo enlace de TV.");
     } finally {
       setBusy(false);
     }
@@ -540,6 +608,8 @@ export default function TvPage() {
     autoConnectStartedRef.current = autoConnectCode;
     void connectToSession(autoConnectCode);
   }, [autoConnectCode, connectToSession, sessionId]);
+
+  const receipts = useSurpriseProgress(sessionId,activeTestId,clueId,surprise && phase === "test",pictureDb);
 
   if (!sessionId) {
     return (
@@ -598,7 +668,9 @@ export default function TvPage() {
   const laListaTest = test?.isLaLista === true || isLaListaTest(test?.mechanicTitle || "");
   const whatNextTest =
     test?.isWhatNext === true || isWhatNextTest(test?.mechanicTitle || "");
-  const whatNextVideo = phase === "test" && whatNextTest && test && test.whatNextStage !== "question"
+  const whatNextVideo = whatNextTest && test &&
+    ((phase === "test" && test.whatNextStage !== "question") ||
+      (surprise && phase === "solution" && test.whatNextStage === "fullVideo"))
     ? test.whatNextStage === "preview"
       ? { url: test.whatNextPreviewUrl, label: "Fragmento" }
       : { url: test.mediaUrl, label: "Vídeo completo" }
@@ -738,9 +810,9 @@ export default function TvPage() {
     && mediaVolume > 0 && (soundEffectsEnabled || test.presentation?.soundMode === "file");
   const currentResponseProgress = responseProgress.scope === responseProgressScope(activeTestId, roundStartedAt, test?.clueIndex ?? 0)
     ? responseProgress : null;
-  const respondedTeamIds = new Set(currentResponseProgress?.teamIds);
+  const respondedTeamIds = new Set(surprise ? receipts.teamIds : currentResponseProgress?.teamIds);
   const teamResponses = teams.filter(({ id }) => respondedTeamIds.has(id)).length;
-  const individualResponses = currentResponseProgress?.participantCount ?? 0;
+  const individualResponses = surprise ? receipts.count : currentResponseProgress?.participantCount ?? 0;
   const responseStatus = status === "live" && phase === "test" && !test?.advanced.auction && (
     (test?.participationMode === "team" && teams.length > 0) || test?.participationMode === "individual"
   ) && (
@@ -815,7 +887,7 @@ export default function TvPage() {
   const pointsBadge = test && !isMobilePilot && !titleOnlyIntroduction && !laUnionAnswers && (
     <p className={`w-fit rounded-full px-4 py-1.5 text-sm font-black ${roundScreen ? "" : "mx-auto mt-4"}`}
       style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
-      {topTenRound ? `Hasta ${TOP_TEN_FULL_POINTS} puntos`
+      {topTenRound ? `Hasta ${test?.points ?? TOP_TEN_FULL_POINTS} puntos`
         : cinemaTest ? "Hasta 3 puntos" : `${test.points} ${test.points === 1 ? "punto" : "puntos"}`}
     </p>
   );
@@ -833,6 +905,8 @@ export default function TvPage() {
       style={{ ...lookColors(design), ...motionTiming(ambience), backgroundColor: stageBackground, color: mainTextColor,
         backgroundImage: presentationBackgroundImage(activePresentation), backgroundSize: "cover", backgroundPosition: "center" }}
     >
+      {pausedSeconds > 0 && <p role="status" className="fixed top-3 left-4 z-50 rounded-xl bg-[#173F32] p-3 text-white">En pausa · quedan {pausedSeconds} s</p>}
+      {importMediaFailed && <p role="alert">No se pudo cargar el recurso privado. Comprueba el acceso de la TV. <button onClick={retryImportMedia}>Reintentar</button></p>}
       {(!soundReady || isLobby) && !mediaMuted && mediaVolume > 0 && status !== "finished" && (
         <button type="button" onClick={() => activateSound(isLobby)}
           className="fixed right-3 bottom-3 z-[110] inline-flex items-center gap-2 rounded-full bg-[#F6EEDC] px-4 py-2 text-sm font-black text-[#173F32] shadow-lg">
@@ -945,15 +1019,15 @@ export default function TvPage() {
                   key={`${activeTestId}-${playingClip.letter}`}
                   ref={(element) => { mediaRef.current = element; }}
                   src={playingClip.mediaUrl}
-                  autoPlay
-                  controls
+                  autoPlay={!mediaPaused}
+                  controls={!surprise}
                   playsInline
                   muted={mediaMuted}
                   aria-label={`Fragmento de vídeo ${playingClip.letter}`}
                 />
               ) : (
                 <p className="absolute inset-0 grid place-items-center px-4 text-xl font-bold text-white">
-                  Falta configurar el vídeo {playingClip.letter}
+                {importMediaLoading ? "Cargando fragmento…" : !importMediaFailed && `Falta configurar el vídeo ${playingClip.letter}`}
                 </p>
               )}
               <p className={videoLabelClass}>
@@ -1051,7 +1125,7 @@ export default function TvPage() {
                   <p className="text-xl font-black md:text-3xl">{performanceTurn.teamName} · {performanceTurn.performerName}</p>
                   <TurnCountdown endsAt={performanceTurn.endsAt} />
                   {test.mechanicId === "drawing"
-                    ? <div className="mx-auto max-w-[min(100%,72vh)]"><DrawingBoard key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} /></div>
+                    ? <div className="mx-auto max-w-[min(100%,72vh)]"><DrawingBoard key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} firestore={pictureDb} /></div>
                     : <p className="font-bold">{test.mechanicId === "taboo" ? "El equipo adivina la palabra en voz alta." : "El equipo adivina la película en voz alta."}</p>}
                 </>
               ) : <p className="text-xl font-black">{test.performance && test.performance.completed === test.performance.teamIds.length ? "Todos los equipos han actuado" : "Preparando el siguiente turno"}</p>}
@@ -1124,8 +1198,8 @@ export default function TvPage() {
                 key={`${activeTestId}-${test.whatNextStage}`}
                 ref={(element) => { mediaRef.current = element; }}
                 src={whatNextVideo.url || undefined}
-                autoPlay
-                controls
+                autoPlay={!mediaPaused}
+                controls={!surprise}
                 playsInline
                 muted={mediaMuted}
                 aria-label={whatNextVideo.label}
@@ -1177,7 +1251,7 @@ export default function TvPage() {
                         />
                       ) : (
                         <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-black/10 px-2 text-center text-xs">
-                          Falta configurar este vídeo
+                          {importMediaLoading ? "Cargando fragmento…" : !importMediaFailed && "Falta configurar este vídeo"}
                         </div>
                       )}
                       {item.label && (
@@ -1196,7 +1270,7 @@ export default function TvPage() {
           )}
           {phaseVideoUrl ? (
             <div className="tv-featured-video">
-              <video ref={(element) => { mediaRef.current = element; }} controls playsInline autoPlay={test.mechanicId === "hidden_ad"}
+              <video ref={(element) => { mediaRef.current = element; }} controls={!surprise} playsInline autoPlay={!mediaPaused && test.mechanicId === "hidden_ad"}
                 src={phaseVideoUrl} muted={mediaMuted} aria-label={phaseMediaName || "Vídeo de la prueba"} />
             </div>
           ) : phaseMediaUrl && (
@@ -1207,9 +1281,9 @@ export default function TvPage() {
               ) : (
                     <audio
                       ref={(element) => { mediaRef.current = element; }}
-                      controls
+                      controls={!surprise}
                       autoPlay={
-                        songGuessTest ||
+                        (!mediaPaused && songGuessTest) ||
                         (alPieDeLaLetraTest &&
                           (phase === "test" || test.karaokeStage))
                       }
@@ -1403,7 +1477,7 @@ export default function TvPage() {
                 </p>
               )}
             </div>
-          ) : phase === "test" && milOjosTest ? (
+          ) : phase === "test" && milOjosTest && !test.content ? null : phase === "test" && milOjosTest ? (
             <div className={`mx-auto mt-8 grid text-left md:grid-cols-2 ${videoPhase ? "max-w-5xl gap-3" : "max-w-4xl gap-4"}`}>
               {([milOjosQuestions.first, milOjosQuestions.second] as const).map((question, index) => (
                 <article key={index} className={`rounded-2xl bg-black/10 ${videoPhase ? "px-4 py-2" : "p-5"}`}>

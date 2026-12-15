@@ -1,8 +1,8 @@
 import { getAnalytics, isSupported } from "firebase/analytics";
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, signInAnonymously, type User } from "firebase/auth";
+import { browserSessionPersistence, connectAuthEmulator, getAuth, initializeAuth, signInAnonymously, type User } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { connectStorageEmulator, getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -40,10 +40,30 @@ export const firebaseApp = existingApp ? getApp() : initializeApp(firebaseConfig
 export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);
+const importQa = process.env.NEXT_PUBLIC_CONTEST_IMPORT_QA === "true";
 
 if (useEmulators && !existingApp) {
-  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  if (importQa && (firebaseConfig.projectId !== "demo-noshe-generador" ||
+      firebaseConfig.storageBucket !== "demo-noshe-generador.appspot.com")) {
+    throw new Error("La prueba de importación requiere el proyecto ficticio.");
+  }
+  connectAuthEmulator(auth, `http://127.0.0.1:${importQa ? 9198 : 9099}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", importQa ? 8188 : 8080);
+  connectStorageEmulator(storage, "127.0.0.1", importQa ? 9298 : 9199);
+}
+
+// Protected projection has its own Firebase credentials and Firestore connection.
+// Session persistence recovers the paired UID on reload in this tab.
+export function getTvFirebase() {
+  if (!useEmulators || !importQa) throw new Error("La TV protegida requiere el entorno local de QA.");
+  const existing = getApps().find(app => app.name === "noshe-tv");
+  if (existing) return {auth:getAuth(existing),db:getFirestore(existing)};
+  const app = initializeApp(firebaseConfig,"noshe-tv");
+  const tvAuth = initializeAuth(app,{persistence:browserSessionPersistence});
+  const tvDb = getFirestore(app);
+  connectAuthEmulator(tvAuth,"http://127.0.0.1:9198",{disableWarnings:true});
+  connectFirestoreEmulator(tvDb,"127.0.0.1",8188);
+  return {auth:tvAuth,db:tvDb};
 }
 
 let sessionUserRequest: Promise<User> | undefined;

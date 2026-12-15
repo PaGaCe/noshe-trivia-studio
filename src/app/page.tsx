@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { surpriseCommand } from "@/lib/surprise-client";
+
+import { startTransition, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import {
   GoogleAuthProvider,
@@ -94,8 +96,9 @@ function hostSessions(hostId: string) {
   return query(collection(db, "sessions"), where("hostId", "==", hostId));
 }
 
-function isOpenContestSession(data: { contestId?: unknown; status?: unknown }, contestId: string) {
-  return data.contestId === contestId && (data.status === "live" || data.status === "waiting");
+function isOpenContestSession(data: { contestId?: unknown; status?: unknown; roomStatus?: unknown; surprise?: unknown }, contestId: string) {
+  const status = data.surprise === true ? data.roomStatus : data.status;
+  return data.contestId === contestId && (status === "waiting" || status === "live");
 }
 
 function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrder: number): Test {
@@ -114,7 +117,10 @@ function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrde
     icon: data.icon || "🎯",
     description: mechanicId === "top_ten" ? readTopTenDescription(data.description || "") : data.description || "",
     duration: data.duration == null ? "" : String(data.duration),
-    points: mechanicId === "top_ten" ? TOP_TEN_FULL_POINTS : readTestPoints(data.points),
+    points: mechanicId === "top_ten" ? (data.topTenScoringVersion === 2 ? 3 : TOP_TEN_FULL_POINTS) : readTestPoints(data.points),
+    ...(data.topTenScoringVersion === 2 ? { topTenScoringVersion: 2 as const } : {}),
+    ...(data.numericScoringVersion === 2 ? { numericScoringVersion: 2 as const } : {}),
+    ...(data.potatoRulesVersion === 2 ? { potatoRulesVersion: 2 as const } : {}),
     content: data.content || "",
     solution: data.solution || "",
     mediaUrl: data.mediaUrl || "",
@@ -285,6 +291,8 @@ export default function HomePage() {
           return {
             id: Date.now() + index,
             firestoreId: document.id,
+            surprise: data.surprise === true,
+            createdOn: data.createdAt?.toDate?.().toLocaleDateString("es-ES"),
             name: data.name || "Nuevo concurso",
             subtitle: readContestSubtitle(data.subtitle, data.description),
             tests: typeof data.testCount === "number" ? data.testCount : Array.isArray(data.testIds) ? data.testIds.length : 0,
@@ -373,7 +381,7 @@ export default function HomePage() {
     }
 
     const storedDuration = storeDurationFromSeconds(editingTestDuration);
-    const points = editingTestMechanicId === "top_ten" ? TOP_TEN_FULL_POINTS : Number(editingTestPoints);
+    const points = Number(editingTestPoints);
 
     if (!editingTestName.trim()) {
       setAuthError("La prueba necesita un nombre.");
@@ -470,6 +478,9 @@ export default function HomePage() {
           description: updatedTest.description,
           duration: updatedTest.duration,
           points: updatedTest.points,
+          ...(updatedTest.topTenScoringVersion === 2 ? { topTenScoringVersion: 2 } : {}),
+          ...(updatedTest.numericScoringVersion === 2 ? { numericScoringVersion: 2 } : {}),
+          ...(updatedTest.potatoRulesVersion === 2 ? { potatoRulesVersion: 2 } : {}),
           content: updatedTest.content,
           solution: updatedTest.solution,
           mediaUrl: updatedTest.mediaUrl || "",
@@ -733,6 +744,10 @@ export default function HomePage() {
   useEffect(() => {
     if (!authUser || !featured?.firestoreId) return;
 
+    if (featured.surprise) {
+      startTransition(() => setTests([]));
+      return;
+    }
     const contestId = featured.id;
     const firestoreContestId = featured.firestoreId;
     let active = true;
@@ -780,7 +795,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [authUser, featured?.firestoreId, featured?.id]);
+  }, [authUser, featured?.firestoreId, featured?.id, featured?.surprise]);
 
   useEffect(() => {
     if (!authUser || !featured?.firestoreId) return;
@@ -819,7 +834,7 @@ export default function HomePage() {
       const current = snapshot.docs.filter((session) => isOpenContestSession(session.data(), activeContestId)).sort((first, second) =>
         Number(second.data().status === "live") - Number(first.data().status === "live") ||
         readTimestampMillis(second.data().createdAt) - readTimestampMillis(first.data().createdAt))[0];
-      setOpenSession(current ? { id: current.id, contestId: activeContestId, accessCode: current.data().accessCode, status: current.data().status } : null);
+      setOpenSession(current ? { id: current.id, contestId: activeContestId, accessCode: current.data().accessCode, status: current.data().surprise ? current.data().roomStatus : current.data().status } : null);
     }, (failure) => {
       console.error(failure);
       setAuthError("No se pudo consultar la sesión abierta de este concurso.");
@@ -1015,6 +1030,11 @@ export default function HomePage() {
 
     try {
       const contestId = featured.firestoreId;
+      if (featured.surprise) {
+        const {id,accessCode} = await surpriseCommand({action:"open",contestId});
+        setOpenSession({id,accessCode,contestId,status:"waiting"});
+        return;
+      }
       const sessionList = await getDocsFromServer(hostSessions(authUser.uid));
       const openSessions = sessionList.docs.filter((session) => isOpenContestSession(session.data(), contestId));
       if (openSessions.length && !window.confirm("¿Cerrar la sesión anterior y abrir una nueva con equipos y marcador desde cero?")) return;
@@ -1107,7 +1127,7 @@ export default function HomePage() {
   }
 
   async function cloneContest(original: Contest) {
-    if (!authUser || !original.firestoreId || authBusy || contestSaving || sessionBusy || mediaUploads > 0) return;
+    if (original.surprise || !authUser || !original.firestoreId || authBusy || contestSaving || sessionBusy || mediaUploads > 0) return;
     setAuthBusy(true);
     setAuthError("");
 
@@ -1170,7 +1190,9 @@ export default function HomePage() {
     setAuthError("");
 
     try {
-      if (authUser && featured.firestoreId) {
+      if (authUser && featured.firestoreId && featured.surprise) {
+        await surpriseCommand({action:"delete",contestId:featured.firestoreId});
+      } else if (authUser && featured.firestoreId) {
         const testsSnapshot = await getDocs(
           collection(db, "contests", featured.firestoreId, "tests"),
         );
@@ -1579,6 +1601,9 @@ export default function HomePage() {
           description: test.description,
           duration: test.duration,
           points: test.points,
+          ...(test.topTenScoringVersion === 2 ? { topTenScoringVersion: 2 } : {}),
+          ...(test.numericScoringVersion === 2 ? { numericScoringVersion: 2 } : {}),
+          ...(test.potatoRulesVersion === 2 ? { potatoRulesVersion: 2 } : {}),
           content: test.content,
           solution: test.solution,
           participationMode: test.participationMode || "",
@@ -1649,6 +1674,9 @@ export default function HomePage() {
             description: test.description,
             duration: test.duration,
             points: test.points,
+            ...(test.topTenScoringVersion === 2 ? { topTenScoringVersion: 2 } : {}),
+            ...(test.numericScoringVersion === 2 ? { numericScoringVersion: 2 } : {}),
+            ...(test.potatoRulesVersion === 2 ? { potatoRulesVersion: 2 } : {}),
             content: test.content,
             solution: test.solution,
             order: test.order,
@@ -1723,6 +1751,18 @@ export default function HomePage() {
                 onOpenAi={() => setActiveSection("Laboratorio IA")}
                 onOpenTemplates={() => setActiveSection("Plantillas")}
               />
+            ) : featured?.surprise && (activeSection === "Editor de concurso" || activeSection === "Editor de prueba") ? (
+              <section className="rounded-3xl bg-white/80 p-8 text-[#173F32]">
+                <h2 className="text-3xl font-black">{featured.name}</h2>
+                <p className="my-4">{featured.tests} pruebas y piloto · {featured.createdOn} · {liveSession ? liveSession.status === "live" ? "En directo" : "En espera" : "Sin sesión abierta"}</p>
+                <p>Las preguntas se descubren al iniciar cada prueba desde el Presentador.</p>
+                <div className="mt-6 flex flex-wrap gap-4">
+                  {liveSession ? <a className="rounded-xl bg-[#E8BE50] px-4 py-3 font-bold" href={"/host?session="+liveSession.accessCode}>Abrir Presentador sorpresa</a>
+                    : <button className="rounded-xl bg-[#E8BE50] px-4 py-3 font-bold" disabled={!settingsReady || sessionBusy} onClick={createSession}>Abrir sesión</button>}
+                  <button onClick={deleteContest} disabled={authBusy || !!liveSession}>Eliminar concurso</button>
+                  <button onClick={() => setActiveSection("Mis concursos")}>Volver a Mis concursos</button>
+                </div>
+              </section>
             ) : activeSection === "Editor de concurso" ? (
               <ContestEditorView
                 featured={featured}
@@ -1848,7 +1888,7 @@ export default function HomePage() {
               <ContestGeneratorView key={authUser?.uid} user={authUser} />
             ) : activeSection === "Laboratorio IA" ? (
               <AiLabView
-                featured={featured}
+                featured={featured?.surprise ? undefined : featured}
                 aiTopic={aiTopic}
                 aiMechanic={aiMechanic}
                 aiDifficulty={aiDifficulty}
@@ -1888,7 +1928,7 @@ export default function HomePage() {
               />
             ) : activeSection === "Biblioteca de pruebas" ? (
               <LibraryView
-                featured={featured}
+                featured={featured?.surprise ? undefined : featured}
                 contestTests={tests}
                 librarySearch={librarySearch}
                 catalogActionBusy={catalogActionBusy}
@@ -1897,7 +1937,7 @@ export default function HomePage() {
               />
             ) : activeSection === "Plantillas" ? (
               <TemplatesView
-                featured={featured}
+                featured={featured?.surprise ? undefined : featured}
                 templateSearch={templateSearch}
                 catalogActionBusy={catalogActionBusy}
                 onSearchChange={setTemplateSearch}

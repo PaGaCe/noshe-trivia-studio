@@ -75,7 +75,7 @@ export function ContestsView({
                 </span>
               </span>
             </button>
-            {contest.firestoreId && (
+            {contest.firestoreId && !contest.surprise && (
               <div className="px-5 pb-5">
                 <button
                   type="button"

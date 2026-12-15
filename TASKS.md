@@ -1,8 +1,61 @@
 # ¡Noshe de Trivia! Studio — Estado y tareas
 
-Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por área se encuentran en DEVELOPMENT_HANDOFF.md.
+Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por área se encuentran en DEVELOPMENT_HANDOFF.md.
+
+## Integración externa y modo sorpresa — en curso
+
+- [x] Importar y recuperar las 37 pruebas y la piloto por HTTP en Firebase Emulator y jugar seis mecánicas desde Studio, Host, TV y Chrome móvil emulado.
+- [x] Cargar medios privados por pantalla y añadir reintento. Verificar imágenes, audio, vídeo, pista visual, respuesta compleja, marcador y cierre.
+- [x] Verificar que la ficha importada aparece en Mis concursos y permite abrir la edición. Decodificar el QR de TV en Chrome y usarlo para unir dos móviles emulados.
+- [x] Descargar vistas previas privadas del Host al abrirlas, cancelar al cerrarlas y comprobar que las URL de objeto dejan de funcionar.
+- [ ] Ensayar el QR con cámara real, sonido y pantallas físicas. Medir la memoria del decodificador con archivos de tamaño representativo.
+
+- [x] Convertir las 37 pruebas y la piloto con `convertImport`, persistir concursos convencionales con `POST /api/import/finalize` y servir los archivos privados por fase. Se comprobaron los 37 adaptadores en pruebas unitarias y la sesión de seis pruebas con piloto, respuestas y marcador en Firebase Emulator.
+- [x] Comprobar la barrera de publicación de sorpresa. El ensayo anterior con Round queda como antecedente del modo autónomo.
+- [x] Separar la ficha neutra, las pruebas privadas y el estado por fase. Comprobar el doble rol de propietario y participante, las lecturas después del cierre y los medios privados en los emuladores.
+- [x] Completar el recorrido convencional de las secuencias de vídeo, medir bytes asociados a URL de objeto y verificar que se liberan. TV independiente, asociación en clones y limpieza siguen como mejoras separadas.
+- [x] Aceptar manifiesto estructurado privado y recibir un subconjunto de medios por bytes con firma básica y Storage privado. Comprobados límites de propiedad y acceso público con emuladores aislados; no confundir con validación integral ni con importación jugable.
+- [x] Leer los cinco documentos de referencia y registrar el contraste inicial de 37 pruebas y piloto en `TRIVIA_IMPLEMENTATION_AUDIT.md`.
+- [x] Ajustar valores configurables de nuevas plantillas y etiqueta del audio completo, conservando la interpretación de duraciones guardadas. Cubierto por `tests/catalog-defaults.test.cjs`.
+- [ ] Completar y verificar en interfaz las nuevas reglas versionadas de Top 10, Uno arriba uno abajo y La patata caliente, y las variantes de tres/cuatro grupos de La conexión oculta. Reglas Firestore de agrupación verificadas con emulador aislado; queda pendiente la sincronización completa y el temporizador autoritativo.
+- [ ] Completar correcciones de mecánicas y versiones compatibles, incluidas conexión oculta, patata caliente, Top 10 y puntuación de uno arriba uno abajo; verificar los flujos restantes.
+- [x] Integrar el Host manual sorpresa en QA para la piloto y las pruebas 1, 6, 17, 19, 20 y 37. Verificar emparejamiento independiente de TV, caducidad, revocación y sustitución, recuperación y puntuación manual.
+- [x] Implementar y jugar las 37 pruebas y la piloto en el Host sorpresa local con recorridos complementarios de Chrome. Registrar la cobertura por mecánica en el catálogo.
+- [ ] Mantener la barrera de producción. Completar la cobertura de variantes de participación, medios en dispositivos reales y controles de operación.
+- [ ] Actualizar las fichas históricas del catálogo tras verificar las pantallas. El contrato de importación vigente está en TRIVIA_INTEGRATION_HANDOFF.md.
+- [ ] No desplegar ni modificar datos de producción sin autorización expresa para este trabajo.
 
 - [x] Documentar las 37 pruebas de biblioteca y la piloto en `TRIVIA_GAME_CATALOG.md`, con ejemplos JSON validados contra el código. Los ejemplos reales por mecánica quedan pendientes: el repositorio no contiene concursos completos y no se ha consultado Firebase privado.
+
+## NEXT_MODEL_TASKS
+
+- [x] Historial privado transaccional con huellas semánticas y SHA-256 de medios, consulta de candidato delegada y reconstrucción convencional con simulación.
+- [x] Implementar `/mcp`, diez herramientas sobre los servicios de importación, autorización OAuth con Firebase, PKCE, permisos, rotación y revocación. Proteger los resultados de historial.
+- [x] Comprobar con `scripts/test-mcp.mjs` y emuladores la importación binaria de seis pruebas con piloto, una convencional y la ficha protegida en Chrome. HTTPS temporal simulado. Pasaron 2 pruebas MCP, 16 unitarias, 11 de integración y reglas, TypeScript, lint y build. Sin despliegue ni conexión real a ChatGPT.
+
+- [x] Adaptar OAuth para CIMD (ChatGPT usa `client_id` como URL), añadir CORS para `chatgpt.com`, degradación elegante de FFmpeg y configuración de Vercel serverless. Documentar procedimiento de conexión, viabilidad multimedia y protección contra spoilers.
+- [x] Reproducir el HTTP 400 con una cuenta Google federada de Auth Emulator, corregir el tratamiento de `tokensValidAfterTime` ausente en QA y añadir diagnóstico seguro. Cubrir el formulario y los parámetros CIMD observados, PKCE, renovación y revocación.
+- [x] Confirmar OAuth y `studio_catalog` desde el complemento existente. El usuario verificó también la importación real de seis pruebas sin multimedia en sorpresa, la comprobación antirrepetición y la apertura en Studio y Presentador.
+- [x] Corregir la vinculación de TV sorpresa en el mismo navegador con credenciales anónimas por pestaña y mensajes para enlaces caducados. Documentar el contrato de `ready:false`.
+- [x] Confirmar con el usuario una partida completa generada por ChatGPT con TV independiente en el mismo navegador y participantes simulados. Confirmados también el segundo concurso, la lectura del esquema y las guías y el recorrido antirrepetición.
+- [ ] Verificar la salida HDMI física si se requiere certificar el equipo de proyección.
+- [x] Investigar el bloqueo multimedia y documentar el contrato observado, la matriz de 37 mecánicas y piloto, las alternativas y límites de OpenAI y Suno y el diseño de incorporación privada. [Investigación multimedia](TRIVIA_MEDIA_DESIGN.md).
+- [x] Registrar el control con un adjunto JFIF real, verificar el borrador sin assets, separar errores por fase y admitir la declaración JFIF sobre bytes JPEG.
+- [x] Repetir el control real con metadatos actualizados e inspeccionar el descriptor HTTP activo. ChatGPT no invocó la herramienta. El objeto `file` y la anotación requerida están presentes en el servidor.
+- [x] Cerrar provisionalmente la investigación de adjuntos nativos tras el nuevo fallo real. Conservar `studio_file` para cuando haya nuevas evidencias.
+- [x] Incorporar fuentes HTTPS aprobadas y verificación de hash, formato y derechos. Guardar originales y procedencia en privado.
+- [x] Añadir composición y edición PNG a los borradores MCP, enlazarlas con validación, historial y proyección, y habilitar confirmación técnica trazable en QA.
+- [ ] Actualizar el complemento y ejecutar desde ChatGPT el ensayo de cuatro pruebas ilustradas con `studio_media_url` y `studio_image`, sin usar el borrador anterior.
+
+- [ ] **SIMPLE · GPT-6.2 Sol.** Con autorización: desplegar a Vercel, configurar variables MCP, seguir el [procedimiento de conexión](TRIVIA_MCP_INTEGRATION.md#primera-conexión-real). Registrar client_id CIMD, redirect_uri, dominio de archivos y versión del protocolo. Ampliar `tests/catalog-defaults.test.cjs` y `tests/import-drafts.integration.cjs` con variantes.
+- [ ] **STANDARD · GPT-6.2 Sol.** Adaptar `tests/mcp.integration.mjs` al flujo CIMD simulado. Ampliar con renovación, revocación y ficha protegida. Reproducir incidencias de `surprise-session.ts` y ampliar recorridos de navegador con modalidades orales e individuales.
+- [ ] **COMPLEX · revisión avanzada.** Implementar servicio de procesamiento multimedia con FFmpeg fuera de Vercel. Diseñar generador confidencial para modo sorpresa estricto. Evaluar `private_key_jwt` para CIMD. Revisar límites de admisión, retención, limpieza y configuración de producción. Mantener el bloqueo de publicación.
+
+Leer primero [arquitectura y permisos](DEVELOPMENT_HANDOFF.md#next_model_tasks), [contratos, viabilidad y conexión](TRIVIA_MCP_INTEGRATION.md) y [matriz de compatibilidad](TRIVIA_GAME_CATALOG.md#matriz-del-host-sorpresa).
+
+- [ ] **SIMPLE · Sol.** Ampliar los casos de `tests/catalog-defaults.test.cjs`, `tests/import-drafts.integration.cjs` y `tests/import-browser.integration.mjs` con las variantes y dispositivos pendientes.
+- [ ] **STANDARD · Sol.** Resolver incidencias reproducibles en los pasos de vídeo, turnos y marcadores. Añadir comprobaciones de permisos por fase y rol, mantener la confirmación manual y repetir la regresión convencional.
+- [ ] **COMPLEX · revisión avanzada.** Revisar límites de admisión por código, retención, limpieza y configuración de producción. Decidir si hace falta distinguir dispositivo de identidad cuando el propietario es intérprete. Mantener el bloqueo de publicación.
 
 ## Estado actual conocido
 
@@ -231,7 +284,7 @@ Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por áre
 ## Cambio de dirección acordado
 
 - [x] Retirar la creación automática de concursos y la generación de contenido de las plantillas. Mantener el editor, la biblioteca multimedia y el acceso a partidas autónomas guardadas.
-- [ ] Diseñar una integración para que ChatGPT pueda preparar concursos y recursos en Studio con el acceso y permisos adecuados.
+- [x] Diseñar una integración para que ChatGPT pueda preparar concursos y recursos en Studio con el acceso y permisos adecuados. Implementados MCP con diez herramientas, OAuth con CIMD y cliente preconfigurado, transferencia de archivos por URL y procedimiento de conexión documentado. Pendiente la primera conexión real y el modo sorpresa estricto.
 
 ## Historial del generador y presentador virtual
 
@@ -265,6 +318,4 @@ Estado revisado el 13 de diciembre de 2026. El traspaso y la auditoría por áre
 
 ## Próxima tarea recomendada
 
-**Ampliar la validación del catálogo generado y organizar una prueba presencial.** Comprueba las pruebas pendientes con TV física, móviles reales y audio. Para completar los borradores multimedia, conserva las reglas de cada prueba, valida la licencia y reutiliza los controles de medios de Studio.
-
-Las Storage Rules ya están publicadas. `OPENAI_API_KEY` y `OPENAI_MODEL` están configuradas en Vercel, pero la cuenta de OpenAI no tiene créditos; el generador de concursos y los generadores de catálogo funcionan con generación local.
+Continuar con GPT-6.2 Sol o Claude Opus 4.6 según NEXT_MODEL_TASKS. El siguiente hito externo requiere autorización y un entorno de ensayo accesible por HTTPS. Repetir la verificación en pantalla real y ampliar las variantes de participación y concurrencia por mecánica. Mantener la importación convencional, las partidas autónomas guardadas y la barrera de producción del Host sorpresa.

@@ -12,11 +12,38 @@ service cloud.firestore {
 
     function contestOwner(contestId) {
       return signedIn()
+        && get(/databases/$(database)/documents/contests/$(contestId)).data.get('surprise',false) == false
         && get(/databases/$(database)/documents/contests/$(contestId)).data.ownerId == request.auth.uid;
     }
 
-    function sessionDocument(sessionId) {
+    function room(sessionId) {
       return get(/databases/$(database)/documents/sessions/$(sessionId)).data;
+    }
+
+    function conventional(sessionId) {
+      return room(sessionId).get('surprise',false) == false;
+    }
+
+    function sessionDocument(sessionId) {
+      return conventional(sessionId) ? room(sessionId)
+        : get(/databases/$(database)/documents/sessions/$(sessionId)/stage/current).data;
+    }
+
+    function hasScreen(sessionId) {
+      return exists(/databases/$(database)/documents/sessions/$(sessionId)/screens/$(request.auth.uid));
+    }
+
+    function admitted(sessionId) {
+      return !hasScreen(sessionId)
+        && exists(/databases/$(database)/documents/sessions/$(sessionId)/admissions/$(request.auth.uid))
+        && get(/databases/$(database)/documents/sessions/$(sessionId)/admissions/$(request.auth.uid)).data.expires > request.time;
+    }
+
+    function audience(sessionId) {
+      return signedIn() && (room(sessionId).hostId == request.auth.uid ||
+        (hasScreen(sessionId)
+          ? get(/databases/$(database)/documents/sessions/$(sessionId)/screens/$(request.auth.uid)).data.enabled == true
+          : exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))));
     }
 
     function activeParticipationMode(sessionId) {
@@ -62,7 +89,8 @@ service cloud.firestore {
             && answerId == singleAnswerId + '_code_' + answer.attempt && answer.value.matches('[0-9]{4}'))
           || (answerId == singleAnswerId && !answer.keys().hasAny(['attempt']) && (
             (kind == 'auction' && active.advanced.status == 'ready' && answer.value.matches('([1-9]|[12][0-9]|30)'))
-            || (kind == 'connections' && answer.value.matches('([0-9a-f]{4}-){3}[0-9a-f]{4}'))
+            || (kind == 'connections' && (answer.value.matches('([0-9a-b]{4}-){2}[0-9a-b]{4}')
+              || answer.value.matches('([0-9a-f]{4}-){3}[0-9a-f]{4}')))
             || (kind == 'geo_pin' && answer.value.matches('-?[0-9]{1,2}[.][0-9]{6},-?[0-9]{1,3}[.][0-9]{6}'))
             || (kind == 'hidden_ad' && answer.value.size() <= 160)
           ))
@@ -79,6 +107,7 @@ service cloud.firestore {
         && (
           (activeParticipationMode(sessionId) == 'individual' && resource.data.authUid == request.auth.uid)
           || (activeParticipationMode(sessionId) == 'team' && resource.data.teamId is string
+            && (conventional(sessionId) || get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId == resource.data.teamId)
             && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(resource.data.teamId)).data.captainUid == request.auth.uid)
         );
     }
@@ -112,12 +141,12 @@ service cloud.firestore {
         && (deadline == null || request.time < deadline)
         && (
           (kind in ['auction', 'connections', 'secret_code', 'hidden_ad', 'geo_pin']
-            && advancedAnswerIsValid(sessionId, answerId, kind, singleAnswerId))
+            && (kind != 'auction' || conventional(sessionId)) && advancedAnswerIsValid(sessionId, answerId, kind, singleAnswerId))
           || (kind == 'multiple_choice' && answerId == singleAnswerId && answer.value in ['A', 'B', 'C', 'D'])
           || (kind == 'number' && answerId == singleAnswerId
             && answer.value.size() <= 32 && answer.value.matches('[+-]?([0-9]+([.,][0-9]+)?|[.,][0-9]+)'))
           || (kind == 'riddle' && answerId == singleAnswerId && answer.value.size() <= 500)
-          || (kind == 'top_ten' && answer.value.size() <= 100)
+          || (kind == 'top_ten' && conventional(sessionId) && answer.value.size() <= 100)
           || (kind == 'silhouette' && answer.value.size() <= 500
             && answer.clueIndex == active.pasitoClueIndex
             && answerId == answer.testId + '_p' + active.pasitoClueId + '_' + ownerId)
@@ -134,6 +163,10 @@ service cloud.firestore {
       let roster = active.get('pasitoRoster', null);
       let pass = pasito && roster != null && answer.get('pasitoPass', false) == true && answer.value == 'Sin respuesta';
       return answer.value is string && answer.value.size() > 0
+        && active.get('observationQuestions', true) == true
+        && (conventional(sessionId) || !active.get('clipsPlaying', false))
+        && (active.get('isWhatNext', false) == false ||
+          (active.get('whatNextStage', '') == 'question' && (conventional(sessionId) || answer.value in ['A','B','C','D'])))
         && (pass || deadline == null || request.time < deadline)
         && (
           (active.get('isMobilePilot', false) == true && answer.value in ['A', 'B', 'C', 'D']
@@ -156,41 +189,59 @@ service cloud.firestore {
     }
 
     match /contests/{contestId} {
-      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
-      allow read, update, delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(request.resource.data.ownerId) && request.resource.data.get('surprise',false) == false;
+      allow read: if isOwner(resource.data.ownerId);
+      allow update: if isOwner(resource.data.ownerId) && resource.data.get('surprise',false) == false
+        && request.resource.data.get('surprise',false) == false;
+      allow delete: if isOwner(resource.data.ownerId) && resource.data.get('surprise',false) == false;
 
       match /tests/{testId} {
         allow read, update, delete: if contestOwner(contestId);
         allow create: if signedIn()
+          && getAfter(/databases/$(database)/documents/contests/$(contestId)).data.get('surprise',false) == false
           && getAfter(/databases/$(database)/documents/contests/$(contestId)).data.ownerId == request.auth.uid;
       }
     }
 
     match /sessions/{sessionId} {
-      allow create: if signedIn() && request.resource.data.hostId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.get('surprise',false) == false;
       allow read: if signedIn()
         && (resource.data.hostId == request.auth.uid
           || resource.data.status == 'waiting'
           || resource.data.status == 'live'
           || resource.data.status == 'finished');
-      allow update: if isOwner(resource.data.hostId)
+      allow update: if isOwner(resource.data.hostId) && resource.data.get('surprise',false) == false
+        && request.resource.data.get('surprise',false) == false
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['hostId', 'contestId'])
         && (resource.data.status != 'finished' || request.resource.data.status == 'finished');
-      allow delete: if isOwner(resource.data.hostId);
+      allow delete: if isOwner(resource.data.hostId) && resource.data.get('surprise',false) == false;
+    }
+
+    match /sessions/{sessionId}/stage/current {
+      allow get: if audience(sessionId);
+    }
+
+    match /sessions/{sessionId}/screens/{uid} {
+      allow get: if isOwner(uid);
     }
 
     match /sessions/{sessionId}/teams/{teamId} {
       allow read: if signedIn()
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
-          || get(/databases/$(database)/documents/sessions/$(sessionId)).data.status in ['waiting', 'live', 'finished']);
+          || room(sessionId).status in ['waiting', 'live', 'finished']
+          || (!conventional(sessionId) && (audience(sessionId) || admitted(sessionId))));
       allow create: if signedIn()
         && canJoinSession(sessionId)
         && sessionDocument(sessionId).get('settings', {}).get('allowTeamCreation', true) != false
+        && (conventional(sessionId) || (admitted(sessionId) && request.resource.data.score == 0
+          && request.resource.data.name is string && request.resource.data.name.size() <= 160))
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.captainUid == ''
         && request.resource.data.captainName == '';
       allow update: if signedIn()
         && (
-          get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
+          (conventional(sessionId) && room(sessionId).hostId == request.auth.uid)
           || (
             resource.data.createdBy == request.auth.uid
             && sessionDocument(sessionId).status == 'waiting'
@@ -208,7 +259,7 @@ service cloud.firestore {
           )
         );
       allow delete: if signedIn()
-        && (sessionDocument(sessionId).hostId == request.auth.uid
+        && conventional(sessionId) && (sessionDocument(sessionId).hostId == request.auth.uid
           || resource.data.createdBy == request.auth.uid);
     }
 
@@ -221,29 +272,54 @@ service cloud.firestore {
             && resource.data.teamId
               == get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId));
       allow create: if isOwner(participantId)
+        && (conventional(sessionId) || (admitted(sessionId) && request.resource.data.teamId is string
+          && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 160
+          && exists(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(request.resource.data.teamId))))
         && canJoinSession(sessionId)
         && request.resource.data.authUid == request.auth.uid;
-      allow update: if isOwner(sessionDocument(sessionId).hostId)
-        || (isOwner(participantId) && resource.data.authUid == request.auth.uid
+      allow update: if (conventional(sessionId) && isOwner(sessionDocument(sessionId).hostId))
+        || (isOwner(participantId) && (conventional(sessionId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['connected'])) && resource.data.authUid == request.auth.uid
           && request.resource.data.authUid == request.auth.uid
           && (sessionDocument(sessionId).status == 'waiting'
             || request.resource.data.get('teamId', null) == resource.data.get('teamId', null)));
-      allow delete: if isOwner(sessionDocument(sessionId).hostId)
+      allow delete: if (conventional(sessionId) && isOwner(sessionDocument(sessionId).hostId))
         || (isOwner(participantId) && resource.data.authUid == request.auth.uid
           && sessionDocument(sessionId).status == 'waiting');
     }
 
+    match /sessions/{sessionId}/receipts/{answerId} {
+      function matchesAnswer() {
+        let reply = getAfter(/databases/$(database)/documents/sessions/$(sessionId)/answers/$(answerId)).data;
+        let receipt = request.resource.data;
+        return receipt.keys().hasOnly(['testId','teamId','clueId'])
+          && reply.authUid == request.auth.uid && reply.submittedAt == request.time
+          && receipt.testId == reply.testId && receipt.teamId == reply.teamId
+          && receipt.clueId == reply.get('pasitoClueId','');
+      }
+      allow create: if signedIn() && !conventional(sessionId) && matchesAnswer();
+      allow read: if !conventional(sessionId) && audience(sessionId)
+        && resource.data.testId == sessionDocument(sessionId).activeTestId;
+    }
+
     match /sessions/{sessionId}/answers/{answerId} {
-      allow read: if signedIn()
-        && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
-          || (get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'live'
-            && get(/databases/$(database)/documents/sessions/$(sessionId)).data.activePhase == 'answers'
-            && resource.data.testId == get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestId)
-          || canReadAdvancedAnswers(sessionId));
+      function closed() {
+        let state = sessionDocument(sessionId);
+        return state.status == 'live' && resource.data.testId == state.activeTestId
+          && (state.activePhase == 'answers' || (!conventional(sessionId) && state.activePhase == 'solution'));
+      }
+      allow read: if signedIn() && (conventional(sessionId)
+        ? (isOwner(room(sessionId).hostId) || closed() || canReadAdvancedAnswers(sessionId))
+        : (audience(sessionId) && (closed() || canReadAdvancedAnswers(sessionId))));
       allow create: if signedIn()
-        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'live'
-        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.activePhase == 'test'
-        && request.resource.data.testId == get(/databases/$(database)/documents/sessions/$(sessionId)).data.activeTestId
+        && sessionDocument(sessionId).status == 'live'
+        && sessionDocument(sessionId).activePhase == 'test'
+        && request.resource.data.testId == sessionDocument(sessionId).activeTestId
+        && (conventional(sessionId) || (sessionDocument(sessionId).get('paused',false) == false
+          && request.resource.data.submittedAt == request.time && request.resource.data.reviewed == false
+          && request.resource.data.value.size() <= 4000
+          && request.resource.data.get('pasitoClueId','') == sessionDocument(sessionId).get('activeTestData',{}).get('pasitoClueId','')
+          && request.resource.data.keys().hasOnly(['testId','authUid','sessionId','participantName','teamId','value',
+              'submittedAt','reviewed','clueIndex','pasitoClueId','pasitoPass','roundKind','attempt','turnId'])))
         && request.resource.data.authUid == request.auth.uid
         && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
         && request.resource.data.teamId
@@ -262,7 +338,7 @@ service cloud.firestore {
             ? roundAnswerIsValid(sessionId, answerId)
             : classicAnswerIsValid(sessionId, answerId)
         );
-      allow update, delete: if signedIn()
+      allow update, delete: if signedIn() && conventional(sessionId)
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;
     }
 
@@ -276,13 +352,13 @@ service cloud.firestore {
             || (audience == 'players' && activeParticipationMode(sessionId) == 'individual'));
       }
 
-      allow get: if signedIn() && (isOwner(sessionDocument(sessionId).hostId)
+      allow get: if signedIn() && ((conventional(sessionId) && isOwner(sessionDocument(sessionId).hostId))
         || (activeBoard()
           && exists(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid))
           && ((audience == 'players' && request.auth.uid == ownerId)
             || (audience == 'teams'
               && get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data.teamId == ownerId))));
-      allow create, update: if isOwner(sessionDocument(sessionId).hostId) && activeBoard()
+      allow create, update: if conventional(sessionId) && isOwner(sessionDocument(sessionId).hostId) && activeBoard()
         && request.resource.data.keys().hasOnly(['hits'])
         && request.resource.data.hits is map
         && request.resource.data.hits.keys().hasOnly(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
@@ -311,8 +387,8 @@ service cloud.firestore {
         return bids.size() > 0 ? bids[0].bid + 1 : 1;
       }
 
-      allow get: if signedIn() && (isOwner(sessionDocument(sessionId).hostId) || currentBidder());
-      allow create: if signedIn() && currentBidder()
+      allow get: if signedIn() && conventional(sessionId) && (isOwner(sessionDocument(sessionId).hostId) || currentBidder());
+      allow create: if signedIn() && conventional(sessionId) && currentBidder()
         && request.resource.data.keys().hasOnly(['testId', 'value'])
         && request.resource.data.testId == sessionDocument(sessionId).activeTestId
         && request.resource.data.value is int
@@ -321,8 +397,8 @@ service cloud.firestore {
     }
 
     match /sessions/{sessionId}/performancePrompts/{turnId} {
-      allow get: if isCurrentPerformer(sessionId, turnId) || isOwner(sessionDocument(sessionId).hostId);
-      allow create: if isOwner(sessionDocument(sessionId).hostId)
+      allow get: if isCurrentPerformer(sessionId, turnId) || (conventional(sessionId) && isOwner(room(sessionId).hostId));
+      allow create: if conventional(sessionId) && isOwner(sessionDocument(sessionId).hostId)
         && request.resource.data.keys().hasOnly(['text'])
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
@@ -330,7 +406,8 @@ service cloud.firestore {
     }
 
     match /sessions/{sessionId}/performanceDrawings/{turnId}/strokes/{strokeId} {
-      allow read: if signedIn() && currentPerformanceTurn(sessionId) is map
+      allow read: if signedIn() && (conventional(sessionId) || audience(sessionId))
+        && currentPerformanceTurn(sessionId) is map
         && currentPerformanceTurn(sessionId).id == turnId;
       allow create: if isCurrentPerformer(sessionId, turnId)
         && sessionDocument(sessionId).get('activeTestData', {}).get('mechanicId', '') == 'drawing'
@@ -344,7 +421,7 @@ service cloud.firestore {
     }
 
     match /sessions/{sessionId}/scores/{scoreId} {
-      allow read, write: if signedIn()
+      allow read, write: if signedIn() && conventional(sessionId)
         && get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid;
     }
 

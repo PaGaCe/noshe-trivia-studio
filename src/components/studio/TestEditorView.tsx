@@ -1,3 +1,4 @@
+import { OwnerImage } from "./OwnerImage";
 import { testParticipationOptions } from "./data";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { contrastInk, presentationBackdrop, presentationBackgroundImage } from "@/lib/contest-look";
@@ -7,7 +8,7 @@ import { getPresentationScene, isPresentationScene } from "@/lib/presentation-sc
 import { initialTests, readMechanicTitle } from "./data";
 import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
 import { isAdvancedRound } from "@/lib/advanced-rounds";
-import { isPerformanceRound, TOP_TEN_FULL_POINTS, TOP_TEN_INSTRUCTIONS, TOP_TEN_ROUND_MS } from "@/lib/rounds";
+import { isPerformanceRound, TOP_TEN_INSTRUCTIONS, TOP_TEN_ROUND_MS } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
 import { MediaField } from "./MediaField";
 import { PasitoCluesEditor } from "./PasitoCluesEditor";
@@ -538,7 +539,7 @@ export function TestEditorView({
             <label className="block text-sm font-bold">
               {performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
               <input type="number" min="0" step="any" value={editingTestDuration}
-                placeholder={editingTestMechanicId === "hot_potato" ? "Aleatoria de 25 a 50 segundos"
+                placeholder={editingTestMechanicId === "hot_potato" ? "Tiempo aleatorio"
                   : editingTestMechanicId === "auction" ? "30 segundos"
                   : topTen ? `${TOP_TEN_ROUND_MS / 1000} segundos` : "Sin límite de tiempo"}
                 onChange={(event) => onEditingTestDurationChange(event.target.value)}
@@ -562,7 +563,7 @@ export function TestEditorView({
               type="number"
               min="1"
               step="1"
-              value={topTen ? TOP_TEN_FULL_POINTS : editingTestPoints}
+              value={editingTestPoints}
               disabled={topTen}
               onChange={(event) =>
                 onEditingTestPointsChange(event.target.value)
@@ -570,7 +571,7 @@ export function TestEditorView({
               className="w-full rounded-xl border p-3 text-sm"
             />
             <p className="mt-1 text-xs text-[#829487]">
-              {topTen ? TOP_TEN_INSTRUCTIONS : "Se mostrará durante la prueba. El presentador seguirá asignando los puntos manualmente."}
+              {topTen ? (Number(editingTestPoints) === 3 ? "Completar el Top 10 vale 3 puntos. Si nadie lo completa, el mejor resultado suma 2 puntos." : TOP_TEN_INSTRUCTIONS) : "Se mostrará durante la prueba. El presentador seguirá asignando los puntos manualmente."}
             </p>
           </div>
 
@@ -628,7 +629,7 @@ export function TestEditorView({
                   : orderingTest
                     ? "Instrucciones"
                     : alPieDeLaLetra
-                      ? "Canción completa para karaoke"
+                      ? "Canción completa para la solución"
                     : songGuess
                     ? "Cómo funciona"
                     : altoElLapiz
@@ -1280,8 +1281,7 @@ export function TestEditorView({
                 value={editingTestMediaUrl} savedName={editingTestMediaName} kind={primaryMediaKind}
                 assets={mediaAssets} onUpload={onUploadMedia} onChange={onEditingTestMediaChange} />
               {editingTestMediaUrl && editingTestMediaType.startsWith("image/") && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={editingTestMediaUrl} alt={editingTestMediaName || "Imagen de la prueba"} className="max-h-44 max-w-full rounded-xl object-contain" />
+                <OwnerImage src={editingTestMediaUrl} alt={editingTestMediaName || "Imagen de la prueba"} className="max-h-44 max-w-full rounded-xl object-contain" />
               )}
             </div>
           ) : null}
@@ -1345,8 +1345,7 @@ export function TestEditorView({
                     kind="image" assets={mediaAssets} onUpload={onUploadMedia} onChange={image.onChange} />
                   {image.value && (
                     <div className="overflow-hidden rounded-xl bg-white p-2">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={image.value} alt={image.name || image.label} className="h-36 w-full rounded-lg object-contain" />
+                      <OwnerImage src={image.value} alt={image.name || image.label} className="h-36 w-full rounded-lg object-contain" />
                     </div>
                   )}
                 </div>

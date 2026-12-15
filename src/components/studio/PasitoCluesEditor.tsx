@@ -1,3 +1,4 @@
+import { OwnerImage } from "./OwnerImage";
 import { PASITO_CLUE_LIMIT, readPasitoClues, writePasitoClues, type PasitoClue } from "@/lib/domain";
 import { MediaField } from "./MediaField";
 import type { MediaAsset, UploadMedia } from "./types";
@@ -54,8 +55,7 @@ export function PasitoCluesEditor({ content, onChange, mediaAssets, onUploadMedi
                     emptyLabel="Sin imagen" kind="image" assets={mediaAssets} onUpload={onUploadMedia}
                     onChange={(asset) => updateClue(index, { ...clue, imageUrl: asset?.url || "", imageName: asset?.name || "" })} />
                   {clue.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={clue.imageUrl} alt={clue.imageAlt || `Vista previa de la pista ${number}`} className="max-h-48 w-full rounded-xl object-contain" />
+                    <OwnerImage src={clue.imageUrl} alt={clue.imageAlt || `Vista previa de la pista ${number}`} className="max-h-48 w-full rounded-xl object-contain" />
                   )}
                   <label className="block text-sm font-bold">
                     Texto alternativo (opcional)

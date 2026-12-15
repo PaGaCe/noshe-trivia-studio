@@ -1,6 +1,7 @@
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { MAX_AUCTION_BID, type AdvancedState } from "@/lib/advanced-rounds";
+import { surpriseCommand } from "@/lib/surprise-client";
 import { db } from "@/lib/firebase";
 
 const button = "rounded-xl bg-[#173F32] px-3 py-2 text-sm font-bold text-white disabled:opacity-40";
@@ -35,7 +36,7 @@ export function AuctionMoveForm({ minimum, onMove, busy }: {
   );
 }
 
-export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, canAnswer, content, oral }: {
+export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, canAnswer, content, oral, surprise }:  {
   sessionId: string;
   testId: string;
   state: AdvancedState;
@@ -43,6 +44,7 @@ export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, canAnswer
   canAnswer: boolean;
   content: string;
   oral: boolean;
+  surprise?: boolean;
 }) {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -54,18 +56,19 @@ export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, canAnswer
   const active = canAnswer && yourTurn;
 
   useEffect(() => {
-    if (!active || !turnId) return;
+    if (surprise || !active || !turnId) return;
     return onSnapshot(doc(db, "sessions", sessionId, "auctionMoves", turnId), (snapshot) => {
       setSubmitted(snapshot.exists());
     });
-  }, [active, sessionId, turnId]);
+  }, [active, sessionId, turnId,surprise]);
 
   async function send(value: number) {
     if (!active || !turnId || submitted || busy) return;
     setBusy(true);
     setError("");
     try {
-      await setDoc(doc(db, "sessions", sessionId, "auctionMoves", turnId), { testId, value });
+      if (surprise) await surpriseCommand({action:"auctionBid",sessionId,turnId,value});
+      else await setDoc(doc(db, "sessions", sessionId, "auctionMoves", turnId), { testId, value });
       setSubmitted(true);
     } catch {
       setError("No se pudo enviar la decisión. Comprueba si sigue siendo tu turno.");

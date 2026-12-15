@@ -11,11 +11,12 @@ type Props = {
   duration: number;
   taboo: boolean;
   prompts: string[];
+  command?: (action:"startTurn"|"closeTurn",fields?:Record<string,unknown>)=>Promise<boolean>;
   teams: { id: string; name: string }[];
   participants: { id: string; teamId: string | null; displayName: string; connected: boolean }[];
 };
 
-export function PerformanceControls({ sessionId, testId, round, duration, taboo, prompts, teams, participants }: Props) {
+export function PerformanceControls({ sessionId, testId, round, duration, taboo, prompts, teams, participants, command }: Props) {
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,6 +46,12 @@ export function PerformanceControls({ sessionId, testId, round, duration, taboo,
     setBusy(true);
     setError("");
     try {
+      if (command) {
+        const success = await command(action === "start" ? "startTurn" : "closeTurn",
+          action === "start" ? {performerUid:performer?.id} : {});
+        if (success && action === "close") setSelected("");
+        return;
+      }
       await runTransaction(db, async (transaction) => {
         const session = (await transaction.get(sessionRef)).data();
         const confirmed = readPerformanceRound(session?.activeTestData?.performance);

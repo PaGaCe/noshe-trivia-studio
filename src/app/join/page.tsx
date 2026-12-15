@@ -1,8 +1,11 @@
 "use client";
 
+import { liveDocument, resolveSurpriseRoom, saveSingleAnswer, surpriseCommand } from "@/lib/surprise-client";
+
+import { useImportMedia } from "@/lib/use-import-media";
 import { readTestName } from "@/components/studio/data";
 
-import { startTransition, useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { TestPresentationTitle } from "@/components/TestPresentationTitle";
 import { LetterOrderInput } from "@/components/LetterOrderInput";
 import { LetterSequencePresentation } from "@/components/LetterSequencePresentation";
@@ -131,6 +134,8 @@ export default function JoinPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [surprise,setSurprise] = useState(false);
+  const [pausedSeconds,setPausedSeconds] = useState(0);
   const [sessionId, setSessionId] = useState("");
   const [sessionStatus, setSessionStatus] = useState<"waiting" | "live" | "finished">("waiting");
   const [intermission, setIntermission] = useState(false);
@@ -152,7 +157,7 @@ export default function JoinPage() {
   const lastPhaseRef = useRef("");
   const lastTurnRef = useRef("");
   const lastAnswerKey = useRef("");
-  const [activeTest, setActiveTest] = useState<{
+  const [storedProjection, setActiveTest] = useState<{
     name: string;
     mechanicTitle: string;
     type: string;
@@ -193,6 +198,14 @@ export default function JoinPage() {
     advanced: AdvancedState;
   } | null>(null);
   const [activePhase, setActivePhase] = useState<"introduction" | "test" | "answers" | "solution">("introduction");
+  const mobileProjection = useMemo(() => storedProjection && {
+    ...storedProjection,
+    cinemaItems: storedProjection.cinemaItems.map(item => ({ ...item, mediaUrl: "" })),
+    mediaUrl: isSongGuessTest(storedProjection.mechanicTitle, storedProjection.mechanicId) ||
+      storedProjection.isWhatNext || storedProjection.isMilOjos ||
+      ["hidden_ad", "silhouette"].includes(storedProjection.mechanicId) ? "" : storedProjection.mediaUrl,
+  }, [storedProjection]);
+  const {data:activeTest,failed:importMediaFailed,retry:retryImportMedia} = useImportMedia(mobileProjection, sessionId, joined ? activePhase : null);
   const [ambience, setAmbience] = useState(DEFAULT_AMBIENCE);
   const [design, setDesign] = useState(DEFAULT_DESIGN);
   const mediaVolume = ambience.volume / 100;
@@ -259,7 +272,7 @@ export default function JoinPage() {
         Math.ceil((activeTest.answerDeadline - currentTime) / 1000),
       )
     : 0;
-  const responseTimeExpired = Boolean(
+  const responseTimeExpired = pausedSeconds > 0 || Boolean(
     activeTest?.answerDeadline && answerSecondsRemaining === 0,
   );
   const whatNextOptions = activeTest?.whatNextOptions || {
@@ -335,7 +348,7 @@ export default function JoinPage() {
             where("status", "in", ["waiting", "live", "finished"]),
           ),
         );
-        const sessionDocument = sessionSnapshot.docs.find((session) => session.data().status !== "finished") || sessionSnapshot.docs[0];
+        const sessionDocument = sessionSnapshot.docs.find((session) => session.data().status !== "finished") || sessionSnapshot.docs[0] || await resolveSurpriseRoom(sessionCode,"player");
         if (!sessionDocument) return;
         const sessionData = sessionDocument.data();
         const membership = await getDocs(query(collection(sessionDocument.ref, "participants"), where("authUid", "==", user.uid)));
@@ -348,6 +361,7 @@ export default function JoinPage() {
           setJoinedTeamId(typeof participant.teamId === "string" ? participant.teamId : null);
           setSessionStatus(sessionData.status);
           saveSessionCode(sessionCode);
+          setSurprise(sessionData.surprise === true);
           setSessionId(sessionDocument.id);
           setJoined(true);
           return;
@@ -388,9 +402,10 @@ export default function JoinPage() {
     if (!sessionId) return;
 
     return onSnapshot(
-      doc(db, "sessions", sessionId),
+      liveDocument(sessionId,surprise),
       (snapshot) => {
         const data = snapshot.data();
+        setPausedSeconds(data?.paused ? Math.ceil(data.remainingMs/1000) : 0);
         const status = data?.status;
         if (status === "waiting" || status === "live" || status === "finished") {
           setSessionStatus(status);
@@ -463,7 +478,7 @@ export default function JoinPage() {
           points: readTestPoints(test.points),
           content: test.content || "",
           solution: test.solution || "",
-          mediaUrl: test.mediaUrl || "",
+          mediaUrl: surprise && /^(audio|video)\//.test(test.mediaType ?? "") ? "" : test.mediaUrl || "",
           mediaName: test.mediaName || "",
           mediaType: test.mediaType || "",
           logoMysteryImageUrl: test.logoMysteryImageUrl || "",
@@ -530,7 +545,7 @@ export default function JoinPage() {
       },
       () => setError("Se perdió la conexión con la sesión."),
     );
-  }, [sessionId]);
+  }, [sessionId,surprise]);
 
   useEffect(() => {
     if (!sessionId || !joinedTeamId) return;
@@ -617,6 +632,7 @@ export default function JoinPage() {
 
   async function submitAnswer(event: React.SyntheticEvent, pasitoPass = false) {
     event.preventDefault();
+    if (pausedSeconds) return;
     if (busy || activePhase !== "test" || !canSendMobile || (pasitoPass && (!coordinatedPasito || answerSent))) return;
     if (laUnionActive && !isAnswerReady) return;
     if (performanceTurn?.endsAt && Date.now() >= performanceTurn.endsAt) {
@@ -723,19 +739,18 @@ export default function JoinPage() {
         ...(clueRound
           ? { clueIndex: activeTest?.pasitoClueIndex ?? 0 }
           : {}),
-        ...(coordinatedPasito ? { pasitoClueId: activeTest?.pasitoClueId ?? "0" } : {}),
+        ...((coordinatedPasito || (surprise && silhouetteActive)) ? { pasitoClueId: activeTest?.pasitoClueId ?? "0" } : {}),
         ...(pasitoPass ? { pasitoPass: true } : {}),
         ...(turnResponseId ? { turnId: turnResponseId } : {}),
       };
       if (multipleEntries) {
-        await addDoc(
-          collection(db, "sessions", sessionId, "answers"),
-          answerData,
-        );
+        const entries = collection(db, "sessions", sessionId, "answers");
+        if (surprise && topTenActive) await surpriseCommand({action:"topTenGuess",sessionId,value:answerValue});
+        else await saveSingleAnswer(doc(entries),answerData,surprise);
       } else {
         const owner = participationMode === "team" ? joinedTeamId : auth.currentUser.uid;
         const scope = turnResponseId ? `_t${turnResponseId}` : clueRound ? `_p${activeTest?.pasitoClueId ?? "0"}` : "";
-        await setDoc(doc(db, "sessions", sessionId, "answers", `${activeTestId}${scope}_${owner}`), answerData);
+        await saveSingleAnswer(doc(db, "sessions", sessionId, "answers", `${activeTestId}${scope}_${owner}`), answerData,surprise);
         answerReceipt(receiptKey, true);
         if (lastAnswerKey.current === receiptKey) setSentAnswerKey(receiptKey);
       }
@@ -821,7 +836,7 @@ export default function JoinPage() {
         where("status", "in", ["waiting", "live"]),
       );
       const sessionSnapshot = await getDocs(sessionQuery);
-      const sessionDocument = sessionSnapshot.docs[0];
+      const sessionDocument = sessionSnapshot.docs[0] || await resolveSurpriseRoom(sessionCode,"player");
 
       if (!sessionDocument) {
         setError("No encontramos una sesión abierta con ese código.");
@@ -879,6 +894,7 @@ export default function JoinPage() {
       );
 
       saveSessionCode(sessionCode);
+      setSurprise(sessionData.surprise === true);
       setSessionId(sessionDocument.id);
       setJoinedTeamId(teamId);
       setIsJoinedTeamCreator(Boolean(teamId && teamCreatorId === user.uid));
@@ -935,6 +951,7 @@ export default function JoinPage() {
       color: contrastInk(liveTestScreen ? design.primaryColor : design.backgroundColor),
     }} className={`min-h-screen ${liveTestScreen ? "px-4 py-6 sm:px-6 sm:py-8" : "flex items-center justify-center px-5 py-10"}`}>
       <section className={liveTestScreen ? "mx-auto w-full max-w-2xl" : "w-full max-w-md rounded-[var(--look-radius)] bg-white/90 p-7 text-center text-[#173F32] shadow-xl shadow-[#173F32]/10"}>
+        {importMediaFailed && joined && <p role="alert">No se pudo cargar el recurso privado de la sesión. <button onClick={retryImportMedia}>Reintentar</button></p>}
         {!liveTestScreen && (
           <>
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8BE50] text-3xl">
@@ -1331,6 +1348,7 @@ export default function JoinPage() {
                     : "Espera a que el presentador empiece la prueba."}
               </p>
             )}
+            {milOjosActive && activePhase === "test" && !activeTest.content && <p role="status">Mira el vídeo en la TV. Las preguntas aparecerán después.</p>}
             {milOjosActive && activePhase !== "test" && (
               <p className="mt-5 rounded-xl bg-white/70 p-4 text-center text-sm font-bold">
                 Las respuestas y la puntuación se muestran en la TV.
@@ -1345,8 +1363,9 @@ export default function JoinPage() {
                 {readTopTen(activeTest.solution).map(([name]) => <li key={name}>{name}</li>)}
               </ol>
             )}
+            {pausedSeconds > 0 && <p role="status">En pausa · quedan {pausedSeconds} s</p>}
             {advancedRound && activePhase === "test" && (
-              <AdvancedRoundPlayer key={activeTestId + "/" + (joinedTeamId ?? "") + "/" + isTeamCaptain + "/" + participationMode} sessionId={sessionId} testId={activeTestId}
+              <AdvancedRoundPlayer surprise={surprise} key={activeTestId + "/" + (joinedTeamId ?? "") + "/" + isTeamCaptain + "/" + participationMode} sessionId={sessionId} testId={activeTestId}
                 kind={activeTest.mechanicId} content={activeTest.content} teamId={joinedTeamId} userId={auth.currentUser?.uid || ""}
                 displayName={displayName} captain={Boolean(isTeamCaptain)} mode={participationMode} expired={responseTimeExpired} state={activeTest.advanced} />
             )}
@@ -1372,7 +1391,7 @@ export default function JoinPage() {
             {coordinatedPasito && activePhase === "test" && !pasitoEligible && (
               <p className="mt-4 rounded-xl bg-white/70 p-3 text-sm font-bold">La prueba ya estaba en marcha. Podrás responder en la siguiente prueba.</p>
             )}
-            {activePhase === "test" && !cinemaPlaying && pasitoEligible &&
+            {activePhase === "test" && (!milOjosActive || Boolean(activeTest.content)) && !cinemaPlaying && pasitoEligible &&
               (!advancedRound || hotPotato) &&
               participationMode !== "oral" &&
               canAnswerTurn &&

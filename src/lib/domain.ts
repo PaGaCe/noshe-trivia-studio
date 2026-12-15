@@ -478,6 +478,12 @@ export function isNumericAnswerWithinOne(value: string, solution: string) {
   );
 }
 
+export function numericCloseAnswerPoints(value: string, solution: string, points: number, version?: number) {
+  if (!isNumericAnswerWithinOne(value, solution)) return 0;
+  if (version !== 2) return points;
+  return Number(value) === Number(solution) ? 3 : 2;
+}
+
 export type PriceProduct = {
   mediaUrl: string;
   mediaName: string;

@@ -282,6 +282,7 @@ export function rankTopTen(
   list: string[][],
   teams: { id: string; name: string }[],
   answers: { teamId: string | null; value: string }[],
+  fullPoints = TOP_TEN_FULL_POINTS,
 ): TopTenResult[] {
   const foundByTeam = collectTopTenHits(list, answers);
   const counts = teams.map((team) => {
@@ -289,7 +290,7 @@ export function rankTopTen(
     return { teamId: team.id, name: team.name, hits: correctAnswers.length, correctAnswers };
   });
   const best = Math.max(0, ...counts.map(({ hits }) => hits));
-  const winningPoints = best === TOP_TEN_SIZE ? TOP_TEN_FULL_POINTS : TOP_TEN_BEST_POINTS;
+  const winningPoints = best === TOP_TEN_SIZE ? fullPoints : fullPoints === 3 ? 2 : TOP_TEN_BEST_POINTS;
   return counts.map((result) => ({
     ...result,
     points: best > 0 && result.hits === best ? winningPoints : 0,

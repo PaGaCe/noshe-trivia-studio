@@ -101,7 +101,7 @@ export function HomeView({
                   className="flex items-center gap-2 rounded-xl bg-[#E8BE50] px-5 py-3 text-sm font-black text-[#173F32] transition hover:bg-[#F1D27B]"
                 >
                   <Pencil size={16} />
-                  Continuar editando
+                  {featured.surprise ? "Abrir concurso sorpresa" : "Continuar editando"}
                 </button>
               </div>
             </div>

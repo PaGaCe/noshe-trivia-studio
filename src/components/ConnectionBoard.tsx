@@ -17,7 +17,7 @@ export function ConnectionGrouping({ board, disabled, buttonClass, onChange }: {
   function save(nextGroups: number[][]) {
     setGroups(nextGroups);
     setSelected([]);
-    onChange(nextGroups.length === 4
+    onChange((board.length === 12 || board.length === 16) && nextGroups.length === board.length / 4
       ? nextGroups.map(group => group.map(index => index.toString(16)).join("")).join("-") : "");
   }
 
@@ -37,7 +37,7 @@ export function ConnectionGrouping({ board, disabled, buttonClass, onChange }: {
     </div>
     <div className="flex flex-wrap gap-2">
       <button type="button" className={buttonClass} disabled={disabled || selected.length !== 4}
-        onClick={() => save([...groups, selected])}>Formar grupo ({groups.length}/4)</button>
+          onClick={() => save([...groups, selected])}>Formar grupo ({groups.length}/{board.length / 4})</button>
       {groups.length > 0 && <button type="button" aria-label="Deshacer último grupo" className={buttonClass} disabled={disabled}
         onClick={() => save(groups.slice(0, -1))}><RotateCcw size={16} /></button>}
     </div>

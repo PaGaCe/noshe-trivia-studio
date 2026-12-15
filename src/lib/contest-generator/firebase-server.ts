@@ -1,6 +1,7 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -22,7 +23,7 @@ export function serverServices() {
     throw new ApiError(503, "La configuración de Firebase del generador no es válida.");
   const app = getApps().find(item => item.name === "contest-generator")
     ?? initializeApp({ projectId, ...(emulator ? {} : { credential: cert({ projectId, clientEmail, privateKey }) }) }, "contest-generator");
-  return { db: getFirestore(app), auth: getAuth(app) };
+  return { db: getFirestore(app), auth: getAuth(app), storage: getStorage(app) };
 }
 
 export async function identity(request: Request, registered = false) {
@@ -34,7 +35,7 @@ export async function identity(request: Request, registered = false) {
   });
   if (registered && user.firebase.sign_in_provider === "anonymous")
     throw new ApiError(403, "Inicia sesión con una cuenta de Studio para continuar.");
-  return { ...services, uid: user.uid };
+  return { ...services, uid: user.uid, anonymous:user.firebase.sign_in_provider === "anonymous" };
 }
 
 export function reply(data: unknown, status = 200) {

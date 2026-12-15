@@ -1,3 +1,59 @@
+# Contrato de importación vigente
+
+El [traspaso de integración](TRIVIA_INTEGRATION_HANDOFF.md) recoge los adaptadores de las 37 pruebas y la piloto, los nombres de campos multimedia y los límites verificados. La API convencional ya guarda concursos en Studio. Las fichas siguientes documentan el modelo de edición y conservan ejemplos históricos. Para importar, usar referencias de archivos privados y los valores de `GET /api/import/catalog`. La prueba 14 importada separa vídeo y preguntas. La piloto vale cero puntos. La importación sorpresa está habilitada únicamente en el ensayo local de Firebase Emulator. La producción permanece bloqueada.
+
+## Matriz del Host sorpresa
+
+El catálogo convencional conserva sus 37 pruebas y la piloto. En sorpresa, cada fila usa una ficha neutra en Studio. El enunciado se publica al abrir su fase o turno y la solución se reserva hasta la revelación. La ruta multimedia comprueba sesión, prueba, fase y campo. Las respuestas ajenas se pueden leer después del cierre. La producción mantiene la barrera.
+
+| ID y prueba | Familia | Estado en sorpresa | Pregunta, solución y medios | Respuestas | Tiempo o turno | Puntuación manual | Automatización | Chrome |
+|---|---|---|---|---|---|---|---|---|
+| 1 · Tu logo me suena | Imagen doble | QA verificada | Original solo en solución | Texto por equipo | Sin límite | 1 | Sí | Sí |
+| 2 · Tiene los ojos de la madre | Imagen doble | QA verificada | Retrato adulto solo en solución | Texto por equipo | Configurable | Configurada | Sí | Sí |
+| 3 · Emojio engañao | Texto | QA verificada | Texto por fase | Texto | Sin límite | 1 | Sí | Sí |
+| 4 · Reacción en cadena | Texto | QA verificada | Texto por fase | Una palabra | Configurable | Alternativa válida · 1 | Sí | Sí |
+| 5 · El orden de los factores | Secuencia | QA verificada | 5 vídeos activos por índice y títulos y años al revelar | Orden A–E al terminar | 20 s por clip y plazo de respuesta | Orden correcto | Sí | Sí |
+| 6 · ¿Cómo decIA? | Audio | QA verificada | Fragmento durante prueba | Título | 40 s de audio y plazo | 2 | Sí | Sí |
+| 7 · Alto el lápiz | Revisión | QA verificada | Texto por fase | Palabra según letra | Sin límite | Única 2, repetida 1 | Sí | Sí |
+| 8 · ¿Qué pasará? | Subfases | QA verificada | Corte y vídeo completo por etapa | A–D tras corte | Plazo desde opciones | Configurada | Sí | Sí |
+| 9 · La palabreja | Revisión especial | QA verificada | Texto por fase | Anagrama o alternativa válida | 120 s | Exacta 2 o alternativa más larga 1 | Sí | Sí |
+| 10 · Cinéfilos | Secuencia | QA verificada | 7 vídeos activos por índice y títulos al revelar | Siete títulos al terminar | 20 s por clip y plazo de respuesta | Aciertos netos, confirmar | Sí | Sí |
+| 11 · Esta se las tRAE | Texto | QA verificada | Texto por fase | Definición | Configurable | Revisión manual | Sí | Sí |
+| 12 · De sentido común | Imagen opcional | QA verificada | Imagen de pregunta | Respuesta abierta | Configurable | Revisión manual | Sí | Sí |
+| 13 · La peruanada | Texto | QA verificada | Texto por fase | Título español | Configurable | Configurada | Sí | Sí |
+| 14 · Mil ojos quiero | Subfases | QA verificada | Vídeo previo a preguntas | Dos respuestas tras vídeo | Plazo desde preguntas | 0, 1 o 2 | Sí | Sí |
+| 15 · La lista | Revisión especial | QA verificada | Texto por fase | Múltiples entradas propias por equipo | 60 s | Máximo de válidas distintas | Sí | Sí |
+| 16 · Batidora musical | Audio | QA verificada | Mezcla durante prueba | Títulos enlazados | 30–60 s de audio y plazo | Configurada | Sí | Sí |
+| 17 · Culturetas | Imagen opcional | QA verificada | Imagen de pregunta | Respuesta abierta | Configurable | Revisión manual | Sí | Sí |
+| 18 · Al pie de la letra | Subfases | QA verificada | Fragmento y canción completa por etapa | Verso siguiente | Configurable | Configurada | Sí | Sí |
+| 19 · La unión | Estructura | QA verificada | Texto por fase | Cinco parejas | Sin límite | Solo cinco correctas | Sí | Sí |
+| 20 · Pasito a pasito | Pistas | QA verificada | Imagen de pista actual | Texto o paso por pista | Hasta cierre de pista | 4/3/2/1 | Sí | Sí |
+| 21 · GEOGUESSR | Avanzada | QA verificada | Foto en pregunta y ubicación al revelar | Coordenadas | Sin límite | Más cercano | Sí | Sí |
+| 22 · Uno arriba uno abajo | Revisión | QA verificada | Texto por fase | Entero | Configurable | 3 exacto, 2 adyacente | Sí | Sí |
+| 23 · El precio justo | Estructura | QA verificada | Productos antes del cierre, importes al revelar | Total estimado | Sin límite | Más cercano sin pasarse | Sí | Sí |
+| 24 · Fake news | Opciones | QA verificada | Texto por fase | A–D | Configurable | Solo acierto | Sí | Sí |
+| 25 · Among us | Opciones | QA verificada | Imágenes por opción | A–D | Configurable | Solo acierto | Sí | Sí |
+| 26 · Adivina adivinanza | Imagen | QA verificada | Rebus en prueba, explicación al revelar | Texto | Sin límite | 2 | Sí | Sí |
+| 27 · La vuelta al cole | Revisión | QA verificada | Texto por fase | Número | 240 s | Solo acierto · 3 | Sí | Sí |
+| 28 · A lo Picasso | Turnos privados | QA verificada | Trazos del turno autorizados | Consigna solo a intérprete | 60 s | 1 | Sí | Sí |
+| 29 · Cine para sordos | Turnos privados | QA verificada | Texto por fase | Consigna solo a intérprete | 90 s | 1 | Sí | Sí |
+| 30 · Yo a ti te conozco | Pistas | QA verificada | Silueta, borrosa y original por etapa | Texto por pista | Plazos y cambio de pista | 2 o 1, una vez | Sí | Sí |
+| 31 · Top 10 | Progreso privado | QA verificada | Texto por fase | Intentos y posiciones propias | 90 s | 3 completa, 2 mejor | Sí | Sí |
+| 32 · Tabú | Turnos privados | QA verificada | Texto por fase | Tarjeta privada con prohibidas | 60 s | 1 | Sí | Sí |
+| 33 · La subasta | Turnos y pujas | QA verificada | Texto por fase | Puja privada hasta procesarla | Sin plazo de puja y reto de 30 s | +2 o −2 | Sí | Sí |
+| 34 · La patata caliente | Reloj privado | QA verificada | Texto por fase | Validación y orden de equipos | Vencimiento oculto en servidor | −1 al perdedor | Sí | Sí |
+| 35 · La conexión oculta | Avanzada | QA verificada | Tablero plano sin categorías | 3 grupos de 4 | 120 s | 2 solo por los tres | Sí | Sí |
+| 36 · El código secreto | Avanzada | QA verificada | 4 pistas simultáneas sin etiquetas del archivo | 5 intentos propios, código textual | 120 s | 2 al primero | Sí | Sí |
+| 37 · Publicidad encubierta | Avanzada | QA verificada | Vídeo en pregunta | Nombre de marca | Configurable | Confirmar resultado | Sí | Sí |
+| Piloto · Piloto | Opciones | QA verificada | Texto por fase | A–D | Configurable | 0 | Sí | Sí |
+
+## Nota de edición v1.0 (histórica)
+Se conserva íntegramente el catálogo técnico suministrado por Codex, incluidos ejemplos JSON y limitaciones. Los valores que contradicen `TRIVIA_CREATIVE_GUIDELINES.md` describen la implementación documentada, no las reglas deseadas. Consultar la matriz de cambios de `TRIVIA_IMPORT_SPEC.md`. No se ha inspeccionado una versión nueva del repositorio ni se han ejecutado sus pruebas.
+
+> **Actualización parcial de implementación:** consulta [TRIVIA_IMPLEMENTATION_AUDIT.md](TRIVIA_IMPLEMENTATION_AUDIT.md) para el contraste con las directrices y el estado de cada prueba. Las plantillas nuevas han actualizado tiempos o puntos de las pruebas 1, 3, 6, 7, 9, 19, 20, 21, 23, 26, 27, 29, 32, 36 y 37; las cifras y JSON históricos de las fichas inferiores todavía no reflejan esos cambios. Las instancias guardadas mantienen sus valores. Aún no están implementados todos los cambios de mecánicas, la importación ni la protección integral del modo sorpresa; este catálogo no certifica que ya estén disponibles.
+
+> **Continuación parcial:** las pruebas nuevas 22, 31 y 34 tienen marcas de versión de puntuación; la 35 admite 3 grupos y conserva el formato anterior de 4. La API ya puede guardar contenido y subir medios en un borrador privado, pero todavía no crea concursos, no valida los medios para jugar ni conecta con ChatGPT. Las fichas históricas inferiores siguen pendientes de actualización completa y no deben utilizarse como contrato definitivo.
+
 # Catálogo de referencia de pruebas de ¡Noshe de Trivia! Studio
 
 Referencia del código actual. La biblioteca contiene **37 pruebas**, más **una piloto**. Una prueba de biblioteca es una instancia de contenido, no necesariamente una mecánica técnica distinta. Las plantillas son composiciones de pruebas vacías y los concursos iniciales son resúmenes de demostración; no son concursos completos exportados. No se ha accedido a concursos privados de Firebase. Por ello, salvo los ejemplos históricos explícitamente atribuidos, los ejemplos siguientes son **ilustrativos**, no ejemplos reales existentes. Las URL example.test son marcadores que no funcionan: deben sustituirse por archivos reales accesibles.
@@ -280,6 +336,9 @@ En cada ficha se indican campos necesarios para activar cuando el código lo com
 
 ### 8. ¿Qué pasará?
 
+La proyección empieza con el fragmento previo. Las opciones aparecen en la etapa de pregunta, que es cuando las reglas admiten el envío. El vídeo completo tiene una etapa propia.
+
+
 - **Identificadores:** `libraryId: 8`; `mechanicId: custom`.
 - **Objetivo:** Predecir el desenlace de un vídeo entre cuatro opciones.
 - **Contenido obligatorio y estructura:** Vídeo completo, vídeo previo diferente, cuatro opciones distintas y letra correcta A–D. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
@@ -514,6 +573,9 @@ En cada ficha se indican campos necesarios para activar cuando el código lo com
 ```
 
 ### 14. Mil ojos quiero
+
+En concursos importados, el presentador proyecta el vídeo y después pulsa «Vídeo terminado · Mostrar preguntas». La publicación de preguntas inicia el plazo de respuesta. Las sesiones convencionales ya guardadas conservan su flujo.
+
 
 - **Identificadores:** `libraryId: 14`; `mechanicId: custom`.
 - **Objetivo:** Responder dos preguntas de observación sobre un vídeo.
@@ -763,6 +825,9 @@ En cada ficha se indican campos necesarios para activar cuando el código lo com
 ```
 
 ### 22. Uno arriba uno abajo
+
+Las importaciones llevan `numericScoringVersion: 2` y proponen 3 puntos por acierto exacto y 2 por diferencia absoluta de uno.
+
 
 - **Identificadores:** `libraryId: 22`; `mechanicId: custom`.
 - **Objetivo:** Resolver pregunta numérica admitiendo resultado ±1.
@@ -1039,6 +1104,9 @@ En cada ficha se indican campos necesarios para activar cuando el código lo com
 
 ### 31. Top 10
 
+Las importaciones llevan `topTenScoringVersion: 2`, 90 segundos y 3 puntos para quienes completan la lista. Si nadie llega a diez, el mejor resultado positivo recibe 2 puntos. Las pruebas sin versión conservan la puntuación histórica.
+
+
 - **Identificadores:** `libraryId: 31`; `mechanicId: top_ten`.
 - **Objetivo:** Completar una lista de diez respuestas.
 - **Contenido obligatorio y estructura:** Tema en content y exactamente diez líneas únicas en solution; variantes separadas por |. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
@@ -1162,6 +1230,9 @@ En cada ficha se indican campos necesarios para activar cuando el código lo com
 ```
 
 ### 35. La conexión oculta
+
+La importación exige tres grupos de cuatro palabras distintas y 120 segundos. Otorga 2 puntos por completar los tres grupos. El formato anterior de cuatro grupos sigue disponible en concursos guardados.
+
 
 - **Identificadores:** `libraryId: 35`; `mechanicId: connections`.
 - **Objetivo:** Agrupar 16 palabras en cuatro categorías.

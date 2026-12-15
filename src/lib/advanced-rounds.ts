@@ -78,8 +78,12 @@ export function connectionBoard(value: string) {
 
 export function connectionHits(value: string, answer: string) {
   const submitted = answer.split("-");
-  if (!/^([0-9a-f]{4}-){3}[0-9a-f]{4}$/.test(answer) || new Set(submitted.join("")).size !== 16) return null;
   const board = connectionBoard(value);
+  const count = board.length / 4;
+  if ((count !== 3 && count !== 4) || submitted.length !== count ||
+      !submitted.every((group) => /^[0-9a-f]{4}$/.test(group)) ||
+      new Set(submitted.join("")).size !== board.length ||
+      Array.from(submitted.join(""), (digit) => parseInt(digit, 16)).some((index) => index >= board.length)) return null;
   return submitted.filter((group) => {
     const source = Array.from(group, (digit) => board[parseInt(digit, 16)]?.groupId).sort().join("");
     return ["0123", "4567", "89ab", "cdef"].includes(source);
@@ -161,7 +165,7 @@ export function firstCodeTeam(solution: string, responses: RoundResponse[]) {
     .sort((a, b) => a.submittedAt - b.submittedAt || (a.teamId ?? "").localeCompare(b.teamId ?? ""))[0]?.teamId ?? null;
 }
 
-export function rankAdvancedRound(kind: TestMechanicId, solution: string, points: number, teams: RoundTeam[], responses: RoundResponse[], state: AdvancedState): RoundResult[] {
+export function rankAdvancedRound(kind: TestMechanicId, solution: string, points: number, teams: RoundTeam[], responses: RoundResponse[], state: AdvancedState, potatoRulesVersion?: number): RoundResult[] {
   const result = (team: RoundTeam, points: number, detail: string) => ({ teamId: team.id, name: team.name, points, detail });
   switch (kind) {
     case "auction":
@@ -169,7 +173,7 @@ export function rankAdvancedRound(kind: TestMechanicId, solution: string, points
     case "hot_potato":
       return (state.teamIds ?? []).flatMap((id) => {
         const team = teams.find((entry) => entry.id === id);
-        return team ? [result(team, id === state.teamId ? 0 : points, id === state.teamId ? "Le explotó la patata" : "A salvo")] : [];
+        return team ? [result(team, potatoRulesVersion === 2 ? (id === state.teamId ? -1 : 0) : (id === state.teamId ? 0 : points), id === state.teamId ? "Le explotó la patata" : "A salvo")] : [];
       });
     case "secret_code": {
       const first = firstCodeTeam(solution, responses);
@@ -181,8 +185,11 @@ export function rankAdvancedRound(kind: TestMechanicId, solution: string, points
         const hits = submitted ? connectionHits(solution, submitted.value) : null;
         return hits === null ? [] : [{ team, hits }];
       }).sort((a, b) => b.hits - a.hits);
+      const count = connectionGroups(solution).length;
       const best = scored[0]?.hits ?? 0;
-      return scored.map(({ team, hits }) => result(team, hits > 0 && hits === best ? points : 0, hits + " de 4 grupos"));
+      return scored.map(({ team, hits }) => result(team,
+        count === 3 ? (hits === 3 ? points : 0) : (hits > 0 && hits === best ? points : 0),
+        hits + " de " + count + " grupos"));
     }
     case "geo_pin": {
       const target = readMapPoint(solution);
@@ -220,9 +227,9 @@ export function advancedContentError(test: AdvancedContent) {
     case "connections": {
       const groups = connectionGroups(test.solution);
       const words = groups.flatMap((group) => group.words.map(answerKey));
-      return groups.length === 4 && groups.every(({ label, words }) => label && words.length === 4) &&
-        words.every(Boolean) && new Set(words).size === 16 && new Set(groups.map(({ label }) => answerKey(label))).size === 4
-        ? "" : "Configura cuatro grupos distintos con cuatro palabras diferentes en cada uno.";
+      return (groups.length === 3 || groups.length === 4) && groups.every(({ label, words }) => label && words.length === 4) &&
+        words.every(Boolean) && new Set(words).size === groups.length * 4 && new Set(groups.map(({ label }) => answerKey(label))).size === groups.length
+        ? "" : "Configura tres grupos distintos con cuatro palabras diferentes en cada uno.";
     }
     case "secret_code": {
       const clues = readCodeClues(test.content);
@@ -262,6 +269,10 @@ export function readConnectionBoard(content: string): string[] {
 }
 
 export function formatConnectionAnswer(board: string[], answer: string) {
-  if (board.length !== 16 || !/^([0-9a-f]{4}-){3}[0-9a-f]{4}$/.test(answer)) return "Agrupación incompleta";
+  const groups = answer.split("-");
+  if (![12, 16].includes(board.length) || groups.length !== board.length / 4 ||
+      !groups.every((group) => /^[0-9a-f]{4}$/.test(group)) ||
+      new Set(groups.join("")).size !== board.length ||
+      Array.from(groups.join(""), (digit) => parseInt(digit, 16)).some((index) => index >= board.length)) return "Agrupación incompleta";
   return answer.split("-").map((group) => Array.from(group, (digit) => board[parseInt(digit, 16)]).join(", ")).join(" · ");
 }

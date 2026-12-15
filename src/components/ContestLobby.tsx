@@ -60,8 +60,15 @@ export function ContestLobby({ title, subtitle, design, ambience, access, teams,
           <section aria-label="Acceso al concurso" className="noshe-lobby__ticket">
             <JoinHeading>¡Únete al concurso!</JoinHeading>
             <p>Escanea el QR con tu móvil</p>
-            <QRCodeSVG className="noshe-lobby__qr" value={entry.url} size={384} marginSize={4}
-              level="M" title={preview ? "Ejemplo de código QR" : "Código QR para unirse al concurso"} />
+            {preview ? (
+              <QRCodeSVG className="noshe-lobby__qr" value={entry.url} size={384} marginSize={4}
+                level="M" title="Ejemplo de código QR" />
+            ) : (
+              <a href={entry.url} aria-label="Abrir el acceso del código QR">
+                <QRCodeSVG className="noshe-lobby__qr" value={entry.url} size={384} marginSize={4}
+                  level="M" title="Código QR para unirse al concurso" />
+              </a>
+            )}
             <div className="noshe-lobby__manual">
               {preview
                 ? <p>Código de ejemplo</p>

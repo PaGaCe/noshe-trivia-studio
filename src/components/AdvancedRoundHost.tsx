@@ -9,9 +9,12 @@ import { AuctionMoveForm } from "./AuctionTurn";
 const button = "rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40";
 
 type Props = {
+  onConfirmResults?: () => void;
+  onCommand?: (action:string, fields?:Record<string,unknown>)=>Promise<boolean>;
   sessionId: string; testId: string; kind: TestMechanicId; phase: LivePhase; state: AdvancedState;
   solution: string; points: number; teams: RoundTeam[]; answers: RoundResponse[]; deadline: number;
   mode: string; duration: number | null;
+  potatoRulesVersion?: number;
   participants: readonly { id: string; displayName: string; teamId: string | null }[];
   changePhase: (phase: LivePhase) => Promise<void>;
 };
@@ -24,7 +27,7 @@ async function serverAnswers(sessionId: string, testId: string): Promise<RoundRe
   });
 }
 
-export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solution, points, teams, answers, deadline, duration, mode, participants, changePhase }: Props) {
+export function AdvancedRoundHost({ onConfirmResults, onCommand, sessionId, testId, kind, phase, state, solution, points, teams, answers, deadline, duration, mode, participants, changePhase, potatoRulesVersion }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [potatoDeadline, setPotatoDeadline] = useState(0);
@@ -42,13 +45,19 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
   const codeSolved = kind === "secret_code" && Boolean(firstCodeTeam(solution, identify(answers)));
 
   useEffect(() => {
-    if (kind !== "hot_potato" || phase !== "test" || stateStatus !== "running") return;
+    if (onCommand || kind !== "hot_potato" || phase !== "test" || stateStatus !== "running") return;
     return onSnapshot(doc(db, "sessions", sessionId, "scores", "potato-" + testId),
       (snapshot) => setPotatoDeadline(readTimestampMillis(snapshot.data()?.endsAt)),
       () => setError("No se pudo recuperar el temporizador de la patata."));
-  }, [kind, phase, sessionId, stateStatus, testId]);
+  }, [kind, phase, sessionId, stateStatus, testId,onCommand]);
 
   const advance = useCallback(async (action: "start" | "pass" | "expire" | "close" | "challenge" | "count" | "lost") => {
+    if (onCommand) {
+      const command = {start:"startPotato",pass:"passPotato",expire:"tickCompetition",
+        challenge:"auctionChallenge",count:"auctionCount",lost:"auctionLost",close:null}[action];
+      if (command) await onCommand(command);
+      return;
+    }
     const sessionRef = doc(db, "sessions", sessionId);
     const potatoRef = doc(sessionRef, "scores", "potato-" + testId);
     setBusy(true);
@@ -61,7 +70,7 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
         if (kind === "hot_potato" && action === "start" && current.status === "ready") {
           const teamIds = teams.map(({ id }) => id);
           if (teamIds.length < 2) throw new Error("Se necesitan al menos dos equipos.");
-          const time = duration ?? (25_000 + Math.floor(Math.random() * 25_001));
+          const time = duration ?? (potatoRulesVersion === 2 ? 60_001 + Math.floor(Math.random() * 59_999) : 25_000 + Math.floor(Math.random() * 25_001));
           transaction.set(potatoRef, { endsAt: time ? Timestamp.fromMillis(Date.now() + time) : null });
           transaction.update(sessionRef, { "activeTestData.advanced": { status: "running", teamIds, turn: 0, passed: 0, teamId: teamIds[0] } });
         } else if (kind === "hot_potato" && current.status === "running" && (action === "pass" || action === "expire")) {
@@ -101,7 +110,7 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "No se pudo actualizar la prueba.");
     } finally { setBusy(false); }
-  }, [contestants, duration, identify, kind, mode, sessionId, state.hits, state.passed, teams, testId]);
+  }, [contestants, duration, identify, kind, mode, potatoRulesVersion, sessionId, state.hits, state.passed, teams, testId,onCommand]);
 
   async function recordBid(event: React.FormEvent) {
     event.preventDefault();
@@ -131,6 +140,10 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
   }, [advance, kind, phase, potatoDeadline, stateStatus]);
 
   const processAuctionMove = useCallback(async (turnId: string, manualValue?: number) => {
+    if (onCommand) {
+      if (manualValue !== undefined) await onCommand("auctionMove",{turnId,value:manualValue});
+      return;
+    }
     const sessionRef = doc(db, "sessions", sessionId);
     const moveRef = doc(sessionRef, "auctionMoves", turnId);
     const nextTurnId = crypto.randomUUID();
@@ -155,16 +168,17 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
     } finally {
       if (manualValue !== undefined) setBusy(false);
     }
-  }, [sessionId, testId]);
+  }, [sessionId, testId,onCommand]);
 
   useEffect(() => {
-    if (!auctionTurnId) return;
+    if (onCommand || !auctionTurnId) return;
     return onSnapshot(doc(db, "sessions", sessionId, "auctionMoves", auctionTurnId), { includeMetadataChanges: true }, (snapshot) => {
       if (snapshot.exists() && !snapshot.metadata.fromCache) void processAuctionMove(auctionTurnId);
     }, () => setError("No se pudo leer la puja del móvil. Puedes registrarla desde Presentador."));
-  }, [auctionTurnId, processAuctionMove, sessionId]);
+  }, [auctionTurnId, processAuctionMove, sessionId,onCommand]);
 
   async function sortAuction() {
+    if (onCommand) { await onCommand("startAuction"); return; }
     if (!contestants.length) return;
     const initial = startAuction(contestants.map(({ id, name }) => ({ id, name })),
       Math.floor(Math.random() * contestants.length), crypto.randomUUID());
@@ -194,10 +208,10 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
   }, [advance, auctionDeadline, kind, phase, stateStatus]);
 
   useEffect(() => {
-    if (kind !== "secret_code" || phase !== "test" || (!deadline && !codeSolved)) return;
+    if (onConfirmResults || kind !== "secret_code" || phase !== "test" || (!deadline && !codeSolved)) return;
     const timeout = window.setTimeout(() => void changePhase("solution"), codeSolved ? 0 : Math.max(0, deadline - Date.now()) + 40);
     return () => window.clearTimeout(timeout);
-  }, [changePhase, codeSolved, deadline, kind, phase]);
+  }, [changePhase, codeSolved, deadline, kind, phase, onConfirmResults]);
 
   const publish = useCallback(async (applyPoints = false) => {
     const sessionRef = doc(db, "sessions", sessionId);
@@ -211,7 +225,7 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
         const session = sessionSnapshot.data();
         if (session?.activePhase !== "solution" || session.activeTestId !== testId) return;
         const current: AdvancedState = session.activeTestData?.advanced ?? {};
-        const results = current.results ?? rankAdvancedRound(kind, solution, points, contestants, identify(responses), current);
+        const results = current.results ?? rankAdvancedRound(kind, solution, points, contestants, identify(responses), current, potatoRulesVersion);
         if (applyPoints && !awardSnapshot.exists()) {
           for (const result of results) {
             const scoreTeamId = individual ? participants.find(({ id }) => id === result.teamId)?.teamId : result.teamId;
@@ -224,14 +238,14 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "No se pudieron publicar los resultados.");
     } finally { setBusy(false); }
-  }, [contestants, identify, individual, kind, participants, points, sessionId, solution, testId]);
+  }, [contestants, identify, individual, kind, participants, points, potatoRulesVersion, sessionId, solution, testId]);
 
   const hasResults = Array.isArray(state.results);
   useEffect(() => {
-    if (phase !== "solution" || hasResults) return;
+    if (phase !== "solution" || hasResults || onConfirmResults) return;
     const timeout = window.setTimeout(() => void publish(), 0);
     return () => window.clearTimeout(timeout);
-  }, [phase, hasResults, publish]);
+  }, [phase, hasResults, publish, onConfirmResults]);
 
   const teamName = winningBid?.name ?? contestants.find((team) => team.id === state.teamId)?.name ?? (individual ? "Participante" : "Equipo");
   const legacyBidding = Boolean(state.oralBids?.length || answers.length);
@@ -284,11 +298,11 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
         {stateStatus === "running" && <>
           <p className="font-bold">Tiene la patata {teamName}</p>
           <button type="button" className={button} disabled={busy} onClick={() => void advance("pass")}>Respuesta válida · Pasar la patata</button>
-          {duration === 0 && <button type="button" className={button} disabled={busy} onClick={() => void advance("expire")}>Terminar ronda</button>}
+          {!onCommand && duration === 0 && <button type="button" className={button} disabled={busy} onClick={() => void advance("expire")}>Terminar ronda</button>}
         </>}
         {stateStatus === "done" && <p className="font-bold">¡Le ha explotado a {teamName}! Abre Solución.</p>}
       </>}
-      {phase === "test" && kind !== "hot_potato" && kind !== "auction" && <p className="font-bold">
+      {!onConfirmResults && phase === "test" && kind !== "hot_potato" && kind !== "auction" && <p className="font-bold">
         {kind === "secret_code" ? codeSolved ? "¡Código acertado! Abriendo la solución…" : answers.length + " intentos recibidos" : answers.length + " respuestas recibidas"}
       </p>}
       {phase === "solution" && <>
@@ -296,7 +310,7 @@ export function AdvancedRoundHost({ sessionId, testId, kind, phase, state, solut
           {state.results?.length ? <ul className="space-y-1">
             {state.results.map((item) => <li key={item.teamId}>{item.name} · {item.detail} · <strong>{item.points > 0 ? "+" : ""}{item.points} pts</strong></li>)}
           </ul> : <p>{kind === "secret_code" ? "Ningún equipo acertó el código." : "No hay respuestas para puntuar."}</p>}
-          {state.results?.some(({ points }) => points !== 0) && <button type="button" className={button} disabled={busy || state.scored} onClick={() => void publish(true)}>{state.scored ? "Puntos aplicados" : "Aplicar puntuación"}</button>}
+          {state.results?.some(({ points }) => points !== 0) && <button type="button" className={button} disabled={busy || state.scored} onClick={() => onConfirmResults ? onConfirmResults() : void publish(true)}>{state.scored ? "Puntos aplicados" : "Aplicar puntuación"}</button>}
         </>}
       </>}
       {error && <p role="alert" className="font-bold text-[#9B4E3D]">{error}</p>}

@@ -1,3 +1,4 @@
+import { OwnerImage } from "./OwnerImage";
 import { TriviaMap } from "@/components/TriviaMap";
 import { CODE_CLUE_COUNT, readCodeClues, readMapPoint, writeMapPoint, type CodeClue } from "@/lib/advanced-rounds";
 import type { TestMechanicId } from "@/lib/domain";
@@ -17,7 +18,8 @@ export function AdvancedRoundEditor({ kind, content, solution, setContent, setSo
   uploadingMedia: boolean;
 }) {
   if (kind === "connections") {
-    const groups = Array.from({ length: 4 }, (_, index) => {
+    const groupCount = solution.split("\n").length >= 4 ? 4 : 3;
+    const groups = Array.from({ length: groupCount }, (_, index) => {
       const row = solution.split("\n")[index]?.split("|") ?? [];
       return Array.from({ length: 5 }, (_, column) => row[column] ?? "");
     });
@@ -26,7 +28,7 @@ export function AdvancedRoundEditor({ kind, content, solution, setContent, setSo
       setSolution(groups.map((group) => group.join("|")).join("\n"));
     }
     return <div className="space-y-3">
-      <p className="text-sm font-bold">Introduce cuatro grupos de cuatro palabras. En la partida aparecerán mezcladas.</p>
+      <p className="text-sm font-bold">Introduce {groupCount} grupos de cuatro palabras. En la partida aparecerán mezcladas.</p>
       {groups.map((group, row) => <fieldset key={row} className="rounded-xl border bg-[#F6EEDC] p-3">
         <legend className="px-2 text-sm font-bold">Grupo {row + 1}</legend>
         <input aria-label={"Conexión del grupo " + (row + 1)} placeholder="Qué tienen en común" value={group[0]} onChange={(event) => update(row, 0, event.target.value)} className={field} />
@@ -54,8 +56,7 @@ export function AdvancedRoundEditor({ kind, content, solution, setContent, setSo
             onChange={(asset) => updateClue(index, asset ? { imageUrl: asset.url, imageName: asset.name, imageAlt: "" }
               : { imageUrl: "", imageName: "", imageAlt: "" })} />
           {clue.imageUrl && <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={clue.imageUrl} alt={clue.imageAlt || `Vista previa del acertijo ${index + 1}`} className="max-h-44 w-full rounded-xl object-contain" />
+            <OwnerImage src={clue.imageUrl} alt={clue.imageAlt || `Vista previa del acertijo ${index + 1}`} className="max-h-44 w-full rounded-xl object-contain" />
             <label className="block text-sm font-bold">Texto alternativo (opcional)
               <input value={clue.imageAlt} onChange={(event) => updateClue(index, { imageAlt: event.target.value })} className={field} />
             </label>

@@ -35,7 +35,7 @@ function strokePath(points: Point[]) {
   return points.map(({ x, y }, index) => `${index ? "L" : "M"}${x} ${y}`).join("");
 }
 
-export function DrawingBoard({ sessionId, turn, tool }: { sessionId: string; turn: PerformanceTurn; tool?: DrawingTool }) {
+export function DrawingBoard({ sessionId, turn, tool, firestore=db }: { sessionId: string; turn: PerformanceTurn; tool?: DrawingTool; firestore?: typeof db }) {
   const [strokes, setStrokes] = useState<(DrawingStroke & { id: string })[]>([]);
   const [liveStroke, setLiveStroke] = useState<DrawingStroke | null>(null);
   const [error, setError] = useState("");
@@ -45,7 +45,7 @@ export function DrawingBoard({ sessionId, turn, tool }: { sessionId: string; tur
   const timer = useRef<number | null>(null);
   const turnId = turn.id;
 
-  useEffect(() => onSnapshot(collection(db, "sessions", sessionId, "performanceDrawings", turnId, "strokes"), { includeMetadataChanges: true }, (snapshot) => {
+  useEffect(() => onSnapshot(collection(firestore, "sessions", sessionId, "performanceDrawings", turnId, "strokes"), { includeMetadataChanges: true }, (snapshot) => {
     const ordered = snapshot.docs.flatMap((stroke) => {
       const { path, tool, createdAt } = stroke.data({ serverTimestamps: "estimate" });
       if (typeof path !== "string" || !STROKE_PATTERN.test(path)) return [];
@@ -59,7 +59,7 @@ export function DrawingBoard({ sessionId, turn, tool }: { sessionId: string; tur
     });
     ordered.sort((first, second) => first.pending - second.pending || first.createdAt - second.createdAt || first.id.localeCompare(second.id));
     setStrokes(ordered);
-  }, () => setError("No se pudo conectar con el dibujo.")), [sessionId, turnId]);
+  }, () => setError("No se pudo conectar con el dibujo.")), [firestore, sessionId, turnId]);
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
   function flush() {
@@ -197,10 +197,14 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo, ora
   const card = taboo && prompt ? readTabooCard(prompt) : null;
   useEffect(() => {
     if (!performer || !stillPlaying) return;
-    return onSnapshot(doc(db, "sessions", sessionId, "performancePrompts", turn.id), (snapshot) => {
+    return onSnapshot(doc(db, "sessions", sessionId, "performancePrompts", turn.id), {includeMetadataChanges:true}, (snapshot) => {
       const text = snapshot.data()?.text;
-      if (typeof text === "string") setPrompt(text);
-    }, () => setFailed(true));
+      if (snapshot.metadata.fromCache) return;
+      setPrompt(typeof text === "string" ? text : "");
+    }, () => {
+      setPrompt("");
+      setFailed(true);
+    });
   }, [sessionId, turn.id, performer, stillPlaying]);
   if (performer && stillPlaying && drawing && prompt) {
     return (

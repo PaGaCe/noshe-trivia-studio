@@ -1,8 +1,9 @@
-import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, serverTimestamp, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { CODE_ATTEMPTS, readConnectionBoard, readMapPoint, writeMapPoint, type AdvancedState, type MapPoint } from "@/lib/advanced-rounds";
 import type { TestMechanicId } from "@/lib/domain";
+import { saveSingleAnswer } from "@/lib/surprise-client";
 import { db } from "@/lib/firebase";
 import { TriviaMap } from "./TriviaMap";
 import { AuctionTurnPlayer } from "./AuctionTurn";
@@ -11,8 +12,8 @@ import { ConnectionGrouping } from "./ConnectionBoard";
 
 const button = "rounded-xl bg-[var(--look-primary,#173F32)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary,white)] disabled:opacity-40";
 
-export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, userId, displayName, captain, mode, expired, state }: {
-  sessionId: string; testId: string; kind: TestMechanicId; content: string; teamId: string | null; userId: string;
+export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind, content, teamId, userId, displayName, captain, mode, expired, state }: {
+  surprise?: boolean; sessionId: string; testId: string; kind: TestMechanicId; content: string; teamId: string | null; userId: string;
   displayName: string; captain: boolean; mode: string; expired: boolean; state: AdvancedState;
 }) {
   const [submitted, setSubmitted] = useState<{ value: string; attempt: string }[]>([]);
@@ -54,11 +55,11 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
     setError("");
     try {
       const key = testId + "_" + responseId + (code ? "_code_" + nextAttempt : "");
-      await setDoc(doc(db, "sessions", sessionId, "answers", key), {
+      await saveSingleAnswer(doc(db, "sessions", sessionId, "answers", key), {
         testId, teamId, authUid: userId, participantName: displayName,
         roundKind: kind, value, submittedAt: serverTimestamp(), reviewed: false,
         ...(code ? { attempt: nextAttempt } : {}),
-      });
+      },surprise);
       setAnswer("");
     } catch {
       setError("No se pudo enviar. Comprueba si la ronda sigue abierta.");
@@ -67,7 +68,7 @@ export function AdvancedRoundPlayer({ sessionId, testId, kind, content, teamId, 
 
   if (auction && state.auction) return (
     <AuctionTurnPlayer key={state.auction.turnId} sessionId={sessionId} testId={testId}
-      state={state} ownerId={responseId} canAnswer={canAnswer} content={content} oral={oral} />
+      state={state} ownerId={responseId} canAnswer={canAnswer} content={content} oral={oral} surprise={surprise} />
   );
 
   if (kind === "hot_potato") return <div className="mt-4 rounded-2xl bg-[#F6EEDC] p-4 text-center">

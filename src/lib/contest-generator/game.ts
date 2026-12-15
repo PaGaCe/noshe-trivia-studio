@@ -28,9 +28,10 @@ const openings: Record<Settings["personality"], string> = {
 
 function intro(round: Round) {
   const who = round.participation === "team" ? "Responde el capitán." : "Cada persona responde desde su móvil.";
+  if (round.pilot) return `Pregunta piloto sin puntos. ${who} Tenéis ${round.duration} segundos.`;
   const rule = round.mechanic === "secret_code" ? "Gana el primer equipo que acierte."
     : round.mechanic === "top_ten" ? "Diez aciertos dan dos puntos. Si nadie completa la lista, la mejor puntuación vale un punto."
-    : round.mechanic === "connections" ? "Ganan los equipos que acierten más grupos."
+    : round.mechanic === "connections" ? (round.public.connections?.length === 12 ? "Puntúa quien complete los tres grupos." : "Ganan los equipos que acierten más grupos.")
     : round.mechanic === "silhouette" ? "Dos puntos con la silueta y uno con la segunda pista."
     : round.mechanic === "what_next" ? "Mirad el fragmento y elegid cómo continúa." : "Un acierto suma puntos al equipo.";
   return `${mechanics[round.mechanic]}. ${who} ${rule} Tenéis ${round.duration} segundos.`;
@@ -289,7 +290,7 @@ export async function gameAction(db: Firestore, uid: string, id: string, body: R
       return { name: team.name, points };
     }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, "es"));
     const solution = revealAnswer(round);
-    const reaction = !winners ? "Esta se nos ha resistido." : winners === ranked.length ? "¡Pleno de equipos!"
+    const reaction = round.pilot ? "" : !winners ? "Esta se nos ha resistido." : winners === ranked.length ? "¡Pleno de equipos!"
       : ranked[0]?.name !== standings[0]?.name && ranked[0]?.points !== ranked[1]?.points ? `${ranked[0].name} se pone en cabeza.`
       : winners === 1 ? "¡Solo ha acertado un equipo!" : `Han acertado ${winners} equipos.`;
     return timed("solution", SOLUTION_SECONDS, {

@@ -1,5 +1,7 @@
 "use client";
 
+import { liveDocument, surpriseCommand, useSurpriseProgress } from "@/lib/surprise-client";
+
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "firebase/auth";
@@ -20,17 +22,21 @@ import {
   writeBatch,
   type DocumentReference,
 } from "firebase/firestore";
+import { useImportMedia } from "@/lib/use-import-media";
 import { auth, db } from "@/lib/firebase";
+import { readHostTest } from "@/lib/read-host-test";
+import { stagedObservation, mobilePilotDataForPhase, publicTestForPhase, type HostTest } from "@/lib/host-projection";
 import { canActivateTest } from "@/lib/test-readiness";
 import { readContestSubtitle, readOpeningScreen, type OpeningScreen } from "@/lib/contest-opening";
 import { getContestTestProgress, readContestTestProgress, shouldShowIntermission } from "@/lib/contest-progress";
 import { readResponseProgress, responseProgressScope } from "@/lib/response-progress";
 import {
-  isPerformanceRound, performancePromptError, projectRound, roundDuration, roundParticipation, parseRoundDuration,
+  isPerformanceRound, performancePromptError, roundDuration, roundParticipation, parseRoundDuration,
   evaluatePasitoClue, pasitoClueKey, rankTopTen, readExactNumber, readPasitoRoster, readPasitoWinners, readPerformanceRound, readPrompts, readTopTen, readTopTenResults,
-  roundContentError, readTopTenDescription, TOP_TEN_FULL_POINTS, type PasitoWinner, type PerformanceRound, type TopTenResult,
+  roundContentError, type PasitoWinner, type PerformanceRound, type TopTenResult,
 } from "@/lib/rounds";
-import { readMechanicTitle, readTestName } from "@/components/studio/data";
+import { LaUnionBoard } from "@/components/LaUnionBoard";
+import { readLaUnionLabels } from "@/lib/domain";
 import { AdvancedRoundHost } from "@/components/AdvancedRoundHost";
 import { connectionBoard, formatConnectionAnswer, isAdvancedRound, startAuction, type AdvancedState } from "@/lib/advanced-rounds";
 import { PerformanceControls } from "@/components/PerformanceControls";
@@ -42,17 +48,14 @@ import {
   isAltoElLapizTest,
   isAlPieDeLaLetraTest,
   isCinemaTest,
-  isCommonSenseTest,
   isImageGuessTest,
   isGeoGuessrTest,
   isElPrecioJustoTest,
   isLaListaTest,
   isLaUnionTest,
   isMilOjosTest,
-  isMovieEmojiTest,
   isOrderingTest,
   isPasitoAPasitoTest,
-  isSongGuessTest,
   isUnoArribaUnoAbajoTest,
   isWhatNextTest,
   isMobilePilotOption,
@@ -61,61 +64,49 @@ import {
   ORDERING_CLIP_DURATION_MS,
   orderingLetters,
   readCinemaCorrectLetters,
-  readCinemaItems,
   readCinemaResponse,
-  readOrderingItems,
   readPlayablePasitoClues,
-  readAltoElLapizPrompt,
-  readAlPieDeLaLetraKaraoke,
   readMilOjosResponse,
   readLaUnionPairs,
-  readLaUnionLabels,
   readPriceProducts,
-  priceProductCents,
   priceProductsTotal,
   closestPriceGuessTeamIds,
   normalizeAltoElLapizAnswer,
-  readTestPoints,
-  readTestMechanicId,
-  readTestPresentation,
   readTimestampMillis,
   isNumericAnswerWithinOne,
+  numericCloseAnswerPoints,
 } from "@/lib/domain";
 import type {
-  CinemaClip,
   CinemaLetter,
-  MobilePilotResponse,
-  OrderingVideo,
   ParticipationMode,
 } from "@/lib/domain";
 
-type HostTest = {
-  id: string;
-  name: string;
-  mechanicTitle: string;
-  type: string;
-  mechanicId: import("@/lib/domain").TestMechanicId;
-  presentation: import("@/lib/domain").PresentationSettings | null;
-  order: number;
-  mediaUrl: string;
-  mediaName: string;
-  mediaType: string;
-  description: string;
-  duration: string;
-  points: number;
-  content: string;
-  solution: string;
-  logoMysteryImageUrl: string;
-  logoMysteryImageName: string;
-  logoSolutionImageUrl: string;
-  logoSolutionImageName: string;
-  participationMode: string;
-  orderingItems: OrderingVideo[];
-  whatNextPreviewUrl: string;
-  whatNextPreviewName: string;
-  whatNextPreviewType: string;
-  cinemaItems: CinemaClip[];
-};
+function OwnerPreview({src, mime, label, session}: {src:string; mime:string; label:string; session?:string}) {
+  const [openedSource, setOpenedSource] = useState("");
+  const isPrivate = src.startsWith("/api/import/media?ref=");
+  const showPreview = !isPrivate || openedSource === src;
+  const { data: url, failed, retry } = useImportMedia(src, session ?? null, showPreview ? "owner" : null);
+  if (!isPrivate) return <OwnerPreviewPlayer url={src} mime={mime} label={label} />;
+  return (
+    <div className="space-y-2">
+      <button type="button" className="rounded-lg border border-[#173F32]/20 px-3 py-1 text-xs font-bold"
+        aria-expanded={showPreview} onClick={() => setOpenedSource(showPreview ? "" : src)}>
+        {showPreview ? "Cerrar vista previa" : `Ver recurso · ${label}`}
+      </button>
+      {showPreview && (failed
+        ? <p role="alert">No se pudo cargar la vista previa. <button onClick={retry}>Reintentar</button></p>
+        : <OwnerPreviewPlayer url={url} mime={mime} label={label} />)}
+    </div>
+  );
+}
+
+function OwnerPreviewPlayer({url, mime, label}: {url:string; mime:string; label:string}) {
+  if (!url) return <p>Cargando recurso…</p>;
+  if (mime.startsWith("audio/")) return <audio controls className="w-full" src={url} />;
+  if (mime.startsWith("video/")) return <video controls className="max-h-40 w-full rounded-lg" src={url} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={url} alt={label} className="max-h-40 w-full rounded-lg object-contain" />;
+}
 
 function participationModeLabel(mode: string) {
   if (mode === "team") return "Por equipos";
@@ -143,33 +134,7 @@ type HostTeam = {
 type HostParticipant = { id: string; displayName: string; teamId: string | null; connected: boolean };
 type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number; correctLetters: CinemaLetter[]; clueIndex: number; pasitoPass: boolean; pasitoClueId: string };
 
-function mobilePilotDataForPhase(
-  phase: Phase,
-  responses: MobilePilotResponse[] = [],
-  pilot = readPilotSettings(null),
-  deadline?: Timestamp,
-): Record<string, unknown> {
-  const data: Record<string, unknown> = {
-    name: pilot.question,
-    pilotOptions: pilot.answers,
-    type: "Pregunta piloto",
-    points: 1,
-    content: "",
-    participationMode: pilot.participationMode,
-    ...(deadline ? { answerDeadline: deadline } : {}),
-    isMobilePilot: true,
-  };
-
-  if (phase === "solution") {
-    data.solution = pilot.correctOption;
-    data.pilotCorrectOption = pilot.correctOption;
-    data.pilotResponses = responses;
-  }
-
-  return data;
-}
-
-async function fetchTopTenResults(sessionRef: DocumentReference, testId: string, solution: string, individual: boolean) {
+async function fetchTopTenResults(sessionRef: DocumentReference, testId: string, solution: string, individual: boolean, points: number) {
   const [roster, responses] = await Promise.all([
     getDocsFromServer(collection(sessionRef, individual ? "participants" : "teams")),
     getDocsFromServer(query(collection(sessionRef, "answers"), where("testId", "==", testId))),
@@ -182,182 +147,13 @@ async function fetchTopTenResults(sessionRef: DocumentReference, testId: string,
     const data = response.data();
     const owner = individual ? data.authUid : data.teamId;
     return { teamId: typeof owner === "string" ? owner : null, value: typeof data.value === "string" ? data.value : "" };
-  }));
+  }), points);
 }
 
 function canChangeTopTenPhase(current: Phase | null, next: Phase, mayReveal: boolean) {
   return (current === "introduction" && next === "test") ||
     (current === "test" && next === "answers") ||
     (current === "answers" && next === "solution" && mayReveal);
-}
-
-function publicTestForPhase(
-  test: HostTest,
-  phase: Phase,
-  whatNextStage: WhatNextStage = "preview",
-  karaokeStage = false,
-  pasitoClueIndex = 0,
-  answerDeadline?: Timestamp,
-) {
-  const round = projectRound(test, phase, pasitoClueIndex);
-  if (round) return {
-    name: test.name, mechanicTitle: test.mechanicTitle, type: test.type,
-    description: test.mechanicId === "top_ten" ? readTopTenDescription(test.description) : test.description,
-    points: test.mechanicId === "top_ten" ? TOP_TEN_FULL_POINTS : test.points,
-    mechanicId: test.mechanicId,
-    participationMode: roundParticipation(test.mechanicId, test.participationMode),
-    ...(test.presentation ? { presentation: test.presentation } : {}),
-    ...(phase === "test" && answerDeadline ? { answerDeadline } : {}),
-    ...round,
-  };
-  const movieEmojiTest = isMovieEmojiTest(test.mechanicTitle);
-  const commonSenseImage = isCommonSenseTest(test.mechanicTitle) && test.mediaType.startsWith("image/");
-  const orderingTest = isOrderingTest(test.mechanicTitle, test.mechanicId);
-  const songGuessTest = isSongGuessTest(test.mechanicTitle, test.mechanicId);
-  const altoElLapizTest = isAltoElLapizTest(test.mechanicTitle);
-  const laListaTest = isLaListaTest(test.mechanicTitle);
-  const whatNextTest = isWhatNextTest(test.mechanicTitle);
-  const cinemaTest = isCinemaTest(test.mechanicTitle);
-  const milOjosTest = isMilOjosTest(test.mechanicTitle);
-  const alPieTest = isAlPieDeLaLetraTest(test.mechanicTitle);
-  const pasitoTest = isPasitoAPasitoTest(test.mechanicTitle);
-  const pasitoClue = pasitoTest && phase === "test" ? readPlayablePasitoClues(test.content)[pasitoClueIndex] : undefined;
-  const priceTest = isElPrecioJustoTest(test.mechanicTitle);
-  const laUnionTest = isLaUnionTest(test.mechanicTitle, test.mechanicId);
-  const priceProducts = readPriceProducts(test.content);
-  const priceTotal = priceProductsTotal(priceProducts);
-  const karaokeAudio = readAlPieDeLaLetraKaraoke(test.content);
-  const altoPrompt = readAltoElLapizPrompt(test.content);
-  const publicTest = {
-    name: test.name,
-    mechanicTitle: test.mechanicTitle,
-    type: test.type,
-    description: test.description,
-    points: pasitoTest ? Math.max(1, 4 - pasitoClueIndex) : test.points,
-    content: priceTest || alPieTest || laUnionTest
-      ? ""
-      : pasitoTest
-        ? pasitoClue?.kind === "text" ? pasitoClue.text.trim() : ""
-        : test.content,
-    ...(pasitoTest && phase === "solution" ? { solution: test.solution } : {}),
-    participationMode: roundParticipation(test.mechanicId, test.participationMode),
-    mechanicId: test.mechanicId,
-    ...(test.presentation ? { presentation: test.presentation } : {}),
-    isImageGuess: isImageGuessTest(test.mechanicTitle, test.mechanicId),
-    isMilOjos: milOjosTest,
-    ...(laUnionTest ? { isLaUnion: true, laUnionLabels: readLaUnionLabels(test.content) } : {}),
-    ...(pasitoTest
-      ? {
-          isPasitoAPasito: true,
-          pasitoClueIndex,
-          pasitoClueId: String(pasitoClueIndex),
-        }
-      : {}),
-    ...(priceTest
-      ? {
-          isElPrecioJusto: true,
-          priceItems: priceProducts.map(({ mediaUrl, mediaName, price }) => ({
-            mediaUrl,
-            mediaName,
-            ...(phase === "solution" && priceTotal !== null ? { price: priceProductCents(price) / 100 } : {}),
-          })),
-          ...(phase === "solution" && priceTotal !== null
-            ? { priceTotal }
-            : {}),
-        }
-      : {}),
-    ...(pasitoClue?.kind === "image" ? {
-      mediaUrl: pasitoClue.imageUrl,
-      mediaName: pasitoClue.imageAlt.trim() || `Pista visual ${pasitoClueIndex + 1}`,
-      mediaType: "image/*",
-    } : (
-      isImageGuessTest(test.mechanicTitle, test.mechanicId) ||
-      orderingTest ||
-      cinemaTest ||
-      (whatNextTest && phase !== "test") ||
-      (alPieTest && phase !== "test" && !karaokeStage) ||
-      (milOjosTest && phase !== "test") ||
-      (movieEmojiTest && phase !== "solution") ||
-      (commonSenseImage && phase !== "test" && phase !== "solution") ||
-      (songGuessTest && phase !== "test")
-        ? {}
-        : {
-            mediaUrl: test.mediaUrl,
-            mediaName: commonSenseImage ? "Imagen de la pregunta" : test.mediaName,
-            mediaType: test.mediaType,
-          }
-    )),
-    ...(orderingTest && phase === "test"
-      ? {
-          orderingItems: test.orderingItems.map((item) => ({
-            letter: item.letter,
-            mediaUrl: item.mediaUrl,
-            mediaName: item.mediaName,
-            mediaType: item.mediaType,
-            label: item.label || "",
-          })),
-        }
-      : orderingTest && phase === "solution"
-        ? { orderingItems: test.orderingItems }
-      : {}),
-    ...(cinemaTest && phase === "test"
-      ? {
-          cinemaItems: test.cinemaItems.map((item) => ({
-            letter: item.letter,
-            mediaUrl: item.mediaUrl,
-            mediaName: item.mediaName,
-            mediaType: item.mediaType,
-          })),
-        }
-      : cinemaTest && phase === "solution"
-        ? { cinemaItems: test.cinemaItems }
-        : {}),
-    ...(altoElLapizTest
-      ? {
-          isAltoElLapiz: true,
-          altoLetter: altoPrompt.letter,
-          altoTheme: altoPrompt.theme,
-        }
-      : {}),
-    ...(laListaTest
-      ? {
-          isLaLista: true,
-        }
-      : {}),
-    ...(phase === "test" && answerDeadline ? { answerDeadline } : {}),
-    ...(whatNextTest && phase === "test"
-      ? {
-          isWhatNext: true,
-          whatNextStage,
-          whatNextPreviewUrl: test.whatNextPreviewUrl,
-          whatNextPreviewName: test.whatNextPreviewName,
-          whatNextPreviewType: test.whatNextPreviewType,
-        }
-      : {}),
-    ...(alPieTest
-      ? {
-          isAlPieDeLaLetra: true,
-          karaokeStage,
-          ...(karaokeStage
-            ? {
-                mediaUrl: karaokeAudio.url,
-                mediaName: karaokeAudio.name,
-                mediaType: karaokeAudio.type,
-              }
-            : {}),
-        }
-      : {}),
-    logoMysteryImageUrl: test.logoMysteryImageUrl,
-    logoMysteryImageName: test.logoMysteryImageName,
-  };
-  return phase === "solution"
-    ? {
-        ...publicTest,
-        solution: test.solution,
-        logoSolutionImageUrl: test.logoSolutionImageUrl,
-        logoSolutionImageName: test.logoSolutionImageName,
-      }
-    : publicTest;
 }
 
 function uniqueTeamAnswers(answers: HostAnswer[]) {
@@ -373,6 +169,13 @@ function uniqueTeamAnswers(answers: HostAnswer[]) {
 }
 
 export default function HostPage() {
+  const [surprise,setSurprise] = useState(false);
+  const [revision,setRevision] = useState(0);
+  const [tvLink,setTvLink] = useState("");
+  const [pasitoEnd,setPasitoEnd] = useState(false);
+  const [paused,setPaused] = useState(false);
+  const [mediaPaused,setMediaPaused] = useState(false);
+  const [board,setBoard] = useState(true);
   const [userId, setUserId] = useState("");
   const [sessionCode, setSessionCode] = useState("");
   const [autoSessionCode, setAutoSessionCode] = useState("");
@@ -401,7 +204,9 @@ export default function HostPage() {
   const [performance, setPerformance] = useState<PerformanceRound | null>(null);
   const [topTenScored, setTopTenScored] = useState(false);
   const [topTenReview, setTopTenReview] = useState<TopTenResult[] | null>(null);
+  const [observationQuestions, setObservationQuestions] = useState(false);
   const [karaokeStage, setKaraokeStage] = useState(false);
+  const [listScored, setListScored] = useState(false);
   const [whatNextStage, setWhatNextStage] = useState<WhatNextStage>("preview");
   const [orderingPlaybackIndex, setOrderingPlaybackIndex] = useState(0);
   const [orderingPlaybackStartedAt, setOrderingPlaybackStartedAt] = useState(0);
@@ -419,8 +224,33 @@ export default function HostPage() {
   const orderingPlaybackUpdateRef = useRef<number | null>(null);
   const cinemaPlaybackUpdateRef = useRef<number | null>(null);
 
+  const control = useCallback(async (action:string,fields:Record<string,unknown> = {}) => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await surpriseCommand({action,sessionId,revision,...fields});
+      if (result.ticket) setTvLink(location.origin+"/tv?session="+sessionCode+"#pair="+result.ticket);
+      if (action === "revoke" || action === "finish") setTvLink("");
+      return true;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "No se pudo completar la acción.");
+      return false;
+    } finally { setBusy(false); }
+  },[sessionId,sessionCode,revision]);
+
+  useEffect(() => {
+    if (!surprise || activePhase !== "test" || advanced.status !== "running") return;
+    const timer = window.setInterval(() => {
+      void surpriseCommand({action:"tickCompetition",sessionId,revision}).catch(() => undefined);
+    },1000);
+    return () => window.clearInterval(timer);
+  },[surprise,activePhase,advanced.status,sessionId,revision]);
+
   const activeTest = tests.find((test) => test.id === activeTestId);
-  const performanceSetupError = activeTest && isPerformanceRound(activeTest.mechanicId) && !performance
+  const showingClips = activePhase === "test" && Boolean(activeTest &&
+    (isOrderingTest(activeTest.mechanicTitle,activeTest.mechanicId) && orderingPlaybackIndex < orderingLetters.length ||
+     isCinemaTest(activeTest.mechanicTitle) && cinemaPlaybackIndex < CINEMA_LETTERS.length));
+  const performanceSetupError = !surprise && activeTest && isPerformanceRound(activeTest.mechanicId) && !performance
     ? performancePromptError(activeTest.content, teams.length) : "";
   const activeMode = activeTestId === MOBILE_PILOT_TEST_ID ? pilotSettings.participationMode
     : activeTest ? roundParticipation(activeTest.mechanicId, activeTest.participationMode) || sessionMode : sessionMode;
@@ -434,7 +264,7 @@ export default function HostPage() {
   const topTenActive = activeTest?.mechanicId === "top_ten";
   const oralRound = activeMode === "oral";
   const coordinatedPasito = pasitoActive && !oralRound;
-  const topTenReviewPending = topTenActive && !oralRound && activePhase === "answers" &&
+  const topTenReviewPending = !surprise && topTenActive && !oralRound && activePhase === "answers" &&
     (topTenReview === null || topTenReview.some(({ correctAnswers }) => !correctAnswers));
   const silhouetteActive = activeTest?.mechanicId === "silhouette";
   const individualRound = activeMode === "individual";
@@ -442,16 +272,32 @@ export default function HostPage() {
     ? participants.map(({ id, displayName }) => ({ id, name: displayName || "Participante" }))
     : teams, [individualRound, participants, teams]);
   const topTenResults = topTenActive && activeTest ? rankTopTen(readTopTen(activeTest.solution), roundContestants,
-    answers.filter((answer) => answer.testId === activeTestId).map((answer) => ({ ...answer, teamId: activeMode === "individual" ? answer.authUid : answer.teamId }))) : [];
+    answers.filter((answer) => answer.testId === activeTestId).map((answer) => ({ ...answer, teamId: activeMode === "individual" ? answer.authUid : answer.teamId })), activeTest.points) : [];
   const activeConnectionBoard = activeTest?.mechanicId === "connections" ? connectionBoard(activeTest.solution).map(({ word }) => word) : [];
 
   useEffect(() => {
     if (!sessionId) return;
-    return onSnapshot(doc(db, "sessions", sessionId), (snapshot) => {
+    return onSnapshot(liveDocument(sessionId,surprise), (snapshot) => {
       const session = snapshot.data();
       if (!session) return;
       const phase = session.activePhase;
       const active = session.activeTestData;
+      if (surprise) {
+        setRevision(session.revision);
+        setPasitoEnd(active?.pasitoEnd === true);
+        setPaused(session.paused === true);
+        setMediaPaused(session.mediaPaused === true);
+        setBoard(session.settings.showScoresOnTv);
+        setAnswerRevealIndex(session.answerRevealIndex || 0);
+        setKaraokeStage(active?.karaokeStage === true);
+        setListScored(active?.listScored === true);
+        setPilotSettings(readPilotSettings({question:active?.name,answers:active?.pilotOptions,
+          correctOption:active?.pilotCorrectOption,participationMode:session.pilotMode}));
+        setTests(session.testIds.map((id:string,index:number) => readHostTest(id,
+          id === session.activeTestId ? {...active,content:active.laUnionLabels ? JSON.stringify(active.laUnionLabels)
+            : active.priceItems ? JSON.stringify(active.priceItems) : active.content} : {name:"Prueba "+(index+1)},index)));
+        if (phase !== "answers" && phase !== "solution") setAnswers([]);
+      }
       if (session.status === "waiting" || session.status === "live" || session.status === "finished") setSessionStatus(session.status);
       setOpeningScreen(readOpeningScreen(session.openingScreen, session.showWelcomeScreen));
       setShowJoinQr(session.showJoinQr === true);
@@ -463,6 +309,7 @@ export default function HostPage() {
       setPerformance(readPerformanceRound(active?.performance));
       setAdvanced(active?.advanced ?? {});
       setReviewFromTest(active?.reviewFromTest === true);
+      setObservationQuestions(active?.observationQuestions === true);
       const mode = session.settings?.participationMode;
       setSessionMode(mode === "individual" || mode === "oral" ? mode : "team");
       setActiveAnswerDeadline(readTimestampMillis(active?.answerDeadline));
@@ -472,6 +319,7 @@ export default function HostPage() {
       setOrderingPlaybackStartedAt(Number(session.orderingPlaybackStartedAt) || 0);
       setCinemaPlaybackIndex(Number(session.cinemaPlaybackIndex) || 0);
       setCinemaPlaybackStartedAt(Number(session.cinemaPlaybackStartedAt) || 0);
+      if (surprise && !active?.whatNextStage) setWhatNextStage("preview");
       if (active?.whatNextStage === "preview" || active?.whatNextStage === "question" || active?.whatNextStage === "fullVideo") {
         setWhatNextStage(active.whatNextStage);
       }
@@ -482,12 +330,14 @@ export default function HostPage() {
       setPasitoReview(Array.isArray(active?.pasitoReplies));
       setPasitoAwarded(active?.pasitoAwarded === true);
     }, () => setError("No se pudo actualizar el estado de la prueba."));
-  }, [sessionId]);
+  }, [sessionId,surprise]);
   const priceTotal = activeTest
     ? priceProductsTotal(readPriceProducts(activeTest.content))
     : null;
   const isPilotActive = activeTestId === MOBILE_PILOT_TEST_ID;
   const activePasitoClueId = pasitoClueKey(pasitoRunId, pasitoClueIndex);
+  const progress = useSurpriseProgress(sessionId,activeTestId,(pasitoActive || silhouetteActive) ? activePasitoClueId : "",
+    surprise && activePhase === "test");
   const activeAnswers = useMemo(
     () =>
       answers.filter(
@@ -558,7 +408,7 @@ export default function HostPage() {
       ...answer, ownerId: (individualRound ? answer.authUid : answer.teamId) ?? "", pass: answer.pasitoPass,
     })), activeTest.solution) : null;
   const pasitoComplete = pasitoStatus?.complete === true;
-  const pasitoClueEndsRound = pasitoWinners.length > 0 || pasitoClueIndex + 1 >= pasitoClues.length;
+  const pasitoClueEndsRound = surprise ? pasitoEnd : pasitoWinners.length > 0 || pasitoClueIndex + 1 >= pasitoClues.length;
   const shownAnswers = useMemo(() => coordinatedPasito
     ? answers.filter((answer) => answer.testId === activeTestId &&
       (!pasitoRunId || answer.pasitoClueId === pasitoClueKey(pasitoRunId, answer.clueIndex)))
@@ -567,7 +417,7 @@ export default function HostPage() {
   const priceWinnerTeamIds =
     priceTotal === null
       ? []
-      : closestPriceGuessTeamIds(activeAnswers, priceTotal);
+      : closestPriceGuessTeamIds(surprise ? activeAnswers.map(answer => ({...answer,teamId:answer.id})) : activeAnswers, priceTotal);
   const orderedTeamAnswers = useMemo(
     () => uniqueTeamAnswers(activeAnswers),
     [activeAnswers],
@@ -645,8 +495,17 @@ export default function HostPage() {
         ),
       () => setError("No se pudieron cargar los participantes."),
     );
-    const unsubscribeAnswers = onSnapshot(
-      collection(db, "sessions", sessionId, "answers"),
+    return () => {
+      unsubscribeTeams();
+      unsubscribeParticipants();
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || (surprise && (!activeTestId || (activePhase !== "answers" && activePhase !== "solution")))) return;
+    const source = collection(db,"sessions",sessionId,"answers");
+    return onSnapshot(
+      surprise ? query(source,where("testId","==",activeTestId)) : source,
       (snapshot) =>
         setAnswers(
           snapshot.docs.map((answer) => ({
@@ -669,12 +528,7 @@ export default function HostPage() {
       () => setError("No se pudieron cargar las respuestas."),
     );
 
-    return () => {
-      unsubscribeTeams();
-      unsubscribeParticipants();
-      unsubscribeAnswers();
-    };
-  }, [sessionId]);
+  }, [sessionId,surprise,activeTestId,activePhase]);
 
   const loadSession = useCallback(async (
     codeOverride?: string,
@@ -711,6 +565,14 @@ export default function HostPage() {
       }
 
       const session = sessionDocument.data();
+      if (session.surprise === true) {
+        setSurprise(true);
+        setSessionId(sessionDocument.id);
+        setContestId(session.contestId);
+        setSessionCode(code);
+        setMessage("Sesión sorpresa. El contenido se descubre al empezar cada prueba.");
+        return;
+      }
       const [testSnapshot, contestSnapshot] = await Promise.all([
         getDocs(collection(db, "contests", session.contestId, "tests")),
         getDoc(doc(db, "contests", session.contestId)),
@@ -781,39 +643,7 @@ export default function HostPage() {
       const orderedTests = testSnapshot.docs
           .map((testDocument, fallbackOrder) => {
             const data = testDocument.data();
-            const name = readTestName(data.name || "Prueba sin nombre");
-            const mechanicTitle = readMechanicTitle(data.mechanicTitle, name, data.libraryId);
-            const mechanicId = readTestMechanicId(data.mechanicId, mechanicTitle);
-            return {
-              id: testDocument.id,
-              name,
-              mechanicTitle,
-              type: data.type || "",
-              mechanicId,
-              presentation: readTestPresentation(data.presentation, mechanicTitle, mechanicId),
-              order: typeof data.order === "number" && Number.isFinite(data.order) ? data.order : fallbackOrder,
-              mediaUrl: data.mediaUrl || "",
-              mediaName: data.mediaName || "",
-              mediaType: data.mediaType || "",
-              description: data.description || "",
-              duration:
-                data.duration == null
-                  ? ""
-                  : String(data.duration),
-              points: mechanicId === "top_ten" ? TOP_TEN_FULL_POINTS : readTestPoints(data.points),
-              content: data.content || "",
-              solution: data.solution || "",
-              logoMysteryImageUrl: data.logoMysteryImageUrl || "",
-              logoMysteryImageName: data.logoMysteryImageName || "",
-              logoSolutionImageUrl: data.logoSolutionImageUrl || "",
-              logoSolutionImageName: data.logoSolutionImageName || "",
-              participationMode: data.participationMode || "",
-              orderingItems: readOrderingItems(data.orderingItems),
-              cinemaItems: readCinemaItems(data.cinemaItems),
-              whatNextPreviewUrl: data.whatNextPreviewUrl || "",
-              whatNextPreviewName: data.whatNextPreviewName || "",
-              whatNextPreviewType: data.whatNextPreviewType || "",
-            };
+            return readHostTest(testDocument.id, data, fallbackOrder);
           })
           .sort((first, second) => first.order - second.order || first.id.localeCompare(second.id));
       setTests(orderedTests);
@@ -870,6 +700,12 @@ export default function HostPage() {
     cinemaPlaybackStartedAt?: number;
   }, fromOpeningScreen?: OpeningScreen) => {
     if (!sessionId) return false;
+    if (surprise) {
+      if (updates.status === "finished") return control("finish");
+      if (updates.openingScreen) return control("opening",{screen:updates.openingScreen});
+      if (updates.showJoinQr !== undefined) return control("qr");
+      return false;
+    }
 
     setBusy(true);
     setError("");
@@ -917,9 +753,10 @@ export default function HostPage() {
     } finally {
       setBusy(false);
     }
-  }, [sessionId]);
+  }, [sessionId,surprise,control]);
 
   const changePhase = useCallback(async (phase: Phase) => {
+    if (surprise) { await control(phase); return; }
     if (activeTestId === MOBILE_PILOT_TEST_ID) {
       if (phase === activePhase) return;
       await updateSession({
@@ -964,7 +801,7 @@ export default function HostPage() {
       cinemaPlaybackUpdateRef.current = null;
     }
     const duration = roundDuration(test.mechanicId, test.duration);
-    const timedAnswers = !performanceTest && test.mechanicId !== "hot_potato" && test.mechanicId !== "auction" &&
+    const timedAnswers = !stagedObservation(test) && !performanceTest && test.mechanicId !== "hot_potato" && test.mechanicId !== "auction" &&
       !isOrderingTest(test.mechanicTitle, test.mechanicId) && !isWhatNextTest(test.mechanicTitle) && !isCinemaTest(test.mechanicTitle);
     const deadline = resume || phase === "answers" ? activeAnswerDeadline
       : phase === "test" && timedAnswers && duration > 0 ? Date.now() + duration : 0;
@@ -1096,6 +933,7 @@ export default function HostPage() {
         false,
         pasitoClueIndex,
         answerDeadline,
+        (resume || phase === "answers") && observationQuestions,
       ),
         ...reviewFields,
         ...(resume ? { resumedReview: true } : {}),
@@ -1123,9 +961,10 @@ export default function HostPage() {
       ...(phase === "answers" ? { answerRevealIndex: 0 } : {}),
     });
     if (updated) setKaraokeStage(false);
-  }, [activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, roundContestants, individualRound, oralRound, topTenScored, pasitoRoster, advanced.status, sessionId, reviewFromTest, whatNextStage]);
+  }, [surprise,control,activeTestId, activePhase, activeAnswerDeadline, cinemaPlaybackIndex, mobilePilotResponses, pasitoClueIndex, tests, updateSession, pilotSettings, performance, teams, roundContestants, individualRound, oralRound, topTenScored, pasitoRoster, advanced.status, sessionId, reviewFromTest, whatNextStage, observationQuestions]);
 
   const closePasitoClue = useCallback(async (allowIncomplete: boolean) => {
+    if (surprise) { await control("answers"); return; }
     if (!sessionId || !coordinatedPasito || activePhase !== "test") return;
     const test = tests.find(({ id }) => id === activeTestId);
     if (!test) return;
@@ -1180,7 +1019,7 @@ export default function HostPage() {
         },
       });
     });
-  }, [sessionId, tests, activeTestId, coordinatedPasito, activePhase, pasitoClueIndex, pasitoRunId, pasitoPoints, roundContestants, individualRound]);
+  }, [surprise,control,sessionId, tests, activeTestId, coordinatedPasito, activePhase, pasitoClueIndex, pasitoRunId, pasitoPoints, roundContestants, individualRound]);
 
   useEffect(() => {
     if (!sessionId || sessionStatus !== "live" || activePhase !== "test" || !coordinatedPasito ||
@@ -1222,6 +1061,7 @@ export default function HostPage() {
   }
 
   async function showNextPasitoClue() {
+    if (surprise) { await control(pasitoEnd ? "solution" : "nextClue"); return; }
     if (!sessionId || !activeTest || !pasitoActive || busy ||
         (coordinatedPasito ? activePhase !== "answers" || !pasitoReview : activePhase !== "test")) return;
     const nextClueIndex = pasitoClueIndex + 1;
@@ -1271,6 +1111,7 @@ export default function HostPage() {
   }
 
   async function showNextSilhouetteClue() {
+    if (surprise) { await control(activePhase === "test" ? "answers" : "nextClue"); return; }
     if (!activeTest || !silhouetteActive || activePhase !== "test") return;
     if (pasitoClueIndex > 0) {
       await changePhase("solution");
@@ -1283,11 +1124,12 @@ export default function HostPage() {
   }
 
   const topTenSolution = topTenActive ? String(activeTest.solution) : "";
+  const topTenPoints = Number(topTenActive ? activeTest.points : 2);
   const prepareTopTenReview = useCallback(async () => {
     if (!sessionId || !topTenReviewPending) return;
     try {
       const sessionRef = doc(db, "sessions", sessionId);
-      const results = await fetchTopTenResults(sessionRef, activeTestId, topTenSolution, individualRound);
+      const results = await fetchTopTenResults(sessionRef, activeTestId, topTenSolution, individualRound, topTenPoints);
       await runTransaction(db, async (transaction) => {
         const session = (await transaction.get(sessionRef)).data();
         if (session?.status !== "live" || session.activeTestId !== activeTestId || session.activePhase !== "answers" ||
@@ -1305,7 +1147,7 @@ export default function HostPage() {
     } catch {
       setError("No se pudieron cargar los resultados del Top 10.");
     }
-  }, [sessionId, topTenReviewPending, activeTestId, topTenSolution, individualRound, roundStartedAt]);
+  }, [sessionId, topTenReviewPending, activeTestId, topTenSolution, individualRound, roundStartedAt, topTenPoints]);
 
   useEffect(() => {
     if (!topTenReviewPending) return;
@@ -1314,6 +1156,7 @@ export default function HostPage() {
   }, [topTenReviewPending, prepareTopTenReview]);
 
   async function applyTopTen() {
+    if (surprise) { await control("topTenAward"); return; }
     const legacy = activePhase === "solution" && topTenReview === null;
     if (!sessionId || !topTenActive || oralRound || busy || (!legacy && (activePhase !== "answers" || !topTenReview))) return;
     setBusy(true);
@@ -1321,7 +1164,7 @@ export default function HostPage() {
     try {
       const sessionRef = doc(db, "sessions", sessionId);
       const awardRef = doc(sessionRef, "scores", `top-ten-${activeTestId}`);
-      const legacyResults = legacy ? await fetchTopTenResults(sessionRef, activeTestId, topTenSolution, individualRound) : null;
+      const legacyResults = legacy ? await fetchTopTenResults(sessionRef, activeTestId, topTenSolution, individualRound, activeTest?.points ?? 2) : null;
       await runTransaction(db, async (transaction) => {
         const [snapshot, award] = await Promise.all([transaction.get(sessionRef), transaction.get(awardRef)]);
         const session = snapshot.data();
@@ -1378,6 +1221,7 @@ export default function HostPage() {
   }
 
   async function confirmPasitoWinners() {
+    if (surprise) { await control("winners"); return; }
     if (!sessionId || !pasitoWinners.length || activePhase !== "solution" || busy || pasitoAwarded) return;
     setBusy(true);
     setError("");
@@ -1447,7 +1291,29 @@ export default function HostPage() {
     }
   }
 
+  async function showObservationQuestions(test: HostTest) {
+    if (!sessionId || !stagedObservation(test) || busy) return;
+    if (surprise) { await control("openQuestions"); return; }
+    setBusy(true);
+    try {
+      const session = doc(db, "sessions", sessionId);
+      await runTransaction(db, async tx => {
+        const current = (await tx.get(session)).data();
+        if (current?.status !== "live" || current.activeTestId !== test.id || current.activePhase !== "test" ||
+          current.activeTestData?.observationQuestions !== false) return;
+        const duration = roundDuration(test.mechanicId, test.duration);
+        const deadline = duration ? Timestamp.fromMillis(Date.now() + duration) : undefined;
+        tx.update(session, {
+          activeTestData: publicTestForPhase(test, "test", "preview", false, 0, deadline, true),
+          updatedAt: serverTimestamp(),
+        });
+      });
+    } catch { setError("No se pudieron abrir las preguntas del vídeo."); }
+    finally { setBusy(false); }
+  }
+
   async function changeWhatNextStage(stage: WhatNextStage) {
+    if (surprise) { await control(stage === "question" ? "openQuestions" : "playResolution"); return; }
     const test = tests.find((item) => item.id === activeTestId);
     if (!test || !isWhatNextTest(test.mechanicTitle) || activePhase !== "test") return;
     const duration = roundDuration(test.mechanicId, test.duration);
@@ -1469,6 +1335,7 @@ export default function HostPage() {
   }
 
   async function startKaraoke() {
+    if (surprise) { await control("playResolution"); return; }
     const test = tests.find((item) => item.id === activeTestId);
     if (
       !test ||
@@ -1487,6 +1354,7 @@ export default function HostPage() {
 
   async function activateTest(test: HostTest, options: { completingPilot?: boolean; resumeIntermission?: boolean } = {}) {
     if (!sessionId || busy || (!pilotCompleted && !options.completingPilot)) return;
+    if (surprise) { await control("activate",{testId:test.id}); return; }
     if (!canActivateTest(test)) {
       setError(roundContentError(test) || "Completa el contenido de la prueba antes de activarla.");
       return;
@@ -1573,7 +1441,7 @@ export default function HostPage() {
       setError("Este concurso no tiene pruebas para empezar.");
       return;
     }
-    if (!canActivateTest(firstTest)) {
+    if (!surprise && !canActivateTest(firstTest)) {
       setError("Configura la primera prueba antes de empezar el concurso.");
       return;
     }
@@ -1581,6 +1449,7 @@ export default function HostPage() {
   }
 
   async function replayIntroduction() {
+    if (surprise) { await control("replay"); return; }
     if (!sessionId || busy || activePhase !== "introduction") return;
     setBusy(true);
     setError("");
@@ -1600,6 +1469,7 @@ export default function HostPage() {
   }
 
   async function startMobilePilot() {
+    if (surprise) { await control("pilot"); return; }
     if (busy || sessionStatus !== "waiting" || openingScreen !== "rules") return;
     setBusy(true);
     let pilot: ReturnType<typeof readPilotSettings>;
@@ -1662,7 +1532,7 @@ export default function HostPage() {
 
   useEffect(() => {
     if (
-      !sessionId || !activeTest || !isOrderingTest(activeTest.mechanicTitle, activeTest.mechanicId) ||
+      surprise || !sessionId || !activeTest || !isOrderingTest(activeTest.mechanicTitle, activeTest.mechanicId) ||
       activePhase !== "test" ||
       orderingPlaybackStartedAt === 0 ||
       orderingPlaybackIndex >= orderingLetters.length
@@ -1688,16 +1558,17 @@ export default function HostPage() {
             ? { "activeTestData.answerDeadline": Timestamp.fromMillis(now + duration) } : {}),
         });
       }).catch(() => {
-        if (orderingPlaybackUpdateRef.current === currentIndex) orderingPlaybackUpdateRef.current = null;
         setError("No se pudo avanzar al siguiente fragmento.");
+      }).finally(() => {
+        if (orderingPlaybackUpdateRef.current === currentIndex) orderingPlaybackUpdateRef.current = null;
       });
     }, 250);
     return () => window.clearInterval(timer);
-  }, [activeTest, activePhase, orderingPlaybackIndex, orderingPlaybackStartedAt, sessionId]);
+  }, [activeTest, activePhase, orderingPlaybackIndex, orderingPlaybackStartedAt, sessionId,surprise]);
 
   useEffect(() => {
     if (
-      !sessionId || !activeTest || !isCinemaTest(activeTest.mechanicTitle) ||
+      surprise || !sessionId || !activeTest || !isCinemaTest(activeTest.mechanicTitle) ||
       activePhase !== "test" ||
       cinemaPlaybackStartedAt === 0 ||
       cinemaPlaybackIndex >= CINEMA_LETTERS.length
@@ -1723,17 +1594,28 @@ export default function HostPage() {
             ? { "activeTestData.answerDeadline": duration > 0 ? Timestamp.fromMillis(now + duration) : null } : {}),
         });
       }).catch(() => {
-        if (cinemaPlaybackUpdateRef.current === currentIndex) cinemaPlaybackUpdateRef.current = null;
         setError("No se pudo avanzar al siguiente fragmento.");
+      }).finally(() => {
+        if (cinemaPlaybackUpdateRef.current === currentIndex) cinemaPlaybackUpdateRef.current = null;
       });
     }, 250);
     return () => window.clearInterval(timer);
-  }, [activeTest, activePhase, cinemaPlaybackIndex, cinemaPlaybackStartedAt, sessionId]);
+  }, [activeTest, activePhase, cinemaPlaybackIndex, cinemaPlaybackStartedAt, sessionId,surprise]);
+
+  useEffect(() => {
+    if (!surprise || !activeTest || !showingClips || mediaPaused) return;
+    const ordering = isOrderingTest(activeTest.mechanicTitle,activeTest.mechanicId);
+    const started = ordering ? orderingPlaybackStartedAt : cinemaPlaybackStartedAt;
+    if (started === 0) return;
+    const duration = ordering ? ORDERING_CLIP_DURATION_MS : CINEMA_CLIP_DURATION_MS;
+    const timeout = window.setTimeout(() => void control("nextClip"),Math.max(0,started+duration-Date.now())+100);
+    return () => window.clearTimeout(timeout);
+  },[surprise,activeTest,showingClips,mediaPaused,orderingPlaybackStartedAt,cinemaPlaybackStartedAt,control]);
 
   useEffect(() => {
     if (
       !sessionId ||
-      activePhase !== "answers" ||
+      surprise || activePhase !== "answers" ||
       (isPilotActive ? pilotSettings.participationMode !== "team" : activeMode !== "team") ||
       (!isPilotActive && (!activeTest || !isImageGuessTest(activeTest.mechanicTitle, activeTest.mechanicId))) ||
       orderedTeamAnswers.length === 0
@@ -1747,9 +1629,10 @@ export default function HostPage() {
       }
     }, 2400);
     return () => window.clearTimeout(timer);
-  }, [sessionId, activePhase, activeTest, isPilotActive, pilotSettings.participationMode, activeMode, orderedTeamAnswers.length, answerRevealIndex, changePhase, updateSession]);
+  }, [surprise,sessionId, activePhase, activeTest, isPilotActive, pilotSettings.participationMode, activeMode, orderedTeamAnswers.length, answerRevealIndex, changePhase, updateSession]);
 
   async function assignPoints(teamId: string, points: number) {
+    if (surprise) { await control("score",{teamId,points}); return; }
     if (busy || sessionStatus === "finished") return;
     if (isPilotActive) {
       setError("La pregunta piloto no puntúa.");
@@ -1782,6 +1665,7 @@ export default function HostPage() {
   }
 
   async function reviewAnswer(answer: HostAnswer, award: number | "cinema") {
+    if (surprise) { await control("review",{answerId:answer.id,points:award}); return; }
     if (isPilotActive) {
       setError("La pregunta piloto no puntúa.");
       return;
@@ -1818,6 +1702,7 @@ export default function HostPage() {
   }
 
   async function toggleCinemaLetter(answer: HostAnswer, letter: CinemaLetter) {
+    if (surprise) { await control("cinemaLetter",{answerId:answer.id,letter}); return; }
     if (!sessionId || answer.reviewed || busy) return;
     setBusy(true);
     setError("");
@@ -1898,6 +1783,18 @@ export default function HostPage() {
                 <p className="mt-2 text-sm text-[#D7E1D8]">
                   {activeTestProgress ? `Prueba ${activeTestProgress.number} de ${activeTestProgress.total}` : `${tests.length} pruebas disponibles.`}
                 </p>
+                {surprise && sessionStatus !== "finished" && (
+                  <div className="mt-4 flex flex-wrap items-center gap-3 text-sm font-bold">
+                    <button disabled={busy} onClick={() => control("invite")}>Vincular TV</button>
+                    <button disabled={busy} onClick={() => control("revoke")}>Desvincular TV</button>
+                    <button disabled={busy} onClick={() => control("board")}>{board ? "Ocultar marcador" : "Mostrar marcador"}</button>
+                    {tvLink && <p className="w-full font-normal"><a href={tvLink} target="_blank" rel="noopener noreferrer" className="underline">Abrir TV en otra pestaña</a>. También puedes copiar el enlace a otro dispositivo. Caduca en dos minutos y solo sirve una vez.</p>}
+                    {activePhase === "test" && (paused || activeAnswerDeadline > 0) &&
+                      <button disabled={busy} onClick={() => control("timer")}>{paused ? "Reanudar tiempo" : "Pausar tiempo"}</button>}
+                    {activePhase === "test" && (/^(audio|video)\//.test(activeTest?.mediaType ?? "") || activeTest?.whatNextPreviewUrl || showingClips) &&
+                      <button disabled={busy || paused} onClick={() => control("media")}>{mediaPaused ? "Reanudar en TV" : "Pausar en TV"}</button>}
+                  </div>
+                )}
                 <div className="mt-6 flex flex-wrap gap-2">
                   <button
                     onClick={() => updateSession({ showJoinQr: !showJoinQr })}
@@ -1969,7 +1866,7 @@ export default function HostPage() {
                         {team.captainName && <p className="mt-1 text-xs text-[#536859]">Anfitrión: {team.captainName}</p>}
                         <p className="mt-1 text-2xl font-black text-[#9B4E3D]">{team.score} <span className="text-xs text-[#536859]">puntos</span></p>
                       </div>
-                      {!isPilotActive && sessionStatus !== "finished" && <div className="flex flex-wrap gap-2">
+                      {!isPilotActive && sessionStatus !== "finished" && (!surprise || activePhase === "solution") && <div className="flex flex-wrap gap-2">
                         {quickScoreOptions.map((points) => (
                           <div key={points} className="inline-flex overflow-hidden rounded-lg border border-[#173F32]/15">
                             <button type="button" aria-label={`Restar ${points} a ${team.name}`} onClick={() => void assignPoints(team.id, -points)} disabled={busy} className="bg-white px-2.5 py-2 text-xs font-black text-[#9B4E3D] hover:bg-[#FBE5DF] disabled:opacity-40">
@@ -1999,12 +1896,12 @@ export default function HostPage() {
                       <button
                         type="button"
                         onClick={() => void activateTest(intermissionTest, { resumeIntermission: true })}
-                        disabled={busy || !canActivateTest(intermissionTest)}
+                        disabled={busy || (!surprise && !canActivateTest(intermissionTest))}
                         className="mt-3 rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                       >
                         Continuar concurso
                       </button>
-                      {!canActivateTest(intermissionTest) && (
+                      {(!surprise && !canActivateTest(intermissionTest)) && (
                         <p className="mt-2 text-xs font-bold text-[#9B4E3D]">{roundContentError(intermissionTest)}</p>
                       )}
                     </>
@@ -2045,7 +1942,8 @@ export default function HostPage() {
                       <p className="text-xs font-black uppercase tracking-wider text-[#6F5A20]">Práctica · no puntúa</p>
                       <h3 className="mt-1 font-black">{pilotSettings.question}</h3>
                       <p className="mt-1 text-sm text-[#536859]">
-                        {pilotSettings.participationMode === "oral" ? "Respuestas en voz alta." :
+                        {surprise && activePhase === "test" ? Object.entries(pilotSettings.answers).map(([key,text]) => key+" · "+text).join(" / ") :
+                          pilotSettings.participationMode === "oral" ? "Respuestas en voz alta." :
                           pilotSettings.participationMode === "individual" ? `${activeAnswers.length} respuestas individuales.` :
                             `${new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/${teams.length} equipos han respondido.`}
                       </p>
@@ -2053,14 +1951,14 @@ export default function HostPage() {
                     <button
                       type="button"
                       onClick={startTestsAfterPilot}
-                      disabled={busy || activePhase !== "solution" || !firstTest || !canActivateTest(firstTest)}
+                      disabled={busy || activePhase !== "solution" || !firstTest || (!surprise && !canActivateTest(firstTest))}
                       className="rounded-xl bg-[#173F32] px-4 py-3 text-sm font-black text-white disabled:opacity-40"
                     >
                       Empezar pruebas
                     </button>
                   </div>
                   {!firstTest && <p className="mt-3 text-xs font-bold text-[#9B4E3D]">Añade una prueba al concurso para poder continuar.</p>}
-                  {firstTest && !canActivateTest(firstTest) && (
+                  {firstTest && (!surprise && !canActivateTest(firstTest)) && (
                     <p className="mt-3 text-xs font-bold text-[#9B4E3D]">Configura la primera prueba antes de empezar el concurso.</p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -2069,7 +1967,7 @@ export default function HostPage() {
                         key={phase}
                         type="button"
                         onClick={() => void changePhase(phase)}
-                        disabled={busy}
+                        disabled={busy || (surprise && !(phase === "answers" && activePhase === "test" || phase === "solution" && activePhase === "answers"))}
                         className={`rounded-lg px-3 py-2 text-xs font-bold ${activePhase === phase ? "bg-[#E8BE50] text-[#173F32]" : "bg-white text-[#536859]"}`}
                       >
                         {phase === "test" ? "Pregunta" : phase === "answers" ? "Respuestas" : "Solución"}
@@ -2114,27 +2012,30 @@ export default function HostPage() {
                       </div>
                       <button
                         onClick={() => void activateTest(test)}
-                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || !canActivateTest(test) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || ((isAdvancedRound(test.mechanicId) || coordinatedPasito) && activePhase !== "introduction")))}
+                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || (surprise ? activePhase !== "solution" || index !== activeTestProgress?.number : !canActivateTest(test)) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || ((isAdvancedRound(test.mechanicId) || coordinatedPasito) && activePhase !== "introduction")))}
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
                         {!pilotCompleted ? "Tras la piloto" : "Activar"}
                       </button>
                     </div>
-                    {roundContentError(test) && <p className="mt-2 text-xs font-bold text-[#9B4E3D]">{roundContentError(test)}</p>}
-                    {test.mediaUrl && (
+                    {!surprise && roundContentError(test) && <p className="mt-2 text-xs font-bold text-[#9B4E3D]">{roundContentError(test)}</p>}
+                    {test.mediaUrl && (!surprise || test.mediaType.startsWith("image/")) && (
                       <div className="mt-4 overflow-hidden rounded-xl bg-[#F1EBDD] p-2">
-                        {test.mediaType.startsWith("image/") ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={test.mediaUrl} alt={test.mediaName || "Recurso de la prueba"} className="max-h-40 w-full rounded-lg object-contain" />
-                        ) : test.mediaType.startsWith("audio/") ? (
-                          <audio controls className="w-full" src={test.mediaUrl} />
-                        ) : (
-                          <video controls className="max-h-40 w-full rounded-lg" src={test.mediaUrl} />
-                        )}
+                        <OwnerPreview session={surprise ? sessionId : undefined} src={test.mediaUrl} label={test.mediaName || "Recurso de la prueba"} mime={test.mediaType} />
                         {test.mediaName && <p className="mt-2 truncate px-1 text-xs text-[#536859]">{test.mediaName}</p>}
                       </div>
                     )}
-                    {isImageGuessTest(test.mechanicTitle, test.mechanicId) && (
+                    {surprise && activeTestId === test.id && (
+                      <div className="mt-3 space-y-2 text-sm font-bold">
+                        {test.description && <p>{test.description}</p>}
+                        {test.mechanicId === "matching" && test.content
+                          ? <LaUnionBoard labels={readLaUnionLabels(test.content)} solution={test.solution ? readLaUnionPairs(test.solution) : undefined} panelStyle={{}} />
+                          : <><p>{test.content}</p>{test.solution && <p>Solución · {test.solution}</p>}</>}
+                        {(test.logoMysteryImageUrl || test.logoSolutionImageUrl) &&
+                          <OwnerPreview session={sessionId} src={test.logoMysteryImageUrl || test.logoSolutionImageUrl} mime="image/*" label="Imagen actual" />}
+                      </div>
+                    )}
+                    {!surprise && isImageGuessTest(test.mechanicTitle, test.mechanicId) && (
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         {[
                           { label: "Imagen por descubrir", url: test.logoMysteryImageUrl },
@@ -2143,8 +2044,7 @@ export default function HostPage() {
                           <div key={image.label} className="rounded-xl bg-[#F1EBDD] p-3">
                             <p className="mb-2 text-xs font-bold">{image.label}</p>
                             {image.url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={image.url} alt={image.label} className="h-28 w-full rounded-lg object-contain" />
+                              <OwnerPreview src={image.url} label={image.label} mime="image/*" />
                             ) : (
                               <p className="text-xs text-[#9B4E3D]">Falta seleccionar esta imagen en el editor.</p>
                             )}
@@ -2162,7 +2062,7 @@ export default function HostPage() {
                         Para activar «Mil ojos quiero», selecciona un vídeo y configura las dos preguntas y sus respuestas correctas.
                       </p>
                     )}
-                    {isPasitoAPasitoTest(test.mechanicTitle) && !canActivateTest(test) && (
+                    {!surprise && isPasitoAPasitoTest(test.mechanicTitle) && !canActivateTest(test) && (
                       <p className="mt-3 rounded-xl bg-[#FBE5DF] p-3 text-xs font-bold text-[#9B4E3D]">
                         Configura entre una y cuatro pistas y una respuesta correcta antes de activar la prueba.
                       </p>
@@ -2187,6 +2087,13 @@ export default function HostPage() {
                             key={phase}
                             onClick={() => void changePhase(phase)}
                             disabled={busy || phase === activePhase ||
+                              (surprise && !(phase === "test" && activePhase === "introduction" ||
+                                phase === "answers" && activePhase === "test" && !showingClips &&
+                                (!performance || performance.completed === performance.teamIds.length) &&
+                                (!["hot_potato","auction"].includes(test.mechanicId) || advanced.status === "done") &&
+                                (!isWhatNextTest(test.mechanicTitle) || whatNextStage === "question") &&
+                                (!stagedObservation(test) || observationQuestions) ||
+                                phase === "solution" && activePhase === "answers")) ||
                               (phase === "test" && Boolean(performanceSetupError)) ||
                               (coordinatedPasito && !(phase === "test" && (activePhase === "introduction" || (activePhase === "answers" && pasitoRoster === null)))) ||
                               (test.mechanicId === "top_ten" && !canChangeTopTenPhase(activePhase, phase, oralRound || topTenScored)) ||
@@ -2212,25 +2119,25 @@ export default function HostPage() {
                         )}
                         </div>
                         {isAdvancedRound(test.mechanicId) && (activePhase === "test" || activePhase === "solution") && (
-                          <AdvancedRoundHost key={test.id} sessionId={sessionId} testId={test.id} kind={test.mechanicId} phase={activePhase}
+                          <AdvancedRoundHost onCommand={surprise ? control : undefined} onConfirmResults={surprise ? () => void control("advanced") : undefined} key={test.id} sessionId={sessionId} testId={test.id} kind={test.mechanicId} phase={activePhase}
                             state={advanced} solution={test.solution} points={test.points} teams={teams} answers={answers.filter((answer) => answer.testId === test.id)}
                             deadline={activeAnswerDeadline} duration={test.mechanicId === "hot_potato" ? parseRoundDuration(test.duration) : roundDuration(test.mechanicId, test.duration)}
-                            mode={activeMode} participants={participants} changePhase={changePhase} />
+                            mode={activeMode} participants={participants} changePhase={changePhase} potatoRulesVersion={test.potatoRulesVersion} />
                         )}
                         {isPerformanceRound(test.mechanicId) && activePhase === "test" && performance && (
-                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content).slice(0, performance.teamIds.length)} teams={teams} participants={participants} taboo={test.mechanicId === "taboo"}
+                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content).slice(0, performance.teamIds.length)} teams={teams} participants={participants} taboo={!surprise && test.mechanicId === "taboo"} command={surprise ? control : undefined}
                             duration={roundDuration(test.mechanicId, test.duration)} />
                         )}
                         {test.mechanicId === "silhouette" && activePhase === "test" && (
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#DCE9DF] p-3">
                             <p className="text-xs font-bold">{pasitoClueIndex ? "Imagen borrosa · 1 punto" : "Silueta · 2 puntos"}</p>
                             <button type="button" onClick={() => void showNextSilhouetteClue()} disabled={busy} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
-                              {pasitoClueIndex ? "Mostrar solución" : "Mostrar imagen borrosa"}
+                              {surprise ? "Cerrar pista y mostrar respuestas" : pasitoClueIndex ? "Mostrar solución" : "Mostrar imagen borrosa"}
                             </button>
                           </div>
                         )}
                         {test.mechanicId === "top_ten" && !oralRound &&
-                          (activePhase === "answers" || (activePhase === "solution" && topTenReview === null)) && (
+                          (activePhase === "answers" || (activePhase === "solution" && (surprise || topTenReview === null))) && (
                           <div className="mt-3 space-y-3 rounded-xl bg-[#DCE9DF] p-3 text-sm">
                             <p className="font-bold">Resultado del Top 10</p>
                             {topTenReviewPending ? (
@@ -2248,27 +2155,33 @@ export default function HostPage() {
                             </>}
                           </div>
                         )}
-                        {isWhatNextTest(test.mechanicTitle) && activePhase === "test" && (
+                        {stagedObservation(test) && activePhase === "test" && !observationQuestions && (
+                          <button type="button" disabled={busy} onClick={() => void showObservationQuestions(test)}
+                            className="mt-3 rounded-lg bg-[#E8BE50] px-4 py-2 text-sm font-black text-[#173F32]">
+                            Vídeo terminado · Mostrar preguntas
+                          </button>
+                        )}
+                        {isWhatNextTest(test.mechanicTitle) && (surprise ? activePhase === "test" || activePhase === "solution" : activePhase === "test") && (
                           <div className="mt-3 flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold text-[#536859]">
                               Paso: {whatNextStage === "preview" ? "fragmento" : whatNextStage === "question" ? "opciones" : "vídeo completo"}
                             </span>
-                            <button
+                            {activePhase === "test" && <button
                               type="button"
                               onClick={() => void changeWhatNextStage("question")}
                               disabled={busy || whatNextStage !== "preview"}
                               className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40"
                             >
                               Mostrar opciones A–D
-                            </button>
-                            <button
+                            </button>}
+                            {(!surprise || activePhase === "solution") && <button
                               type="button"
                               onClick={() => void changeWhatNextStage("fullVideo")}
-                              disabled={busy || whatNextStage !== "question"}
+                              disabled={busy || (surprise ? whatNextStage === "fullVideo" : whatNextStage !== "question")}
                               className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-black text-white disabled:opacity-40"
                             >
                               Reproducir vídeo completo
-                            </button>
+                            </button>}
                           </div>
                         )}
                         {isAlPieDeLaLetraTest(test.mechanicTitle) && activePhase === "solution" && (
@@ -2279,7 +2192,7 @@ export default function HostPage() {
                               disabled={busy || karaokeStage}
                               className="rounded-lg bg-[#E8BE50] px-4 py-2 text-xs font-black text-[#173F32] disabled:opacity-40"
                             >
-                              {karaokeStage ? "Karaoke en curso" : "Iniciar canción completa"}
+                              {karaokeStage ? "Canción completa en curso" : "Iniciar canción completa"}
                             </button>
                             <span className="text-xs font-bold text-[#536859]">
                               TV muestra la frase y reproduce la canción completa.
@@ -2295,12 +2208,18 @@ export default function HostPage() {
                               : "Sin límite de tiempo."}
                           </p>
                         )}
+                        {surprise && silhouetteActive && activePhase === "answers" && pasitoClueIndex === 0 && (
+                          <button type="button" disabled={busy} onClick={() => void showNextSilhouetteClue()}
+                            className="mt-3 rounded-lg bg-[#E8BE50] px-4 py-2 text-sm font-black">
+                            Mostrar imagen borrosa
+                          </button>
+                        )}
                         {isPasitoAPasitoTest(test.mechanicTitle) && activePhase === "test" && (
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#DCE9DF] p-3">
                             <p className="text-xs font-bold text-[#37664B]">
-                              Pista {pasitoClueIndex + 1} de {pasitoClues.length} · {pasitoPoints} {pasitoPoints === 1 ? "punto" : "puntos"} por acierto.
+                              Pista {pasitoClueIndex + 1} de {surprise ? 4 : pasitoClues.length} · {pasitoPoints} {pasitoPoints === 1 ? "punto" : "puntos"} por acierto.
                             </p>
-                            {coordinatedPasito ? <p role="status" className="text-sm font-bold">
+                            {coordinatedPasito && !surprise ? <p role="status" className="text-sm font-bold">
                               {pasitoStatus?.answered ?? 0}/{pasitoRoster?.length ?? roundContestants.length} {individualRound ? "participantes" : "equipos"} han respondido.
                             </p> : null}
                             <button
@@ -2341,14 +2260,14 @@ export default function HostPage() {
                               : activeMode === "oral" ? "Ya se puede responder en voz alta." : "Ya se pueden enviar las respuestas A–G desde el móvil."}
                           </p>
                         )}
-                        {isImageGuessTest(test.mechanicTitle, test.mechanicId) && activePhase === "test" && (
+                        {!surprise && isImageGuessTest(test.mechanicTitle, test.mechanicId) && activePhase === "test" && (
                           <p className="mt-3 text-xs font-bold text-[#536859]">
                             Equipos que han respondido: {new Set(activeAnswers.map((answer) => answer.teamId).filter(Boolean)).size}/{teams.length}. La pantalla avanzará sola cuando todos contesten.
                           </p>
                         )}
                         {isImageGuessTest(test.mechanicTitle, test.mechanicId) && activePhase === "answers" && (
                           <p className="mt-3 text-xs font-bold text-[#536859]">
-                            Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}; después se revelará la solución.
+                            Mostrando respuesta {Math.min(answerRevealIndex, orderedTeamAnswers.length)} de {orderedTeamAnswers.length}. {surprise ? "Pulsa «Solución» para revelar." : "Después se revelará la solución."}
                           </p>
                         )}
                         {isOrderingTest(test.mechanicTitle, test.mechanicId) && activePhase === "answers" && (
@@ -2409,7 +2328,7 @@ export default function HostPage() {
                       : <>Revisa las respuestas y asigna puntos al equipo. Valor de esta prueba: {activeTest?.points ?? 1}{" "}{(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.</>}
                   </p>
                 </div>
-                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#6F5A20]">{shownAnswers.length} respuestas</span>
+                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#6F5A20]">{surprise && activePhase === "test" ? progress.count+(progress.count === 1 ? " recibida" : " recibidas")+" · privadas hasta el cierre" : shownAnswers.length+" respuestas"}</span>
               </div>
               <div className="mt-4 space-y-3">
                 {shownAnswers.map((answer) => {
@@ -2438,7 +2357,7 @@ export default function HostPage() {
                   const isPriceWinner =
                     isPriceResponse &&
                     answer.teamId !== null &&
-                    priceWinnerTeamIds.includes(answer.teamId);
+                    priceWinnerTeamIds.includes(surprise ? answer.id : answer.teamId);
                   const closeNumberIsAccepted =
                     isCloseNumberResponse &&
                     activeTest !== undefined &&
@@ -2455,6 +2374,10 @@ export default function HostPage() {
                           normalizedResponse,
                     );
                   const answerPointOptions = silhouetteActive ? [0, silhouettePoints]
+                    : surprise && activeTest?.mechanicTitle === "La palabreja" ? [0,1,activeTest.points]
+                    : surprise && activeTest && isMilOjosTest(activeTest.mechanicTitle) ? [0,1,2]
+                    : surprise && activeTest && isWhatNextTest(activeTest.mechanicTitle)
+                      ? answer.value === activeTest.solution ? [0,activeTest.points] : [0]
                     : exactChoice ? (exactMatch ? [0, activeTest?.points ?? 1] : [0])
                     : isGeoGuessrResponse
                     ? [0, 2, 3]
@@ -2464,13 +2387,13 @@ export default function HostPage() {
                         : [0]
                     : isCloseNumberResponse
                       ? closeNumberIsAccepted
-                        ? [0, activeTest?.points ?? 1]
+                        ? [0, numericCloseAnswerPoints(answer.value, activeTest?.solution ?? "", activeTest?.points ?? 1, activeTest?.numericScoringVersion)]
                         : [0]
                     : isPasitoResponse
                     ? [0, pasitoPoints]
                     : isAltoResponse
                       ? [0, isRepeatedAltoResponse ? 1 : 2]
-                      : reviewPointOptions;
+                      : surprise && activeTest ? [0, activeTest.points] : reviewPointOptions;
                   return (
                   <div key={answer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
                     <div className="min-w-0 flex-1">
@@ -2478,7 +2401,7 @@ export default function HostPage() {
                         <ul className="grid gap-2 text-sm sm:grid-cols-2">
                           {activeTest?.cinemaItems.map(({ letter, movieTitle }) => (
                             <li key={letter} className="min-w-0">
-                              <button type="button" aria-pressed={answer.correctLetters.includes(letter)} disabled={busy || answer.reviewed}
+                              <button type="button" aria-pressed={answer.correctLetters.includes(letter)} disabled={busy || answer.reviewed || (surprise && activePhase !== "solution")}
                                 onClick={() => void toggleCinemaLetter(answer, letter)}
                                 className={`w-full rounded-xl px-3 py-2 text-left wrap-anywhere ${answer.correctLetters.includes(letter) ? "bg-[#173F32] text-white" : "bg-[#DCE9DF]"}`}>
                                 <span className="block font-black">{letter} · {cinemaResponse[letter] || "—"}</span>
@@ -2540,17 +2463,24 @@ export default function HostPage() {
                         </p>
                       )}
                     </div>
-                    {cinemaReview && !answer.reviewed && (
+                    {cinemaReview && !answer.reviewed && (!surprise || activePhase === "solution") && (
                       <button type="button" onClick={() => void reviewAnswer(answer, "cinema")} disabled={busy}
                         className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
                         Confirmar · {cinemaAwardedPoints(answer.correctLetters.length)} puntos
                       </button>
                     )}
-                    {!cinemaReview && !isPilotActive && !topTenActive && !coordinatedPasito &&
+                    {surprise && activeTest && isLaListaTest(activeTest.mechanicTitle) && !answer.reviewed && (
+                      <div className="flex gap-2">
+                        <button type="button" disabled={busy} onClick={() => void control("listWord",{answerId:answer.id,valid:true})}>Válida</button>
+                        <button type="button" disabled={busy} onClick={() => void control("listWord",{answerId:answer.id,valid:false})}>No válida</button>
+                      </div>
+                    )}
+                    {(!surprise || !activeTest || !isLaListaTest(activeTest.mechanicTitle)) &&
+                      (!surprise || activePhase === "solution") && !cinemaReview && !isPilotActive && !topTenActive && !coordinatedPasito &&
                       !isAdvancedRound(activeTest?.mechanicId) && !answer.reviewed && (
                       <div className="flex gap-2">
                         {answerPointOptions.map((points) => (
-                          <button key={points} onClick={() => points > 0 && silhouetteActive ? awardSilhouette(answer, points) : isPasitoResponse && points > 0 ? awardPasitoAnswer(answer) : reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                          <button key={points} onClick={() => points > 0 && silhouetteActive && !surprise ? awardSilhouette(answer, points) : isPasitoResponse && points > 0 ? awardPasitoAnswer(answer) : reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
                             {isAltoResponse
                               ? points === 0
                                 ? "No válida · 0"
@@ -2583,15 +2513,22 @@ export default function HostPage() {
                   </div>
                   );
                 })}
-                {shownAnswers.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay respuestas para esta prueba.</p>}
+                {surprise && activeTest && isLaListaTest(activeTest.mechanicTitle) && activePhase === "solution" && (
+                  <button type="button" disabled={busy || listScored || activeAnswers.some(answer=>!answer.reviewed)}
+                    className="rounded-lg bg-[#E8BE50] px-3 py-2 text-sm font-bold"
+                    onClick={() => void control("listAward")}>
+                    {listScored ? "Puntuación de La lista aplicada" : "Aplicar puntuación de La lista"}
+                  </button>
+                )}
+                {shownAnswers.length === 0 && !(surprise && activePhase === "test") && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay respuestas para esta prueba.</p>}
               </div>
             </section>
           </div>
         )}
 
         {(message || error) && (
-          <p role={error ? "alert" : "status"} className={`mt-5 max-w-xl rounded-xl p-3 text-xs font-bold ${message ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
-            {message || error}
+          <p role={error ? "alert" : "status"} className={`mt-5 max-w-xl rounded-xl p-3 text-xs font-bold ${!error ? "bg-[#DCE9DF] text-[#37664B]" : "bg-[#FBE5DF] text-[#9B4E3D]"}`}>
+            {error || message}
           </p>
         )}
       </div>

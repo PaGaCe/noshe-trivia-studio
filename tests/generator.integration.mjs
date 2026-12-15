@@ -5,16 +5,18 @@ import { getFirestore } from "firebase-admin/firestore";
 import { after, test } from "node:test";
 
 const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+const qa = process.env.NEXT_PUBLIC_CONTEST_IMPORT_QA === "true";
+const authEmulator = qa ? "127.0.0.1:9198" : "127.0.0.1:9099";
 if (projectId !== "demo-noshe-generador"
-  || process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080"
-  || process.env.FIREBASE_AUTH_EMULATOR_HOST !== "127.0.0.1:9099") {
+  || process.env.FIRESTORE_EMULATOR_HOST !== (qa ? "127.0.0.1:8188" : "127.0.0.1:8080")
+  || process.env.FIREBASE_AUTH_EMULATOR_HOST !== authEmulator) {
   throw new Error("Estas pruebas requieren el proyecto demo-noshe-generador y los emuladores locales.");
 }
 const firestore = getFirestore(initializeApp({ projectId }));
 after(() => firestore.terminate());
 
 async function login() {
-  const response = await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-key", {
+  const response = await fetch("http://"+authEmulator+"/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-key", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: randomUUID() + "@example.test", password: randomUUID(), returnSecureToken: true }),
@@ -24,7 +26,7 @@ async function login() {
 }
 
 async function request(path, token, body) {
-  return fetch("http://127.0.0.1:3013" + path, {
+  return fetch((qa ? "http://127.0.0.1:3188" : "http://127.0.0.1:3013") + path, {
     method: body ? "POST" : "GET",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),

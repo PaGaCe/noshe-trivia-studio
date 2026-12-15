@@ -83,7 +83,8 @@ export type VisualClues = { silhouetteUrl: string; blurredUrl: string; solutionU
 export type Round = {
   mechanic: Mechanic;
   participation: "team" | "individual";
-  difficulty: Difficulty;
+  difficulty?: Difficulty;
+  pilot?: true;
   duration: number;
   points: number;
   public: PublicRound;

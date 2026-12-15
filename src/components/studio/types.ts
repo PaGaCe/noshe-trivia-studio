@@ -8,6 +8,8 @@ import type {
 } from "@/lib/domain";
 
 export type Contest = {
+  surprise?: boolean;
+  createdOn?: string;
   id: number;
   firestoreId?: string;
   name: string;
@@ -33,6 +35,9 @@ export type Test = {
   description: string;
   duration: string;
   points: number;
+  topTenScoringVersion?: 2;
+  numericScoringVersion?: 2;
+  potatoRulesVersion?: 2;
   content: string;
   solution: string;
   order?: number;
