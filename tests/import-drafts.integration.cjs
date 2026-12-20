@@ -588,6 +588,37 @@ test("contrato de turno simulado: solo el intérprete actual lee la consigna, in
   await assert.rejects(read(actor,prompt),/permission-denied/i);
 });
 
+test("la sala convencional publica solo la lista proyectada y acepta una decisión del equipo en turno", async t => {
+  const { getDocFromServer } = require("firebase/firestore");
+  const { serverServices } = require("../src/lib/contest-generator/firebase-server.ts");
+  const [host, member, rival, tv] = await Promise.all([client(t, true), client(t, false), client(t, false), client(t, false)]);
+  const sessionId = randomUUID();
+  const room = serverServices().db.collection("sessions").doc(sessionId);
+  const ref = (user, ...parts) => doc(user.db, "sessions", sessionId, ...parts);
+  await room.set({ hostId: host.uid, status: "waiting" });
+  await room.collection("participants").doc(member.uid).set({ authUid: member.uid, teamId: "A", displayName: "Compañera" });
+  await room.collection("participants").doc(rival.uid).set({ authUid: rival.uid, teamId: "B" });
+  const roster = { membersByTeam: { A: ["Compañera"] } };
+  await setDoc(ref(host, "lobby", "roster"), roster);
+  assert.deepEqual((await getDocFromServer(ref(tv, "lobby", "roster"))).data(), roster);
+  await assert.rejects(getDocFromServer(ref(tv, "participants", member.uid)), /permission-denied/i);
+  await assert.rejects(setDoc(ref(member, "lobby", "roster"), roster), /permission-denied/i);
+
+  await room.update({ status: "live", activePhase: "test", activeTestId: "ronda", activeTestData: {
+    mechanicId: "auction", participationMode: "team", advanced: {
+      status: "bidding", bids: [{ teamId: "B", bid: 2 }],
+      auction: { turnId: "turno", queue: [{ id: "A" }] },
+    },
+  } });
+  await assert.rejects(getDocFromServer(ref(tv, "lobby", "roster")), /permission-denied/i);
+  await assert.rejects(setDoc(ref(rival, "auctionMoves", "turno"), { testId: "ronda", value: 5 }), /permission-denied/i);
+  const move = ref(member, "auctionMoves", "turno");
+  await assert.rejects(setDoc(move, { testId: "ronda", value: 2 }), /permission-denied/i);
+  await setDoc(move, { testId: "ronda", value: 5 });
+  await assert.rejects(setDoc(move, { testId: "ronda", value: 0 }), /permission-denied/i);
+  assert.equal((await getDocFromServer(ref(host, "auctionMoves", "turno"))).get("value"), 5);
+});
+
 test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la partida importada",async t=>{
   const previous = process.env.CONTEST_SURPRISE_QA;
   process.env.CONTEST_SURPRISE_QA = "true";
@@ -597,7 +628,7 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
   });
   const control = require("../src/app/api/surprise/route.ts");
   const {getDocFromServer} = require("firebase/firestore");
-  const host=await client(t,true), rival=await client(t,false);
+  const host=await client(t,true), rival=await client(t,false), teammate=await client(t,false);
   const api=(body,user=host)=>control.POST(request(user.token,"POST",body));
   const ok=async response=>{
     const data=await response.json();
@@ -639,6 +670,8 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
     await setDoc(ref(user,"participants",user.uid),{displayName:id,authUid:user.uid,teamId:id,connected:true});
     await updateDoc(team,{captainUid:user.uid,captainName:id});
   }
+  await ok(await api({action:"resolve",code:room.accessCode,role:"player"},teammate));
+  await setDoc(ref(teammate,"participants",teammate.uid),{displayName:"Compañera",authUid:teammate.uid,teamId:"A",connected:true});
   await act("opening",{screen:"welcome"});
   await act("opening",{screen:"rules"});
   await act("pilot");
@@ -690,8 +723,8 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
   assert.equal((await stage()).activeTestData.answerDeadline,undefined);
   await act("startAuction");
   const openingAuction=(await stage()).activeTestData.advanced.auction;
-  const first=openingAuction.queue[0].id==="A"?host:rival;
-  const next=first===host?rival:host;
+  const first=openingAuction.queue[0].id==="A"?teammate:rival;
+  const next=first===teammate?rival:teammate;
   const firstTurn=openingAuction.turnId;
   assert.equal((await command("auctionBid",{turnId:firstTurn,value:1},next)).status,404);
   await ok(await command("auctionBid",{turnId:firstTurn,value:1},first));

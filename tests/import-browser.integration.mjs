@@ -264,7 +264,8 @@ try {
     console.log("QR de la TV decodificado a partir de sus píxeles");
   }
   assert.equal(qrUrl,origin+hostLink.replace("/host","/join"));
-  const mobile = await tab(surprise ? studioContext : await context(),qrUrl.slice(origin.length),true);
+  const sameStudioIdentity = surprise && !turns;
+  const mobile = await tab(sameStudioIdentity ? studioContext : await context(),qrUrl.slice(origin.length),true);
   await mobile.wait("document.querySelector('input[placeholder=\"000000\"]')?.value.length===6","código leído del enlace QR");
   await mobile.input('input[placeholder="Ej. Pablo"]',"Capitana QA");
   await mobile.input('input[placeholder="Ej. Los Trivialistas"]',"Equipo QA");
@@ -273,6 +274,7 @@ try {
   await mobile.click("Confirmar anfitrión");
   await mobile.contains("Tú enviarás las respuestas");
   const secondMobile = await tab(await context(),qrUrl.slice(origin.length),true);
+  let teammateMobile;
   await secondMobile.wait("Boolean([...document.querySelectorAll('option')].find(o=>o.text==='Unirse a Equipo QA'))","equipo en el segundo móvil");
   await secondMobile.input('input[placeholder="Ej. Pablo"]',"Compañera QA");
   if (surprise) {
@@ -284,14 +286,35 @@ try {
     const rest = "http://127.0.0.1:8188/v1/projects/demo-noshe-generador/databases/(default)/documents/";
     const ownerRead = path => fetch(rest+path,{headers:{Authorization:"Bearer "+account.idToken}});
     const sid = (await (await ownerRead("contests/"+contestId)).json()).fields.latestSessionId.stringValue;
-    const membership = await ownerRead("sessions/"+sid+"/participants/"+account.localId);
-    assert.equal(membership.status,200,"la cuenta propietaria también participa desde el móvil");
-    assert.equal((await membership.json()).fields.displayName.stringValue,"Capitana QA");
+    if (sameStudioIdentity) {
+      const membership = await ownerRead("sessions/"+sid+"/participants/"+account.localId);
+      assert.equal(membership.status,200,"la cuenta propietaria también participa desde el móvil");
+      assert.equal((await membership.json()).fields.displayName.stringValue,"Capitana QA");
+    }
   } else {
   await secondMobile.wait("(()=>{const option=[...document.querySelectorAll('option')].find(o=>o.text==='Unirse a Equipo QA');if(!option)return false;const select=option.closest('select');select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
   await secondMobile.click("Unirme a la sesión");
   await secondMobile.contains("Esta persona responderá por el equipo.");
   }
+  if (turns) {
+    teammateMobile = await tab(await context(), qrUrl.slice(origin.length), true);
+    await teammateMobile.input('input[placeholder="Ej. Pablo"]', "Suplente QA");
+    await teammateMobile.wait("(()=>{const option=[...document.querySelectorAll('option')].find(o=>o.text==='Unirse a Equipo QA');if(!option)return false;const select=option.closest('select');select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
+    await teammateMobile.click("Unirme a la sesión");
+    await teammateMobile.contains("Esta persona responderá por el equipo.");
+  }
+  const teamMembers = surprise ? ["Capitana QA"] : ["Capitana QA", "Compañera QA"];
+  if (turns) teamMembers.push("Suplente QA");
+  await tv.wait(`[...document.querySelectorAll('.noshe-lobby__team-grid > li')].some(team =>
+    team.querySelector('strong').textContent === 'Equipo QA' &&
+    ${JSON.stringify(teamMembers)}.every(name => team.innerText.includes(name)))`, "participantes agrupados en la TV");
+  if (surprise) await tv.contains("Rivales QA");
+  assert.equal(await tv.run("Boolean(document.querySelector('aside[aria-label=Marcador]'))"), false);
+  await tv.wait(`(() => {
+    const lobby = document.querySelector('.noshe-lobby');
+    const sound = [...document.querySelectorAll('button')].find(button => button.textContent.includes('sonido en la TV'));
+    return lobby && sound && lobby.getBoundingClientRect().bottom <= sound.getBoundingClientRect().top;
+  })()`, "franja del sonido fuera de la sala de espera");
   await host.click("Mostrar bienvenida en TV");
   await host.click("Mostrar normas en TV");
   await host.click("Empezar pregunta piloto");
@@ -814,12 +837,17 @@ try {
     await host.contains("Turno de");
     const status = (await stageData()).advanced.mapValue.fields;
     const queue = status.auction.mapValue.fields.queue.arrayValue.values;
-    if (queue[0].mapValue.fields.name.stringValue === "Rivales QA") await secondMobile.click("Retirarse");
-    await mobile.input("form input","1");
-    await mobile.click("Confirmar puja");
-    if (queue[0].mapValue.fields.name.stringValue === "Equipo QA") await secondMobile.click("Retirarse");
+    if (queue[0].mapValue.fields.name.stringValue === "Rivales QA") {
+      await secondMobile.input("form input", "2");
+      await secondMobile.click("Confirmar puja");
+    }
+    await teammateMobile.contains("¡Os toca pujar!");
+    await secondMobile.wait("!document.querySelector('form input[type=number]')", "controles ocultos fuera de turno");
+    await teammateMobile.input("form input", "5");
+    await teammateMobile.click(queue[0].mapValue.fields.name.stringValue === "Rivales QA" ? "Subir puja" : "Confirmar puja");
+    await secondMobile.click("Retirarse");
     await host.click("Empezar prueba",roundCard(activeRound));
-    await host.click("Respuesta válida (0/1)");
+    for (let hits = 0; hits < 5; hits++) await host.click(`Respuesta válida (${hits}/5)`);
     await host.click("Respuestas",roundCard(activeRound));
     await host.click("Solución",roundCard(activeRound));
     await host.click("Aplicar puntuación");

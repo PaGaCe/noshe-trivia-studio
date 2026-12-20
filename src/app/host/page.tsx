@@ -16,6 +16,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  setDoc,
   Timestamp,
   updateDoc,
   where,
@@ -214,7 +215,9 @@ export default function HostPage() {
   const [cinemaPlaybackStartedAt, setCinemaPlaybackStartedAt] = useState(0);
   const [tests, setTests] = useState<HostTest[]>([]);
   const [teams, setTeams] = useState<HostTeam[]>([]);
-  const [participants, setParticipants] = useState<HostParticipant[]>([]);
+  const [participantSnapshot, setParticipantSnapshot] = useState<{ sessionId: string; members: HostParticipant[] }>();
+  const participants = useMemo(() => participantSnapshot?.sessionId === sessionId ? participantSnapshot.members : [],
+    [participantSnapshot, sessionId]);
   const [answers, setAnswers] = useState<HostAnswer[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -484,15 +487,19 @@ export default function HostPage() {
     );
     const unsubscribeParticipants = onSnapshot(
       collection(db, "sessions", sessionId, "participants"),
-      (snapshot) =>
-        setParticipants(
-          snapshot.docs.map((participant) => ({
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (snapshot.metadata.fromCache) return;
+        setParticipantSnapshot({
+          sessionId,
+          members: snapshot.docs.map((participant) => ({
             id: participant.id,
             displayName: participant.data().displayName || "Participante",
             teamId: participant.data().teamId || null,
             connected: participant.data().connected !== false,
           })),
-        ),
+        });
+      },
       () => setError("No se pudieron cargar los participantes."),
     );
     return () => {
@@ -500,6 +507,24 @@ export default function HostPage() {
       unsubscribeParticipants();
     };
   }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || !userId || participantSnapshot?.sessionId !== sessionId || sessionStatus !== "waiting") return;
+    const membersByTeam = new Map<string, string[]>();
+    for (const { teamId, displayName } of participantSnapshot.members) {
+      if (!teamId) continue;
+      const members = membersByTeam.get(teamId) ?? [];
+      members.push(displayName);
+      membersByTeam.set(teamId, members);
+    }
+    let active = true;
+    void setDoc(doc(db, "sessions", sessionId, "lobby", "roster"), {
+      membersByTeam: Object.fromEntries(membersByTeam),
+    }).catch(() => {
+      if (active) setError("No se pudo actualizar la lista de participantes en la TV.");
+    });
+    return () => { active = false; };
+  }, [sessionId, userId, sessionStatus, participantSnapshot]);
 
   useEffect(() => {
     if (!sessionId || (surprise && (!activeTestId || (activePhase !== "answers" && activePhase !== "solution")))) return;

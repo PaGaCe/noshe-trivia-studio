@@ -451,13 +451,12 @@ export async function submitSurpriseBid(db:Firestore, uid:string, body:Command) 
     const [stage,member] = await tx.getAll(current(session),session.collection("participants").doc(uid));
     const state = stage.data();
     const active = state?.activeTestData;
-    if (!state?.surprise || state.activePhase !== "test" || member.get("authUid") !== uid ||
+    if (!state?.surprise || state.status !== "live" || state.activePhase !== "test" || member.get("authUid") !== uid ||
       active.mechanicId !== "auction") throw missing();
     const mode = active.participationMode || state.settings.participationMode;
     const owner = active.advanced.auction?.queue[0]?.id;
-    const teamId = key(member.get("teamId"));
-    const team = mode === "team" ? await tx.get(session.collection("teams").doc(teamId)) : null;
-    if (!(mode === "individual" && owner === uid || mode === "team" && owner === teamId && team?.get("captainUid") === uid))
+    const teamId = member.get("teamId");
+    if (!(mode === "individual" && owner === uid || mode === "team" && typeof teamId === "string" && owner === teamId))
       throw missing();
     active.advanced = nextBid(active.advanced,body);
     save(tx,session,state);

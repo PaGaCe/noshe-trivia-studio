@@ -20,7 +20,7 @@ export function AuctionMoveForm({ minimum, onMove, busy }: {
       if (valid && !busy) onMove(value);
     }}>
       <label className="grid gap-1 text-sm font-bold">
-        {minimum === 1 ? "Primera puja" : `Puja mínima: ${minimum}`}
+        {minimum === 1 ? "¿Cuántas respuestas ofreces?" : `Total de respuestas (mínimo ${minimum})`}
         <input required type="number" min={minimum} max={MAX_AUCTION_BID} step={1} inputMode="numeric"
           value={bid} onChange={(event) => setBid(event.target.value)} disabled={busy}
           className="w-24 rounded-xl border border-[#173F32]/20 bg-white px-3 py-2 text-[#173F32]" />
@@ -36,12 +36,11 @@ export function AuctionMoveForm({ minimum, onMove, busy }: {
   );
 }
 
-export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, canAnswer, content, oral, surprise }:  {
+export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, content, oral, surprise }:  {
   sessionId: string;
   testId: string;
   state: AdvancedState;
   ownerId: string | null;
-  canAnswer: boolean;
   content: string;
   oral: boolean;
   surprise?: boolean;
@@ -53,14 +52,21 @@ export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, canAnswer
   const turnId = state.status === "bidding" ? state.auction?.turnId : undefined;
   const leader = state.bids?.[0];
   const yourTurn = Boolean(current && current.id === ownerId);
-  const active = canAnswer && yourTurn;
+  const active = !oral && yourTurn && Boolean(turnId);
 
   useEffect(() => {
     if (surprise || !active || !turnId) return;
-    return onSnapshot(doc(db, "sessions", sessionId, "auctionMoves", turnId), (snapshot) => {
-      setSubmitted(snapshot.exists());
+    return onSnapshot(doc(db, "sessions", sessionId, "auctionMoves", turnId), {
+      includeMetadataChanges: true,
+    }, (snapshot) => {
+      if (snapshot.exists() && !snapshot.metadata.hasPendingWrites) {
+        setSubmitted(true);
+        setError("");
+      }
+    }, () => {
+      // El turno puede haber avanzado desde que se abrió esta escucha.
     });
-  }, [active, sessionId, turnId,surprise]);
+  }, [active, sessionId, turnId, surprise]);
 
   async function send(value: number) {
     if (!active || !turnId || submitted || busy) return;
@@ -71,7 +77,7 @@ export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, canAnswer
       else await setDoc(doc(db, "sessions", sessionId, "auctionMoves", turnId), { testId, value });
       setSubmitted(true);
     } catch {
-      setError("No se pudo enviar la decisión. Comprueba si sigue siendo tu turno.");
+      setError("No se aceptó la decisión. Si alguien de tu equipo ya respondió, espera al siguiente turno.");
     } finally {
       setBusy(false);
     }
@@ -83,17 +89,19 @@ export function AuctionTurnPlayer({ sessionId, testId, state, ownerId, canAnswer
       {leader && <p>Puja vigente: <strong>{leader.name} · {leader.bid}</strong></p>}
       {turnId && current ? (
         <>
-          <p className="font-bold">Turno de {current.name}</p>
-          {active && (submitted ? <p role="status">Decisión enviada.</p>
+          <p role="status" className={yourTurn
+            ? "rounded-xl bg-[#F9D56D] px-3 py-2 text-lg font-black"
+            : "font-bold"}>{yourTurn ? "¡Os toca pujar!" : `Turno de ${current.name}`}</p>
+          {active && (submitted ? <p role="status">Decisión del turno enviada.</p>
             : <AuctionMoveForm minimum={(leader?.bid ?? 0) + 1} busy={busy} onMove={(value) => void send(value)} />)}
-          {yourTurn && !active && <p>{oral ? "Dile tu decisión al presentador." : "El anfitrión de tu equipo responde."}</p>}
+          {yourTurn && oral && <p>Dile tu decisión al presentador.</p>}
         </>
       ) : leader ? (
         <p>{state.status === "awarded" ? "El presentador dará comienzo al reto."
           : ownerId === leader.teamId && state.status === "challenge" ? "Responde en voz alta. Sigue el contador en la TV."
             : "Sigue el reto en la TV."}</p>
       ) : <p>La subasta ha quedado sin pujas.</p>}
-      {error && <p role="alert" className="text-sm font-bold text-[#9B4E3D]">{error}</p>}
+      {error && !submitted && <p role="alert" className="text-sm font-bold text-[#9B4E3D]">{error}</p>}
     </section>
   );
 }

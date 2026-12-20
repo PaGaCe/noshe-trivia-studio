@@ -13,12 +13,11 @@ type Props = {
   design: DesignSettings;
   ambience: AmbienceSettings;
   access?: { code: string; url: string };
-  teams?: ReadonlyArray<{ id: string; name: string }>;
+  teams?: ReadonlyArray<{ id: string; name: string; members: string[] }>;
   preview?: boolean;
 };
 
 const previewAccess = { code: "123456", url: "https://trivia.example/join?session=123456" };
-const maxTeamNames = 3;
 
 export function ContestLobby({ title, subtitle, design, ambience, access, teams, preview }: Props) {
   const Heading = preview ? "h3" : "h1";
@@ -26,7 +25,6 @@ export function ContestLobby({ title, subtitle, design, ambience, access, teams,
   const entry = preview ? previewAccess : access;
   const joinAddress = entry && new URL("/join", entry.url);
   const teamCount = teams?.length ?? 0;
-  const hiddenTeams = teamCount - maxTeamNames;
   const displayName = title.trim() || "¡Noshe de Trivia!";
 
   return (
@@ -37,7 +35,7 @@ export function ContestLobby({ title, subtitle, design, ambience, access, teams,
         "--lobby-title": openingTitleColor(design),
         "--lobby-subtitle": design.subtitleColor,
       } as CSSProperties}>
-      <div className="noshe-lobby__layout" data-access={entry ? "visible" : "hidden"}>
+      <div className="noshe-lobby__layout" data-access={entry ? "visible" : "hidden"} data-roster={teamCount > 0 ? "visible" : undefined}>
         <div className="noshe-lobby__stage">
           <div className="noshe-lobby__heading">
             <p className="noshe-lobby__label"><span aria-hidden="true" />Sala de espera</p>
@@ -78,20 +76,24 @@ export function ContestLobby({ title, subtitle, design, ambience, access, teams,
           </section>
         )}
 
-        <footer className="noshe-lobby__footer">
-          <p>Empezamos en breve</p>
-          {teams && (
-            <div className="noshe-lobby__teams">
-              <p role="status" aria-atomic="true"><Users aria-hidden="true" />{teamCount} {teamCount === 1 ? "equipo inscrito" : "equipos inscritos"}</p>
-              {teamCount > 0 && (
-                <ul aria-label="Equipos inscritos">
-                  {teams.slice(0, maxTeamNames).map(({ id, name }) => <li key={id}>{name}</li>)}
-                  {hiddenTeams > 0 && <li>+{hiddenTeams} más</li>}
-                </ul>
-              )}
-            </div>
-          )}
-        </footer>
+        {teams ? (
+          <section className="noshe-lobby__teams" aria-label="Equipos y participantes">
+            <JoinHeading>
+              <Users aria-hidden="true" />
+              <span role="status">{teamCount === 1 ? "1 equipo inscrito" : `${teamCount} equipos inscritos`}</span>
+            </JoinHeading>
+            {teamCount > 0 && (
+              <ul className="noshe-lobby__team-grid" aria-label="Equipos inscritos">
+                {teams.map(({ id, name, members }) => (
+                  <li key={id}>
+                    <strong>{name}</strong>
+                    <p>{members.length ? members.join(" · ") : "Esperando participantes"}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : <footer className="noshe-lobby__footer">Empezamos en breve</footer>}
       </div>
     </section>
   );

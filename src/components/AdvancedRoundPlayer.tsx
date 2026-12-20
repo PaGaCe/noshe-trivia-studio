@@ -30,7 +30,7 @@ export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind,
   const oral = mode === "oral";
   const canAnswer = !oral && (individual ? Boolean(userId) : Boolean(captain && teamId));
   const responseId = individual ? userId : teamId;
-  const active = kind !== "hot_potato" && (!auction || (state.status === "ready" && !state.auction));
+  const active = kind !== "hot_potato" && (!auction || (!surprise && state.status === "ready" && !state.auction));
   const nextAttempt = CODE_ATTEMPTS.find((slot) => !submitted.some(({ attempt }) => attempt === slot));
   const finished = code ? nextAttempt === undefined : submitted.length > 0;
   const disabled = !canAnswer || !ready || !active || expired || finished || busy;
@@ -68,7 +68,12 @@ export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind,
 
   if (auction && state.auction) return (
     <AuctionTurnPlayer key={state.auction.turnId} sessionId={sessionId} testId={testId}
-      state={state} ownerId={responseId} canAnswer={canAnswer} content={content} oral={oral} surprise={surprise} />
+      state={state} ownerId={responseId} content={content} oral={oral} surprise={surprise} />
+  );
+  if (auction && surprise && state.status === "ready") return (
+    <p role="status" className="mt-4 rounded-xl bg-white/70 p-3 text-sm font-bold">
+      Esperando a que el presentador sortee el primer turno.
+    </p>
   );
 
   if (kind === "hot_potato") return <div className="mt-4 rounded-2xl bg-[#F6EEDC] p-4 text-center">

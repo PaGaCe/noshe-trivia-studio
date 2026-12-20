@@ -20,6 +20,8 @@
   mask-image: radial-gradient(ellipse at 45% 45%, transparent 36%, #000 88%);
 }
 
+[data-lobby-sound="visible"] > .noshe-lobby { bottom: 56px; }
+
 .noshe-lobby__layout {
   position: relative;
   display: grid;
@@ -200,13 +202,9 @@
   line-height: 1.08;
 }
 
-.noshe-lobby__footer {
+.noshe-lobby__footer,
+.noshe-lobby__teams {
   grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .55em 1.1em;
   padding-block: .68em 0;
   border-top: 1px solid color-mix(in srgb, currentColor 50%, transparent);
   font-size: clamp(9px, min(1.32cqw, 2.4cqh), 34px);
@@ -214,28 +212,34 @@
   line-height: 1.18;
 }
 
-.noshe-lobby__teams,
-.noshe-lobby__teams p,
-.noshe-lobby__teams ul {
+.noshe-lobby__teams h2 {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  min-width: 0;
-  gap: .42em .6em;
+  gap: .6em;
+  margin-bottom: .5em;
 }
 
 .noshe-lobby__teams svg { width: 1.25em; height: auto; }
 
-.noshe-lobby__teams li {
-  max-width: min(16cqw, 18em);
-  overflow: hidden;
-  border-radius: 100vw;
-  padding: .28em .68em;
+.noshe-lobby__team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+  gap: .5em;
+}
+
+.noshe-lobby__team-grid > li {
+  border-radius: var(--look-radius);
+  padding: .45em .7em;
   background: var(--look-background);
   color: var(--look-on-background);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
+
+.noshe-lobby__team-grid p { margin-top: .2em; font-weight: 550; }
+
+.noshe-lobby__layout[data-roster="visible"] .noshe-lobby__art { min-height: 14cqh; }
+.noshe-lobby__layout[data-roster="visible"] .noshe-lobby__qr { width: min(100%, 31cqh); }
 
 @container (max-aspect-ratio: 1/1) {
   .noshe-lobby__layout {
@@ -252,8 +256,7 @@
   .noshe-lobby__ticket p { font-size: clamp(12px, 3.2cqw, 26px); }
   .noshe-lobby__qr { width: min(61cqw, 29cqh); }
   .noshe-lobby__manual .noshe-lobby__code { font-size: clamp(24px, 9cqw, 80px); }
-  .noshe-lobby__footer { font-size: clamp(12px, 3.1cqw, 26px); }
-  .noshe-lobby__teams li { max-width: 24cqw; }
+  .noshe-lobby__footer, .noshe-lobby__teams { font-size: clamp(12px, 3.1cqw, 26px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

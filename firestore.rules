@@ -226,6 +226,16 @@ service cloud.firestore {
       allow get: if isOwner(uid);
     }
 
+    match /sessions/{sessionId}/lobby/roster {
+      allow get: if signedIn()
+        && (conventional(sessionId) || (hasScreen(sessionId) && audience(sessionId)) || isOwner(room(sessionId).hostId))
+        && sessionDocument(sessionId).status == 'waiting';
+      allow create, update: if isOwner(room(sessionId).hostId)
+        && sessionDocument(sessionId).status == 'waiting'
+        && request.resource.data.keys().hasOnly(['membersByTeam'])
+        && request.resource.data.membersByTeam is map;
+    }
+
     match /sessions/{sessionId}/teams/{teamId} {
       allow read: if signedIn()
         && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid
@@ -378,8 +388,7 @@ service cloud.firestore {
           && auction.get('turnId', '') == turnId && queue.size() > 0
           && participant.data.authUid == request.auth.uid
           && ((mode == 'individual' && queue[0].id == request.auth.uid)
-            || (mode == 'team' && participant.data.teamId == queue[0].id
-              && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(queue[0].id)).data.captainUid == request.auth.uid));
+            || (mode == 'team' && participant.data.teamId == queue[0].id));
       }
 
       function minimumBid() {

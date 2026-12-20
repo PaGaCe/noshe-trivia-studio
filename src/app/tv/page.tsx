@@ -166,7 +166,6 @@ export default function TvPage() {
   const [contestTestCount, setContestTestCount] = useState(0);
   const [showJoinQr, setShowJoinQr] = useState(false);
   const [openingScreen, setOpeningScreen] = useState<OpeningScreen>("lobby");
-  const [lobbyTeamMode, setLobbyTeamMode] = useState(false);
   const [status, setStatus] = useState<SessionStatus>("waiting");
   const [phase, setPhase] = useState<Phase | null>(null);
   const [activeTestId, setActiveTestId] = useState("");
@@ -195,6 +194,7 @@ export default function TvPage() {
   const previousPhaseRef = useRef<Phase | null>(null);
   const autoConnectStartedRef = useRef("");
   const [teams, setTeams] = useState<{ id: string; name: string; score: number }[]>([]);
+  const [lobbyMembers, setLobbyMembers] = useState<Record<string, string[]>>({});
   const [answers, setAnswers] = useState<{ id: string; testId: string; value: string; teamId: string | null; authUid: string; participantName: string; submittedAt: number }[]>([]);
   const [storedProjection, setTest] = useState<{
     name: string;
@@ -302,7 +302,6 @@ export default function TvPage() {
         setContestTestCount(Number.isInteger(data.contestTestCount) && data.contestTestCount >= 0 ? data.contestTestCount : 0);
         setShowJoinQr(data.showJoinQr === true);
         setOpeningScreen(readOpeningScreen(data.openingScreen, data.showWelcomeScreen));
-        setLobbyTeamMode(data.settings?.participationMode === "team");
         setAnswerRevealIndex(Math.max(0, Number(data.answerRevealIndex) || 0));
         setOrderingPlaybackIndex(Math.min(
           orderingLetters.length,
@@ -423,6 +422,13 @@ export default function TvPage() {
       unsubscribeTeams();
     };
   }, [sessionId,surprise,pictureDb]);
+
+  useEffect(() => {
+    if (!sessionId || status !== "waiting" || openingScreen !== "lobby") return;
+    return onSnapshot(doc(pictureDb, "sessions", sessionId, "lobby", "roster"),
+      (snapshot) => setLobbyMembers(snapshot.data()?.membersByTeam ?? {}),
+      () => setLobbyMembers({}));
+  }, [sessionId, status, openingScreen, pictureDb]);
 
   useEffect(() => {
     if (!sessionId || !screenUid || !surprise) return;
@@ -585,6 +591,7 @@ export default function TvPage() {
       setScreenUid(uid);
       setSurprise(protectedRoom);
       setTeams([]);
+      setLobbyMembers({});
       setAnswers([]);
       setSessionId(session.id);
       setSessionCode(code);
@@ -798,6 +805,7 @@ export default function TvPage() {
   const roundScreen = status === "live" && Boolean(test) && phase !== "introduction";
   const fullLeaderboard = design.scoreboard === "Clasificación completa";
   const isLobby = status === "waiting" && openingScreen === "lobby";
+  const soundControlVisible = (!soundReady || isLobby) && !mediaMuted && mediaVolume > 0 && status !== "finished";
   const joinAccess = showJoinQr && accessCode && typeof window !== "undefined"
     ? { code: accessCode, url: `${window.location.origin}/join?session=${accessCode}` }
     : undefined;
@@ -898,6 +906,7 @@ export default function TvPage() {
       data-presentation-root
       data-contest-motion={animationsEnabled ? "on" : "off"}
       data-layout={activeLayout}
+      data-lobby-sound={isLobby && soundControlVisible ? "visible" : undefined}
       data-tv-round={roundScreen ? phase : undefined}
       className={`relative flex min-h-dvh w-full flex-col items-center text-center ${videoPhase
         ? "h-dvh gap-2 overflow-auto px-3 py-2 md:px-4 md:py-3"
@@ -907,7 +916,7 @@ export default function TvPage() {
     >
       {pausedSeconds > 0 && <p role="status" className="fixed top-3 left-4 z-50 rounded-xl bg-[#173F32] p-3 text-white">En pausa · quedan {pausedSeconds} s</p>}
       {importMediaFailed && <p role="alert">No se pudo cargar el recurso privado. Comprueba el acceso de la TV. <button onClick={retryImportMedia}>Reintentar</button></p>}
-      {(!soundReady || isLobby) && !mediaMuted && mediaVolume > 0 && status !== "finished" && (
+      {soundControlVisible && (
         <button type="button" onClick={() => activateSound(isLobby)}
           className="fixed right-3 bottom-3 z-[110] inline-flex items-center gap-2 rounded-full bg-[#F6EEDC] px-4 py-2 text-sm font-black text-[#173F32] shadow-lg">
           <Volume2 size={16} aria-hidden="true" /> {soundReady ? "Probar sonido en la TV" : "Activar sonido en la TV"}
@@ -989,7 +998,9 @@ export default function TvPage() {
 
       {isLobby && (
         <ContestLobby title={contestName} subtitle={contestSubtitle} design={design} ambience={ambience}
-          access={joinAccess} teams={lobbyTeamMode && showScores && design.scoreboard !== "Oculto" ? teams : undefined} />
+          access={joinAccess} teams={teams.map(({ id, name }) => ({
+            id, name, members: Object.hasOwn(lobbyMembers, id) ? lobbyMembers[id] : [],
+          }))} />
       )}
 
       {status === "live" && test && (
