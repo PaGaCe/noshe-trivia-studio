@@ -10,7 +10,7 @@ En equipo, cualquier integrante puede enviar el total de respuestas que ofrece o
 
 Presentador publica una lista de nombres agrupados por equipo en `lobby/roster`. La TV lee esa lista en la sala de espera sin recibir los documentos privados de participantes. Las tarjetas se muestran en el cuerpo de la sala junto al acceso por QR. El botón de sonido tiene una franja propia. La lista se muestra aunque se oculten las puntuaciones.
 
-Archivos de referencia: `AuctionTurn.tsx`, `AdvancedRoundPlayer.tsx`, `surprise-session.ts`, `firestore.rules`, las vistas de Presentador y TV, `ContestLobby.tsx` y `contest-lobby.css`. Pasaron el build, lint y 29 pruebas unitarias, de integración y reglas con Firebase Emulator. Las reglas se publicaron en el proyecto Firebase de producción. Queda la comprobación en dispositivos físicos.
+Archivos de referencia: `AuctionTurn.tsx`, `AdvancedRoundPlayer.tsx`, `surprise-session.ts`, `firestore.rules`, las vistas de Presentador y TV, `ContestLobby.tsx` y `contest-lobby.css`. Pasaron el build, lint y 29 pruebas unitarias, de integración y reglas con Firebase Emulator. En Chrome se comprobaron la lista y la franja de sonido en ambas modalidades, y la puja de un miembro sin capitanía y la retirada del rival en una partida sorpresa. Las reglas se publicaron en Firebase y Vercel confirmó el despliegue de producción de `014dbfd`. Queda la comprobación en dispositivos físicos.
 
 ### Incorporación multimedia alternativa en QA · 14 de diciembre de 2026
 

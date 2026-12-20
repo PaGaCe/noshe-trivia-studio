@@ -298,6 +298,8 @@ try {
   }
   if (turns) {
     teammateMobile = await tab(await context(), qrUrl.slice(origin.length), true);
+    await teammateMobile.wait("[...document.querySelectorAll('option')].some(option=>option.text==='Unirse a Equipo QA')",
+      "equipos cargados en el tercer móvil");
     await teammateMobile.input('input[placeholder="Ej. Pablo"]', "Suplente QA");
     await teammateMobile.wait("(()=>{const option=[...document.querySelectorAll('option')].find(o=>o.text==='Unirse a Equipo QA');if(!option)return false;const select=option.closest('select');select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
     await teammateMobile.click("Unirme a la sesión");
