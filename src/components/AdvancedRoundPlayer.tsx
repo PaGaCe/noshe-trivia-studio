@@ -1,10 +1,10 @@
 import { collection, doc, onSnapshot, query, serverTimestamp, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
-import { CODE_ATTEMPTS, readConnectionBoard, readMapPoint, writeMapPoint, type AdvancedState, type MapPoint } from "@/lib/advanced-rounds";
+import { CODE_ATTEMPTS, CODE_CLUE_COUNT, readConnectionBoard, readMapPoint, writeMapPoint, type AdvancedState, type MapPoint } from "@/lib/advanced-rounds";
 import type { TestMechanicId } from "@/lib/domain";
 import { saveSingleAnswer } from "@/lib/surprise-client";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { TriviaMap } from "./TriviaMap";
 import { AuctionTurnPlayer } from "./AuctionTurn";
 import { CodeClueList } from "./CodeClueList";
@@ -12,11 +12,13 @@ import { ConnectionGrouping } from "./ConnectionBoard";
 
 const button = "rounded-xl bg-[var(--look-primary,#173F32)] px-4 py-3 text-sm font-black text-[color:var(--look-on-primary,white)] disabled:opacity-40";
 
+type SubmittedAnswer = { value: string; attempt: string; correctDigits?: boolean[] };
+
 export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind, content, teamId, userId, displayName, captain, mode, expired, state }: {
   surprise?: boolean; sessionId: string; testId: string; kind: TestMechanicId; content: string; teamId: string | null; userId: string;
   displayName: string; captain: boolean; mode: string; expired: boolean; state: AdvancedState;
 }) {
-  const [submitted, setSubmitted] = useState<{ value: string; attempt: string }[]>([]);
+  const [submitted, setSubmitted] = useState<SubmittedAnswer[]>([]);
   const [ready, setReady] = useState(false);
   const [answer, setAnswer] = useState("");
   const [point, setPoint] = useState<MapPoint | null>(null);
@@ -41,10 +43,17 @@ export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind,
     return onSnapshot(query(collection(db, "sessions", sessionId, "answers"),
       where("testId", "==", testId), where(individual ? "authUid" : "teamId", "==", responseId), where("roundKind", "==", kind)),
     (snapshot) => {
-      setSubmitted(snapshot.docs.map((response) => ({ value: String(response.data().value ?? ""), attempt: String(response.data().attempt ?? "") })));
+      setSubmitted(snapshot.docs.map((response) => {
+        const { value, attempt, correctDigits } = response.data();
+        return {
+          value: String(value ?? ""), attempt: String(attempt ?? ""),
+          correctDigits: code && Array.isArray(correctDigits) && correctDigits.length === CODE_CLUE_COUNT &&
+            correctDigits.every(digit => typeof digit === "boolean") ? correctDigits : undefined,
+        };
+      }));
       setReady(true);
     }, () => setError("No se pudieron cargar las respuestas."));
-  }, [active, canAnswer, individual, kind, responseId, sessionId, testId]);
+  }, [active, canAnswer, code, individual, kind, responseId, sessionId, testId]);
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
@@ -54,13 +63,28 @@ export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind,
     setBusy(true);
     setError("");
     try {
-      const key = testId + "_" + responseId + (code ? "_code_" + nextAttempt : "");
-      await saveSingleAnswer(doc(db, "sessions", sessionId, "answers", key), {
-        testId, teamId, authUid: userId, participantName: displayName,
-        roundKind: kind, value, submittedAt: serverTimestamp(), reviewed: false,
-        ...(code ? { attempt: nextAttempt } : {}),
-      },surprise);
-      setAnswer("");
+      if (code) {
+        const token = await auth.currentUser?.getIdToken();
+        if (!token) {
+          setError("Vuelve a entrar en la sesión.");
+          return;
+        }
+        const response = await fetch("/api/secret-code", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, testId, attempt: nextAttempt, value }),
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          setError(result?.error || "No se pudo comprobar el código.");
+        }
+      } else {
+        await saveSingleAnswer(doc(db, "sessions", sessionId, "answers", testId + "_" + responseId), {
+          testId, teamId, authUid: userId, participantName: displayName,
+          roundKind: kind, value, submittedAt: serverTimestamp(), reviewed: false,
+        }, surprise);
+        setAnswer("");
+      }
     } catch {
       setError("No se pudo enviar. Comprueba si la ronda sigue abierta.");
     } finally { setBusy(false); }
@@ -89,6 +113,14 @@ export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind,
   </div>;
 
   const board = connections ? readConnectionBoard(content) : [];
+  const checkedAttempts = code
+    ? CODE_ATTEMPTS.flatMap(slot => submitted.filter(item => item.attempt === slot && item.correctDigits))
+    : [];
+  const lastCheckedAttempt = checkedAttempts.at(-1);
+  const confirmedDigits = lastCheckedAttempt && Array.from(lastCheckedAttempt.value, (lastDigit, index) => {
+    const confirmed = checkedAttempts.find(item => item.correctDigits?.[index]);
+    return { value: confirmed?.value[index] ?? lastDigit, correct: Boolean(confirmed) };
+  });
   return <form onSubmit={send} className="mt-4 space-y-3">
     {auction && <>
       <p className="rounded-xl bg-white/70 p-3 text-sm font-bold">{content}</p>
@@ -104,10 +136,22 @@ export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind,
     {connections && <ConnectionGrouping board={board} disabled={disabled} buttonClass={button} onChange={setAnswer} />}
     {code && <>
       <CodeClueList content={content} />
-      <label className="block text-sm font-bold">Código de cuatro dígitos
+      {confirmedDigits && <section aria-label="Cifras comprobadas" aria-live="polite">
+        <p className="mb-2 text-sm font-bold">Las cifras en verde están en su posición.</p>
+        <ol className="grid grid-cols-4 gap-2 text-center">
+          {confirmedDigits.map(({ value, correct }, index) => <li key={index} data-correct={correct}
+            className={`rounded-xl border px-1 py-2 ${correct
+              ? "border-[#2D7554] bg-[#DCEFE1] text-[#185136]" : "border-[#173F32]/20 bg-white text-[#173F32]"}`}>
+            <span className="block text-xs font-bold">Pregunta {index + 1}</span>
+            <strong className="text-xl">{value}</strong>
+            <span className="sr-only">{correct ? " correcta" : " por acertar"}</span>
+          </li>)}
+        </ol>
+      </section>}
+      {canAnswer && <label className="block text-sm font-bold">Código de cuatro dígitos
         <input disabled={disabled} inputMode="numeric" maxLength={4} value={answer} onChange={(event) => setAnswer(event.target.value.replace(/\D/g, ""))}
           className="mt-2 w-full rounded-xl border bg-white p-3 text-center font-mono text-2xl tracking-[.5em]" />
-      </label>
+      </label>}
     </>}
     {kind === "hidden_ad" && <label className="block text-sm font-bold">¿Qué se anunciaba en el vídeo de la TV?
       <input disabled={disabled} maxLength={160} value={answer} onChange={(event) => setAnswer(event.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3" />

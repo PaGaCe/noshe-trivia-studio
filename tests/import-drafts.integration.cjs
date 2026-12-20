@@ -588,6 +588,67 @@ test("contrato de turno simulado: solo el intérprete actual lee la consigna, in
   await assert.rejects(read(actor,prompt),/permission-denied/i);
 });
 
+test("el código secreto conserva los aciertos por posición y limita los intentos a su participante", async t => {
+  const { POST: guess } = require("../src/app/api/secret-code/route.ts");
+  const { serverServices } = require("../src/lib/contest-generator/firebase-server.ts");
+  const { getDocFromServer } = require("firebase/firestore");
+  const [host, captain, teammate, rival] = await Promise.all([client(t, true), client(t, false), client(t, false), client(t, false)]);
+  const { db } = serverServices();
+  const previous = process.env.CONTEST_SURPRISE_QA;
+  process.env.CONTEST_SURPRISE_QA = "true";
+  t.after(() => {
+    if (previous === undefined) delete process.env.CONTEST_SURPRISE_QA;
+    else process.env.CONTEST_SURPRISE_QA = previous;
+  });
+  for (const surprise of [false, true]) {
+    const contest = db.collection(surprise ? "surpriseContests" : "contests").doc();
+    const room = db.collection("sessions").doc();
+    const testId = "ronda";
+    await contest.set({ ownerId: host.uid });
+    await contest.collection("tests").doc(testId).set({ solution: "0123" });
+    const header = { contestId: contest.id, hostId: host.uid, surprise };
+    const state = { ...header, status: "live", activePhase: "test", activeTestId: testId,
+      activeTestData: { mechanicId: "secret_code", participationMode: "team" } };
+    await room.set(surprise ? { ...header, status: "protected" } : state);
+    const stage = surprise ? room.collection("stage").doc("current") : room;
+    if (surprise) await stage.set(state);
+    for (const [member, teamId] of [[captain, "A"], [teammate, "A"], [rival, "B"]]) {
+      await room.collection("participants").doc(member.uid).set({ authUid: member.uid, teamId, displayName: "Prueba" });
+    }
+    await room.collection("teams").doc("A").set({ captainUid: captain.uid });
+    await room.collection("teams").doc("B").set({ captainUid: rival.uid });
+    const send = (user, value, attempt = "0") => guess(request(user.token, "POST", { sessionId: room.id, testId, attempt, value }));
+    await room.collection("answers").doc("ronda_A_code_0").set({ authUid: captain.uid, teamId: "A", testId,
+      roundKind: "secret_code", attempt: "0", value: "9999" });
+    assert.equal((await send(teammate, "0123", "1")).status, 404);
+    assert.equal((await send(captain, "123", "1")).status, 400);
+    assert.equal((await send(captain, "0199", "2")).status, 409);
+    await contest.update({ ownerId: rival.uid });
+    assert.equal((await send(captain, "0199", "1")).status, 404);
+    await contest.update({ ownerId: host.uid });
+    const response = await send(captain, "0199", "1");
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { submitted: true });
+    assert.equal((await send(captain, "0199", "1")).status, 200);
+    assert.equal((await send(captain, "0123", "1")).status, 409);
+    const ref = user => doc(user.db, "sessions", room.id, "answers", "ronda_A_code_1");
+    const saved = await getDocFromServer(ref(captain));
+    assert.deepEqual(saved.get("correctDigits"), [true, true, false, false]);
+    assert.equal(saved.get("solution"), undefined);
+    await assert.rejects(getDocFromServer(ref(rival)), /permission-denied/i);
+    assert.equal((await room.collection("receipts").doc("ronda_A_code_1").get()).exists, surprise);
+    for (const slot of ["2", "3", "4"]) assert.equal((await send(captain, "9999", slot)).status, 200);
+    assert.equal((await send(captain, "0123", "5")).status, 400);
+    await stage.update({ activePhase: "answers" });
+    assert.equal((await send(rival, "0123")).status, 409);
+    await stage.update({ activePhase: "test", "activeTestData.participationMode": "individual" });
+    await room.collection("participants").doc(teammate.uid).update({ teamId: null });
+    assert.equal((await send(teammate, "0123")).status, 200);
+    const solo = await getDocFromServer(doc(teammate.db, "sessions", room.id, "answers", `ronda_${teammate.uid}_code_0`));
+    assert.deepEqual(solo.get("correctDigits"), [true, true, true, true]);
+  }
+});
+
 test("la sala convencional publica solo la lista proyectada y acepta una decisión del equipo en turno", async t => {
   const { getDocFromServer } = require("firebase/firestore");
   const { serverServices } = require("../src/lib/contest-generator/firebase-server.ts");

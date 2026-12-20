@@ -4,6 +4,14 @@ Actualizado el 20 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Aciertos parciales de El código secreto · 20 de diciembre de 2026
+
+El móvil muestra una casilla por pregunta y conserva en verde las cifras acertadas en su posición al enviar otro intento o recargar. Las demás casillas muestran las cifras del último intento. Se mantienen los cinco intentos, el orden de llegada por tiempo de servidor y la puntuación del primer código completo.
+
+La ruta `src/app/api/secret-code/route.ts` usa las credenciales de Firebase Admin ya configuradas para validar el turno y guardar los aciertos parciales en el mismo documento del intento. Funciona con partidas convencionales y de sorpresa en QA. El código completo sigue en el documento privado de la prueba hasta Solución. No requiere actualizar las reglas de Firestore.
+
+Pasaron lint, build y 30 pruebas unitarias, de integración y reglas. Se verificaron los permisos, el modo individual y por equipo y el límite de intentos en Firebase Emulator. El recorrido de Chrome `--surprise --secret-code` comprobó los aciertos acumulados al reintentar y recargar, la revelación en TV y la puntuación. Queda la comprobación en un móvil físico.
+
 ### Subasta móvil y lista de equipos en TV · 20 de diciembre de 2026
 
 En equipo, cualquier integrante puede enviar el total de respuestas que ofrece o retirarse cuando ve el aviso de turno. Firestore reserva un documento por turno convencional y el servidor de sorpresa valida y avanza el turno en la misma transacción. Presentador conserva el control del reto y la puntuación.

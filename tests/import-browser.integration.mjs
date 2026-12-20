@@ -10,10 +10,11 @@ const sequences = process.argv.includes("--sequences");
 const turns = surprise && process.argv.includes("--turns");
 const catalogue = surprise && process.argv.includes("--catalogue");
 const standard = catalogue || (surprise && process.argv.includes("--standard"));
+const secretCode = surprise && !standard && process.argv.includes("--secret-code");
 const standardRounds = [2,3,4,7,11,12,13,16,21,22,23,24,25,26,27,35,36,8,14,18,9,30];
 const turnRounds = [15,31,28,29,32,33,34];
 const surpriseRounds = [1,6,17,37,20,19,...(sequences ? [10,5] : []),
-  ...(standard ? standardRounds : []),...(catalogue || turns ? turnRounds : [])];
+  ...(standard ? standardRounds : secretCode ? [36] : []),...(catalogue || turns ? turnRounds : [])];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await (await fetch(debug + "/json/version")).json();
 async function connect(url) {
@@ -264,7 +265,7 @@ try {
     console.log("QR de la TV decodificado a partir de sus píxeles");
   }
   assert.equal(qrUrl,origin+hostLink.replace("/host","/join"));
-  const sameStudioIdentity = surprise && !turns;
+  const sameStudioIdentity = surprise && !turns && !standard && !secretCode;
   const mobile = await tab(sameStudioIdentity ? studioContext : await context(),qrUrl.slice(origin.length),true);
   await mobile.wait("document.querySelector('input[placeholder=\"000000\"]')?.value.length===6","código leído del enlace QR");
   await mobile.input('input[placeholder="Ej. Pablo"]',"Capitana QA");
@@ -567,13 +568,36 @@ try {
   }
   const review = "[...document.querySelectorAll('section')].find(el=>el.querySelector('h2')?.textContent==='Respuestas recibidas')";
   const baseScore = (standard ? 38 : 6)+(sequences ? 4 : 0);
+  async function checkSecretCode() {
+    await activate("El código secreto");
+    await mobile.wait("[...document.images].some(img=>img.src.startsWith('blob:')&&img.naturalWidth>0)");
+    await mobile.input("form input", "0199");
+    await mobile.click("Probar código");
+    await mobile.contains("1 de 5 intentos enviados");
+    const greenDigits = "[...document.querySelectorAll('[aria-label=\"Cifras comprobadas\"] [data-correct=true] strong')]";
+    await mobile.wait(greenDigits + ".map(digit=>digit.textContent).join('')==='01'", "primeras cifras acertadas en verde");
+    await mobile.input("form input", "9993");
+    await mobile.click("Probar código");
+    await mobile.contains("2 de 5 intentos enviados");
+    await mobile.call("Page.reload");
+    await mobile.wait(greenDigits + ".map(digit=>digit.textContent).join('')==='013'", "aciertos acumulados tras recargar");
+    await secondMobile.input("form input","0123");
+    await secondMobile.click("Probar código");
+    await secondMobile.contains("1 de 5 intentos enviados");
+    assert.equal(await host.run("document.body.innerText.includes('0123')"),false);
+    await host.call("Page.reload");
+    await host.contains("El código secreto");
+    assert.equal(await host.run("document.body.innerText.includes('0123')"),false);
+    await host.click("Respuestas",roundCard(activeRound));
+    await host.click("Solución",roundCard(activeRound));
+    await tv.wait("Boolean(document.querySelector('[aria-label=\"Código 0123\"]'))","código revelado con cero inicial");
+    await host.click("Aplicar puntuación");
+    await host.contains("Puntos aplicados");
+    console.log("El código secreto conserva las cifras verdes al reintentar y recargar");
+  }
+  if (secretCode) await checkSecretCode();
   if (standard) {
     async function award(label) { await host.click(label,review); await host.contains("REVISADA"); }
-    async function advanced(value, selector = "form input", label = "Enviar respuesta") {
-      await mobile.input(selector,value);
-      await mobile.click(label);
-      await mobile.wait("document.querySelector('form button[type=submit]')?.disabled || document.body.innerText.includes('intentos enviados')");
-    }
     await activate("Tiene los ojos de la madre");
     await tv.wait("[...document.images].some(img=>img.src.startsWith('blob:')&&img.naturalWidth>0)","imagen inicial de infancia");
     await textAnswer("Nombre 2");
@@ -672,22 +696,7 @@ try {
     await host.click("Aplicar puntuación");
     await host.contains("Puntos aplicados");
 
-    await activate("El código secreto");
-    await mobile.wait("[...document.images].some(img=>img.src.startsWith('blob:')&&img.naturalWidth>0)");
-    await advanced("1111","form input","Probar código");
-    await mobile.contains("1 de 5 intentos enviados");
-    await secondMobile.input("form input","0123");
-    await secondMobile.click("Probar código");
-    await secondMobile.contains("1 de 5 intentos enviados");
-    assert.equal(await host.run("document.body.innerText.includes('0123')"),false);
-    await host.call("Page.reload");
-    await host.contains("El código secreto");
-    assert.equal(await host.run("document.body.innerText.includes('0123')"),false);
-    await host.click("Respuestas",roundCard(activeRound));
-    await host.click("Solución",roundCard(activeRound));
-    await tv.wait("Boolean(document.querySelector('[aria-label=\"Código 0123\"]'))","código revelado con cero inicial");
-    await host.click("Aplicar puntuación");
-    await host.contains("Puntos aplicados");
+    await checkSecretCode();
     await activate("¿Qué pasará?");
     const whatNext = Object.fromEntries(testAssets(8));
     await plays("video");
