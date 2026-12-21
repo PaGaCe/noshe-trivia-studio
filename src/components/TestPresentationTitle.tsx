@@ -27,8 +27,11 @@ import { OrbitingTitleWords } from "@/components/OrbitingTitleWords";
 import { ChainReactionTitle } from "@/components/ChainReactionTitle";
 import { ThemedTitleScene } from "@/components/ThemedTitleScene";
 import { getPresentationScene, type PresentationScene } from "@/lib/presentation-scenes";
+import { readableAccent } from "@/lib/contest-look";
 import { PRESENTATION_FONTS } from "@/lib/domain";
 import type { PresentationSettings } from "@/lib/domain";
+
+const TELEPHONE_TITLE_BACKGROUND = "#F6EEDC";
 
 type TestPresentationTitleProps = {
   title: string;
@@ -170,6 +173,7 @@ export function TestPresentationTitle({
   const theme = getTheme(mechanicTitle || title, type);
   const ThemeIcon = theme.icon;
   const scene = hero ? getPresentationScene(title, mechanicId, selectedScene) : null;
+  const telephone = scene === "telephone";
   const motherEyes = scene === "eyes";
   const chainTitle = scene === "chain" && (animation === "tematica" || animation === "ninguna");
   const themedScene = scene && !["eyes", "curtain", "chain"].includes(scene) && (animation === "tematica" || animation === "ninguna");
@@ -214,7 +218,14 @@ export function TestPresentationTitle({
           {theme.first}
         </span>
       )}
-      <Heading style={{ fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family, color: titleColor || undefined }} className={`relative z-10 m-0 font-black leading-tight ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}>
+      <Heading
+        style={{
+          fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family,
+          color: telephone ? readableAccent(titleColor || "#173F32", TELEPHONE_TITLE_BACKGROUND) : titleColor || undefined,
+          backgroundColor: telephone ? TELEPHONE_TITLE_BACKGROUND : undefined,
+        }}
+        className={`relative z-10 m-0 font-black leading-tight ${telephone ? "noshe-telephone-title" : ""} ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}
+      >
         <span className="sr-only">{title}</span>
         <span aria-hidden="true" className="block" style={{ fontSize: `${fontSize * (motherEyes ? 1.15 : 1)}%` }}>
           {chainTitle ? <ChainReactionTitle title={title} animate={animate} accentColor={accentColor} /> : themedScene ? <ThemedTitleScene title={title} scene={scene} animate={animate} accentColor={accentColor} /> : eyesWord ? <>{title.slice(0, eyesWord.index)}<span className="whitespace-nowrap">{blinkingEye("first")}{eyesWord[0][1]}{blinkingEye("second")}{eyesWord[0][3]}</span>{title.slice(eyesWord.index + eyesWord[0].length)}</> : motherEyes ? <>{title}<span className="ml-[.2em] whitespace-nowrap">{blinkingEye("first")}{blinkingEye("second")}</span></> : animation === "intercambio" && animate ? <OrbitingTitleWords key={`${title}-${font}-${fontSize}`} title={title} cueOnSwap={scene === "ordering"} /> : title}

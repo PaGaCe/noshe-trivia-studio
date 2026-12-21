@@ -381,6 +381,23 @@ try {
     await tv.call("Page.bringToFront");
     await tv.wait("Boolean(document.querySelector('[data-scene=telephone] img'))", "mascota de la presentación");
     await tv.wait("Boolean(document.querySelector('audio[src$=\"telephone.mp3\"]'))", "melodía de la presentación");
+    const readableTitle = String.raw`(() => {
+      const title = document.querySelector("h1.noshe-telephone-title");
+      if (!title) return false;
+      const { color, backgroundColor } = getComputedStyle(title);
+      const luminance = value => value.match(/\d+/g).slice(0, 3).map(Number)
+        .map(channel => channel / 255)
+        .map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+        .reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
+      const [dark, light] = [luminance(color), luminance(backgroundColor)].sort((a, b) => a - b);
+      const { left, right } = title.getBoundingClientRect();
+      return backgroundColor === "rgb(246, 238, 220)" && (light + .05) / (dark + .05) >= 4.5
+        && left >= 0 && right <= innerWidth && title.scrollWidth <= title.clientWidth;
+    })()`;
+    await tv.wait(readableTitle, "título con contraste en TV");
+    await tv.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    try { await tv.wait("innerWidth === 390 && " + readableTitle, "título legible en una pantalla estrecha"); }
+    finally { await tv.call("Emulation.clearDeviceMetricsOverride"); }
   }
   async function activate(title) {
     if (surprise) {

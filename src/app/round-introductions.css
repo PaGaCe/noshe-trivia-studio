@@ -310,6 +310,20 @@
 }
 
 /* Teléfono roto dibujado */
+.noshe-telephone-title {
+  max-inline-size: min(100%, 16ch);
+  padding: .23em .36em .29em;
+  border: clamp(2px, .035em, 4px) solid #173f32;
+  border-radius: .24em;
+  box-shadow: 0 .11em 0 #e8be50, 0 .18em .32em #102a2370;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.noshe-telephone-title .noshe-scene { padding: 0; }
+
+.noshe-telephone-title .noshe-scene__word { min-inline-size: 0; }
+
 .noshe-intro-scenery[data-scene="telephone"] {
   background: radial-gradient(ellipse at 42% 60%, #f9db7666, transparent 70%);
 }

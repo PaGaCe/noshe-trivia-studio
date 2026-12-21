@@ -12,6 +12,8 @@ La ficha 38 usa `drawing_telephone`. Studio guarda una consigna breve y propone 
 
 La introducción usa la escena `telephone`, la mascota de `telefono-roto.webp` y dos composiciones originales, una de entrada y un bucle para los turnos de TV. Pasaron 16 comprobaciones unitarias y 16 de integración y reglas. Chrome recorrió una cadena convencional con tres móviles y comprobó la introducción, los recursos de audio, la entrega de dibujos e interpretaciones y la revelación en la TV.
 
+El título de la escena usa un fondo crema opaco y elige una tinta que contraste con él. `TestPresentationTitle.tsx` comparte el tratamiento en TV y la vista previa de Studio. `round-introductions.css` adapta el ancho del rótulo a la pantalla. Pasaron lint y compilación. Chrome confirmó un contraste de al menos 4,5:1 y la ausencia de recortes en formato de escritorio y a 390 px.
+
 ### Turnos, respuestas y cierre de la sesión · 21 de diciembre de 2026
 
 La TV y los móviles muestran el resultado final, incluidos los empates. La revisión del Host está dentro de la prueba activa. En sorpresa se mantiene el contador de entregas hasta cerrar la recepción. La lista muestra los totales de palabras válidas distintas por equipo y, al igual que Alto el lápiz, permite continuar desde Respuestas.
