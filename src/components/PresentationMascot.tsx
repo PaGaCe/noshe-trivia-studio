@@ -28,7 +28,7 @@ import news from "../../public/images/presentaciones/mascotas/fake-news.webp";
 import intruder from "../../public/images/presentaciones/mascotas/among-us.webp";
 import riddle from "../../public/images/presentaciones/mascotas/adivina-adivinanza.webp";
 import school from "../../public/images/presentaciones/mascotas/la-vuelta-al-cole.webp";
-import telephone from "../../public/images/presentaciones/mascotas/telefono-roto.webp";
+import telephone from "../../public/images/presentaciones/mascotas/telefono-roto-v2.webp";
 import drawing from "../../public/images/presentaciones/mascotas/a-lo-picasso.webp";
 import mime from "../../public/images/presentaciones/mascotas/cine-para-sordos.webp";
 import silhouette from "../../public/images/presentaciones/mascotas/yo-a-ti-te-conozco.webp";

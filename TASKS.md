@@ -6,6 +6,7 @@ Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por áre
 
 - [x] Añadir la prueba a Studio, importación, Presentador, TV y móviles. Seleccionar turnos, alternar dibujo y palabra y revelar la cadena.
 - [x] Crear la presentación, la mascota y la música original. Mejorar el contraste del título en TV y en la vista previa.
+- [x] Adaptar la mascota al estilo de recortes de papel de la colección.
 - [ ] Ensayar con participantes y pantallas físicas durante una sesión.
 
 ## Juego presencial · 21 de diciembre de 2026
