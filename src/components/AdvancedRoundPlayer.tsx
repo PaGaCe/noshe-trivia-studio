@@ -90,6 +90,7 @@ export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind,
     } finally { setBusy(false); }
   }
 
+  if (auction && state.auction && mode === "team" && !captain) return <p className="mt-4 font-bold">El anfitrión de tu equipo envía la puja o se retira desde su móvil.</p>;
   if (auction && state.auction) return (
     <AuctionTurnPlayer key={state.auction.turnId} sessionId={sessionId} testId={testId}
       state={state} ownerId={responseId} content={content} oral={oral} surprise={surprise} />

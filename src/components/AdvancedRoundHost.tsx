@@ -276,8 +276,8 @@ export function AdvancedRoundHost({ onConfirmResults, onCommand, sessionId, test
             {winningBid && <p>Puja vigente: <strong>{winningBid.name} · {winningBid.bid}</strong></p>}
             {state.auction?.lastWithdrawal && <p>{state.auction.lastWithdrawal} se retira.</p>}
             <p className="font-black">Turno de {auctionContestant.name}</p>
-            <AuctionMoveForm key={auctionTurnId} minimum={(winningBid?.bid ?? 0) + 1} busy={busy}
-              onMove={(value) => void processAuctionMove(auctionTurnId, value)} />
+            {mode === "oral" ? <AuctionMoveForm key={auctionTurnId} minimum={(winningBid?.bid ?? 0) + 1} busy={busy}
+              onMove={(value) => void processAuctionMove(auctionTurnId, value)} /> : <p>Esperando la decisión desde el móvil.</p>}
             {mode !== "oral" && <p className="text-xs">Puedes registrar la decisión aquí o esperar a que llegue del móvil.</p>}
           </div>
         )}

@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { Eraser, Maximize, Minimize, Pencil } from "lucide-react";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { PerformanceMove } from "./PerformanceMove";
 import { db } from "@/lib/firebase";
 import { readTimestampMillis } from "@/lib/domain";
 import { readTabooCard, type PerformanceTurn } from "@/lib/rounds";
@@ -188,15 +189,16 @@ function DrawingWorkspace({ sessionId, turn, prompt }: { sessionId: string; turn
   );
 }
 
-export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo, oral }: { sessionId: string; turn: PerformanceTurn; userId: string; drawing: boolean; taboo?: boolean; oral: boolean }) {
+export function PerformancePlayer({ sessionId, turn, userId, teamId, drawing, taboo, oral }: { teamId: string | null; sessionId: string; turn: PerformanceTurn; userId: string; drawing: boolean; taboo?: boolean; oral: boolean }) {
   const [prompt, setPrompt] = useState("");
   const [failed, setFailed] = useState(false);
   const seconds = useRemaining(turn.endsAt);
   const performer = turn.performerUid === userId;
+  const judge = Boolean(taboo && teamId && teamId !== turn.teamId);
   const stillPlaying = seconds > 0;
   const card = taboo && prompt ? readTabooCard(prompt) : null;
   useEffect(() => {
-    if (!performer || !stillPlaying) return;
+    if ((!performer && !judge) || !stillPlaying) return;
     return onSnapshot(doc(db, "sessions", sessionId, "performancePrompts", turn.id), {includeMetadataChanges:true}, (snapshot) => {
       const text = snapshot.data()?.text;
       if (snapshot.metadata.fromCache) return;
@@ -205,7 +207,7 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo, ora
       setPrompt("");
       setFailed(true);
     });
-  }, [sessionId, turn.id, performer, stillPlaying]);
+  }, [sessionId, turn.id, performer, judge, stillPlaying]);
   if (performer && stillPlaying && drawing && prompt) {
     return (
       <div className="mt-4 rounded-2xl bg-white/70 p-2 text-[#173F32]">
@@ -217,16 +219,17 @@ export function PerformancePlayer({ sessionId, turn, userId, drawing, taboo, ora
     <div className="mt-4 space-y-3 rounded-2xl bg-white/70 p-4 text-[#173F32]">
       <p className="font-black">Turno de {turn.teamName}</p>
       <TurnCountdown endsAt={turn.endsAt} />
-      {!stillPlaying ? <p>Se acabó el turno.</p> : performer ? (
+      {!stillPlaying ? <p>Se acabó el turno.</p> : performer || judge ? (
         <>
           {card ? (
             <div className="rounded-2xl bg-[#F6EEDC] p-4 text-[#173F32]">
-              <p className="text-sm font-bold">Describe esta palabra</p>
+              <p className="text-sm font-bold">{judge ? "Palabra del equipo rival" : "Describe esta palabra"}</p>
               <p className="mt-1 text-2xl font-black">{card.word}</p>
               <p className="mt-3 text-sm font-bold">Palabras prohibidas</p>
               <ul className="mt-1 flex flex-wrap gap-2">{card.forbidden.map((word) => <li key={word} className="rounded-full bg-[#FBE5DF] px-2 py-1 font-black">{word}</li>)}</ul>
             </div>
           ) : <p className="font-black">{drawing ? "Dibuja" : taboo ? "Describe" : "Representa con mímica"}: {prompt || (failed ? "No se pudo cargar la consigna." : "Cargando…")}</p>}
+          {!drawing && prompt && <PerformanceMove sessionId={sessionId} turnId={turn.id} action={judge ? "invalid" : "skip"} />}
         </>
       ) : <p>{turn.performerName} {drawing ? "dibuja en la pantalla" : taboo ? "explica una palabra" : "hace la mímica"}. {oral ? "Su equipo responde en voz alta." : "Su equipo puede responder desde el móvil."}</p>}
     </div>

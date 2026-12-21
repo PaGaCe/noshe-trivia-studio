@@ -33,7 +33,7 @@ import { getContestTestProgress, readContestTestProgress, shouldShowIntermission
 import { readResponseProgress, responseProgressScope } from "@/lib/response-progress";
 import {
   isPerformanceRound, performancePromptError, roundDuration, roundParticipation, parseRoundDuration,
-  evaluatePasitoClue, pasitoClueKey, rankTopTen, readExactNumber, readPasitoRoster, readPasitoWinners, readPerformanceRound, readPrompts, readTopTen, readTopTenResults,
+  cardsPerTeam, normalizeRoundAnswer, evaluatePasitoClue, pasitoClueKey, rankTopTen, readExactNumber, readPasitoRoster, readPasitoWinners, readPerformanceRound, readPrompts, readTopTen, readTopTenResults,
   roundContentError, type PasitoWinner, type PerformanceRound, type TopTenResult,
 } from "@/lib/rounds";
 import { LaUnionBoard } from "@/components/LaUnionBoard";
@@ -133,7 +133,7 @@ type HostTeam = {
   captainName: string;
 };
 type HostParticipant = { id: string; displayName: string; teamId: string | null; connected: boolean };
-type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; reviewed: boolean; submittedAt: number; correctLetters: CinemaLetter[]; clueIndex: number; pasitoPass: boolean; pasitoClueId: string };
+type HostAnswer = { id: string; testId: string; value: string; authUid: string; teamId: string | null; valid: boolean; reviewed: boolean; submittedAt: number; correctLetters: CinemaLetter[]; clueIndex: number; pasitoPass: boolean; pasitoClueId: string };
 
 async function fetchTopTenResults(sessionRef: DocumentReference, testId: string, solution: string, individual: boolean, points: number) {
   const [roster, responses] = await Promise.all([
@@ -539,6 +539,7 @@ export default function HostPage() {
             testId: answer.data().testId || "",
             authUid: answer.data().authUid || "",
             teamId: answer.data().teamId || null,
+            valid: answer.data().valid === true,
             reviewed: answer.data().reviewed === true,
             submittedAt: answer.data().submittedAt?.toMillis?.() || 0,
             correctLetters: readCinemaCorrectLetters(answer.data().correctLetters),
@@ -967,8 +968,8 @@ export default function HostPage() {
         } : {}),
         ...(performanceTest && phase === "answers" && storedPerformance ? { performance: storedPerformance } : {}),
         ...(performanceTest && phase === "solution" && performance ? {
-          performance: { teamIds: performance.teamIds, completed: performance.completed, turn: null },
-          solution: readPrompts(test.content).slice(0, performance.teamIds.length).map((prompt) => test.mechanicId === "taboo" ? prompt.split("|")[0].trim() : prompt).join("\n"),
+          performance: { ...performance, turn: null },
+          solution: readPrompts(test.content).slice(0, performance.teamIds.length * cardsPerTeam(test.mechanicId, readPrompts(test.content).length, performance.teamIds.length)).map((prompt) => test.mechanicId === "taboo" ? prompt.split("|")[0].trim() : prompt).join("\n"),
         } : {}),
       },
       ...(phase === "test" && !resume && isOrderingTest(test.mechanicTitle, test.mechanicId)
@@ -1689,6 +1690,15 @@ export default function HostPage() {
     }
   }
 
+  async function reviewListWord(answer: HostAnswer, valid: boolean) {
+    if (surprise) { await control("listWord", { answerId: answer.id, valid }); return; }
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, "sessions", sessionId, "answers", answer.id), { reviewed: true, valid });
+    } catch { setError("No se pudo revisar la palabra."); }
+    finally { setBusy(false); }
+  }
+
   async function reviewAnswer(answer: HostAnswer, award: number | "cinema") {
     if (surprise) { await control("review",{answerId:answer.id,points:award}); return; }
     if (isPilotActive) {
@@ -1757,6 +1767,236 @@ export default function HostPage() {
       setError("No se pudo iniciar sesión con Google.");
     }
   }
+
+  const listReview = activePhase === "answers" && Boolean(activeTest && isLaListaTest(activeTest.mechanicTitle));
+  const manualReview = listReview || (activePhase === "answers" && Boolean(activeTest && isAltoElLapizTest(activeTest.mechanicTitle)));
+  const answerPanel = (
+            <section hidden={topTenActive && activePhase !== "test"} className="rounded-3xl bg-white/80 p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-black">{isPilotActive ? "Respuestas de la pregunta piloto" : "Respuestas recibidas"}</h2>
+                  <p className="mt-1 text-xs text-[#536859]">
+                  {isPilotActive
+                    ? "Respuestas de práctica; no se asignan puntos."
+                    : activeTest && isCinemaTest(activeTest.mechanicTitle)
+                      ? "Marca los títulos acertados de A a G y confirma la puntuación."
+                    : activeTest && isMilOjosTest(activeTest.mechanicTitle)
+                      ? "Revisa las dos respuestas y asigna 0, 1 o 2 puntos según los aciertos."
+                      : activeTest && isGeoGuessrTest(activeTest.mechanicTitle)
+                        ? "Revisa la respuesta: calle correcta = 3 puntos, barrio correcto = 2."
+                      : activeTest && isUnoArribaUnoAbajoTest(activeTest.mechanicTitle)
+                        ? "Acepta el resultado exacto, uno por encima o uno por debajo."
+                        : activeTest && isElPrecioJustoTest(activeTest.mechanicTitle)
+                          ? "Ganan la cifra más alta que no supere el total; los empates comparten la victoria."
+                      : activeTest && isAltoElLapizTest(activeTest.mechanicTitle)
+                        ? "Comprueba la validez y si la respuesta se repite; los puntos de cada concursante se suman a su equipo."
+                        : activeTest && isLaListaTest(activeTest.mechanicTitle)
+                          ? "Revisa las palabras añadidas y asigna puntos manualmente al equipo."
+                          : coordinatedPasito ? "Respuestas recibidas por pista. Puntúan todos los aciertos de la pista que cierra la prueba."
+                      : <>Revisa las respuestas y asigna puntos al equipo. Valor de esta prueba: {activeTest?.points ?? 1}{" "}{(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.</>}
+                  </p>
+                </div>
+                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#6F5A20]">{surprise && activePhase === "test" ? progress.count + (progress.count === 1 ? " recibida" : " recibidas") + " · privadas hasta el cierre" : shownAnswers.length + " respuestas"}</span>
+              </div>
+              <div className="mt-4 space-y-3">
+                {listReview && <div className="flex flex-wrap gap-3">{teams.map(team => (
+                  <span key={team.id} className="rounded-lg bg-[#DCE9DF] px-3 py-2 text-sm font-bold">
+                    {team.name} · {new Set(activeAnswers.filter(answer => answer.teamId === team.id && answer.valid).map(answer => normalizeRoundAnswer(answer.value))).size} válidas
+                  </span>
+                ))}</div>}
+                {shownAnswers.map((answer) => {
+                  const cinemaResponse = activeTest && isCinemaTest(activeTest.mechanicTitle) ? readCinemaResponse(answer.value) : {};
+                  const cinemaReview = Object.keys(cinemaResponse).length > 0;
+                  const isAltoResponse =
+                    activeTest !== undefined &&
+                    isAltoElLapizTest(activeTest.mechanicTitle);
+                  const isPasitoResponse =
+                    activeTest !== undefined &&
+                    isPasitoAPasitoTest(activeTest.mechanicTitle);
+                  const isGeoGuessrResponse =
+                    activeTest !== undefined &&
+                    isGeoGuessrTest(activeTest.mechanicTitle);
+                  const isCloseNumberResponse =
+                    activeTest !== undefined &&
+                    isUnoArribaUnoAbajoTest(activeTest.mechanicTitle);
+                  const isPriceResponse =
+                    activeTest !== undefined &&
+                    isElPrecioJustoTest(activeTest.mechanicTitle);
+                  const exactChoice = activeTest?.mechanicId === "number" || activeTest?.mechanicId === "multiple_choice";
+                  const exactMatch = activeTest?.mechanicId === "number"
+                    ? readExactNumber(answer.value) !== null && readExactNumber(answer.value) === readExactNumber(activeTest.solution)
+                    : answer.value === activeTest?.solution;
+                  const silhouettePoints = answer.clueIndex === 0 ? 2 : 1;
+                  const isPriceWinner =
+                    isPriceResponse &&
+                    answer.teamId !== null &&
+                    priceWinnerTeamIds.includes(surprise ? answer.id : answer.teamId);
+                  const closeNumberIsAccepted =
+                    isCloseNumberResponse &&
+                    activeTest !== undefined &&
+                    isNumericAnswerWithinOne(answer.value, activeTest.solution);
+                  const normalizedResponse = normalizeAltoElLapizAnswer(
+                    answer.value,
+                  );
+                  const isRepeatedAltoResponse =
+                    isAltoResponse &&
+                    activeAnswers.some(
+                      (other) =>
+                        other.id !== answer.id &&
+                        normalizeAltoElLapizAnswer(other.value) ===
+                          normalizedResponse,
+                    );
+                  const answerPointOptions = silhouetteActive ? [0, silhouettePoints]
+                    : surprise && activeTest?.mechanicTitle === "La palabreja" ? [0,1,activeTest.points]
+                    : surprise && activeTest && isMilOjosTest(activeTest.mechanicTitle) ? [0,1,2]
+                    : surprise && activeTest && isWhatNextTest(activeTest.mechanicTitle)
+                      ? answer.value === activeTest.solution ? [0,activeTest.points] : [0]
+                    : exactChoice ? (exactMatch ? [0, activeTest?.points ?? 1] : [0])
+                    : isGeoGuessrResponse
+                    ? [0, 2, 3]
+                    : isPriceResponse
+                      ? isPriceWinner
+                        ? [0, activeTest?.points ?? 1]
+                        : [0]
+                    : isCloseNumberResponse
+                      ? closeNumberIsAccepted
+                        ? [0, numericCloseAnswerPoints(answer.value, activeTest?.solution ?? "", activeTest?.points ?? 1, activeTest?.numericScoringVersion)]
+                        : [0]
+                    : isPasitoResponse
+                    ? [0, pasitoPoints]
+                    : isAltoResponse
+                      ? [0, isRepeatedAltoResponse ? 1 : 2]
+                      : surprise && activeTest ? [0, activeTest.points] : reviewPointOptions;
+                  return (
+                  <div key={answer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
+                    <div className="min-w-0 flex-1">
+                      {cinemaReview ? (
+                        <ul className="grid gap-2 text-sm sm:grid-cols-2">
+                          {activeTest?.cinemaItems.map(({ letter, movieTitle }) => (
+                            <li key={letter} className="min-w-0">
+                              <button type="button" aria-pressed={answer.correctLetters.includes(letter)} disabled={busy || answer.reviewed || (surprise && activePhase !== "solution")}
+                                onClick={() => void toggleCinemaLetter(answer, letter)}
+                                className={`w-full rounded-xl px-3 py-2 text-left wrap-anywhere ${answer.correctLetters.includes(letter) ? "bg-[#173F32] text-white" : "bg-[#DCE9DF]"}`}>
+                                <span className="block font-black">{letter} · {cinemaResponse[letter] || "—"}</span>
+                                <span className="block text-xs">Solución · {movieTitle}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : activeTest && isMilOjosTest(activeTest.mechanicTitle) ? (
+                        <div className="space-y-1 text-sm font-bold">
+                          <p>Pregunta 1: {readMilOjosResponse(answer.value).first || "—"}</p>
+                          <p>Pregunta 2: {readMilOjosResponse(answer.value).second || "—"}</p>
+                        </div>
+                      ) : activeTest && isLaUnionTest(activeTest.mechanicTitle, activeTest.mechanicId) ? (
+                        <div className="grid grid-cols-5 gap-1 text-center text-xs font-black">
+                          {Object.entries(readLaUnionPairs(answer.value)).map(
+                            ([letter, number]) => (
+                              <span key={letter} className="rounded-lg bg-[#DCE9DF] p-2">
+                                {letter} → {number || "—"}
+                              </span>
+                            ),
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-sm font-bold">{activeConnectionBoard.length ? formatConnectionAnswer(activeConnectionBoard, answer.value) : answer.value}</p>
+                      )}
+                      <p className="mt-1 text-[10px] uppercase tracking-wider text-[#536859]">
+                        {isAltoResponse
+                          ? `${participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"} · ${answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Sin equipo"}`
+                          : activeMode === "individual" ? participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"
+                            : answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Individual"}
+                        {coordinatedPasito ? ` · Pista ${answer.clueIndex + 1}` : answer.reviewed ? " · Revisada" : " · Pendiente"}
+                        {pasitoWinners.some(({ answerId }) => answerId === answer.id) && " · Acierto"}
+                      </p>
+                      {isAltoResponse && (
+                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
+                          {isRepeatedAltoResponse
+                            ? "Respuesta repetida: si es válida, vale 1 punto."
+                            : "Respuesta única: si es válida, vale 2 puntos."}
+                        </p>
+                      )}
+                      {isCloseNumberResponse && (
+                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
+                          {closeNumberIsAccepted
+                            ? "Dentro del margen aceptado (resultado ±1)."
+                            : "Fuera del margen aceptado; compara con el resultado exacto."}
+                        </p>
+                      )}
+                      {silhouetteActive && <p className="mt-2 text-xs font-bold text-[#6F5A20]">Pista {answer.clueIndex + 1} · {silhouettePoints} {silhouettePoints === 1 ? "punto" : "puntos"} si acierta.</p>}
+                      {isPriceResponse && (
+                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
+                          {Number.isFinite(Number(answer.value)) &&
+                          Number(answer.value) >= 0 &&
+                          (priceTotal === null || Number(answer.value) <= priceTotal)
+                            ? isPriceWinner
+                              ? "Ganador: mejor precio sin pasarse."
+                              : "Respuesta válida, pero hay una cifra más alta sin pasarse."
+                            : "Se pasó del precio o no indicó una cifra válida."}
+                        </p>
+                      )}
+                    </div>
+                    {cinemaReview && !answer.reviewed && (!surprise || activePhase === "solution") && (
+                      <button type="button" onClick={() => void reviewAnswer(answer, "cinema")} disabled={busy}
+                        className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                        Confirmar · {cinemaAwardedPoints(answer.correctLetters.length)} puntos
+                      </button>
+                    )}
+                    {listReview && !answer.reviewed && (
+                      <div className="flex gap-2">
+                        <button type="button" disabled={busy} onClick={() => void reviewListWord(answer, true)}>Válida</button>
+                        <button type="button" disabled={busy} onClick={() => void reviewListWord(answer, false)}>No válida</button>
+                      </div>
+                    )}
+                    {(!activeTest || !isLaListaTest(activeTest.mechanicTitle)) &&
+                      (!surprise || activePhase === "solution" || manualReview) && !cinemaReview && !isPilotActive && !topTenActive && !coordinatedPasito &&
+                      !isAdvancedRound(activeTest?.mechanicId) && !answer.reviewed && (
+                      <div className="flex gap-2">
+                        {answerPointOptions.map((points) => (
+                          <button key={points} onClick={() => points > 0 && silhouetteActive && !surprise ? awardSilhouette(answer, points) : isPasitoResponse && points > 0 ? awardPasitoAnswer(answer) : reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
+                            {isAltoResponse
+                              ? points === 0
+                                ? "No válida · 0"
+                                : isRepeatedAltoResponse
+                                  ? "Válida · 1"
+                                  : "Válida · 2"
+                              : isPasitoResponse
+                                ? points === 0
+                                  ? "Incorrecta · 0"
+                                  : `Acierto · +${points} y terminar`
+                                : isGeoGuessrResponse
+                                  ? points === 0
+                                    ? "Incorrecta · 0"
+                                    : points === 2
+                                      ? "Barrio · +2"
+                                      : "Calle · +3"
+                                : isCloseNumberResponse
+                                  ? points === 0
+                                    ? "No válida · 0"
+                                    : `Válida · +${points}`
+                                : isPriceResponse
+                                  ? points === 0
+                                    ? "No gana · 0"
+                                    : `Ganador · +${points}`
+                              : points === 0 ? "No" : `+${points}`}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  );
+                })}
+                {surprise && activeTest && isLaListaTest(activeTest.mechanicTitle) && (activePhase === "solution" || listReview) && (
+                  <button type="button" disabled={busy || listScored || activeAnswers.some(answer=>!answer.reviewed)}
+                    className="rounded-lg bg-[#E8BE50] px-3 py-2 text-sm font-bold"
+                    onClick={() => void control("listAward")}>
+                    {listScored ? "Puntuación de La lista aplicada" : "Aplicar puntuación de La lista"}
+                  </button>
+                )}
+                {shownAnswers.length === 0 && !(surprise && activePhase === "test") && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay respuestas para esta prueba.</p>}
+              </div>
+            </section>
+  );
 
   return (
     <main className="min-h-screen bg-[#F6EEDC] px-5 py-8 text-[#173F32] md:px-10">
@@ -1854,6 +2094,7 @@ export default function HostPage() {
                   <button
                     onClick={() => updateSession({
                       status: "finished",
+                      showJoinQr: false,
                       openingScreen: "lobby",
                       activeTestId: null,
                       activePhase: null,
@@ -1891,7 +2132,7 @@ export default function HostPage() {
                         {team.captainName && <p className="mt-1 text-xs text-[#536859]">Anfitrión: {team.captainName}</p>}
                         <p className="mt-1 text-2xl font-black text-[#9B4E3D]">{team.score} <span className="text-xs text-[#536859]">puntos</span></p>
                       </div>
-                      {!isPilotActive && sessionStatus !== "finished" && (!surprise || activePhase === "solution") && <div className="flex flex-wrap gap-2">
+                      {!isPilotActive && sessionStatus !== "finished" && (!surprise || activePhase === "solution" || manualReview) && <div className="flex flex-wrap gap-2">
                         {quickScoreOptions.map((points) => (
                           <div key={points} className="inline-flex overflow-hidden rounded-lg border border-[#173F32]/15">
                             <button type="button" aria-label={`Restar ${points} a ${team.name}`} onClick={() => void assignPoints(team.id, -points)} disabled={busy} className="bg-white px-2.5 py-2 text-xs font-black text-[#9B4E3D] hover:bg-[#FBE5DF] disabled:opacity-40">
@@ -2009,6 +2250,7 @@ export default function HostPage() {
                   </div>
                 </div>
               )}
+              {isPilotActive && answerPanel}
               {pilotCompleted && !isPilotActive && (
                 <p className="mt-3 rounded-xl bg-[#DCE9DF] p-3 text-xs font-bold text-[#37664B]">
                   Pregunta piloto completada. Ya puedes activar las pruebas.
@@ -2037,7 +2279,7 @@ export default function HostPage() {
                       </div>
                       <button
                         onClick={() => void activateTest(test)}
-                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || (surprise ? activePhase !== "solution" || index !== activeTestProgress?.number : !canActivateTest(test)) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || ((isAdvancedRound(test.mechanicId) || coordinatedPasito) && activePhase !== "introduction")))}
+                        disabled={busy || sessionStatus === "finished" || Boolean(intermissionNextTestId) || !pilotCompleted || (surprise ? (activePhase !== "solution" && !manualReview) || index !== activeTestProgress?.number : !canActivateTest(test)) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || ((isAdvancedRound(test.mechanicId) || coordinatedPasito) && activePhase !== "introduction")))}
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
                         {!pilotCompleted ? "Tras la piloto" : "Activar"}
@@ -2101,13 +2343,11 @@ export default function HostPage() {
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
                         {isPerformanceRound(test.mechanicId) && !performance && (
                           <p className={`mb-2 text-xs font-bold ${performanceSetupError ? "text-[#9B4E3D]" : "text-[#536859]"}`}>
-                            {performanceSetupError || (teams.length === 1
-                              ? "Se usará la primera consigna para el único equipo."
-                              : `Se usarán las primeras ${teams.length} consignas, una por equipo.`)}
+                            {performanceSetupError || (test.mechanicId === "drawing" ? "Una consigna por equipo." : "Hasta tres tarjetas por equipo, con un solo reloj para todo el turno.")}
                           </p>
                         )}
                         <div className="flex flex-wrap gap-2">
-                        {(["introduction", "test", "answers", "solution"] as const).map((phase) => (
+                        {(["introduction", "test", "answers", "solution"] as const).filter(phase => phase !== "solution" || !(isLaListaTest(test.mechanicTitle) || isAltoElLapizTest(test.mechanicTitle))).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
@@ -2150,7 +2390,7 @@ export default function HostPage() {
                             mode={activeMode} participants={participants} changePhase={changePhase} potatoRulesVersion={test.potatoRulesVersion} />
                         )}
                         {isPerformanceRound(test.mechanicId) && activePhase === "test" && performance && (
-                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} prompts={readPrompts(test.content).slice(0, performance.teamIds.length)} teams={teams} participants={participants} taboo={!surprise && test.mechanicId === "taboo"} command={surprise ? control : undefined}
+                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} kind={test.mechanicId} prompts={readPrompts(test.content)} teams={teams} participants={participants} taboo={!surprise && test.mechanicId === "taboo"} command={surprise ? control : undefined}
                             duration={roundDuration(test.mechanicId, test.duration)} />
                         )}
                         {test.mechanicId === "silhouette" && activePhase === "test" && (
@@ -2309,6 +2549,7 @@ export default function HostPage() {
                         )}
                       </div>
                     )}
+                    {activeTestId === test.id && answerPanel}
                   </div>
                 ))}
               </div>
@@ -2328,226 +2569,7 @@ export default function HostPage() {
                 {participants.length === 0 && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay participantes.</p>}
               </div>
             </section>
-            <section hidden={topTenActive && activePhase !== "test"} className="rounded-3xl bg-white/80 p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-black">{isPilotActive ? "Respuestas de la pregunta piloto" : "Respuestas recibidas"}</h2>
-                  <p className="mt-1 text-xs text-[#536859]">
-                  {isPilotActive
-                    ? "Respuestas de práctica; no se asignan puntos."
-                    : activeTest && isCinemaTest(activeTest.mechanicTitle)
-                      ? "Marca los títulos acertados de A a G y confirma la puntuación."
-                    : activeTest && isMilOjosTest(activeTest.mechanicTitle)
-                      ? "Revisa las dos respuestas y asigna 0, 1 o 2 puntos según los aciertos."
-                      : activeTest && isGeoGuessrTest(activeTest.mechanicTitle)
-                        ? "Revisa la respuesta: calle correcta = 3 puntos, barrio correcto = 2."
-                      : activeTest && isUnoArribaUnoAbajoTest(activeTest.mechanicTitle)
-                        ? "Acepta el resultado exacto, uno por encima o uno por debajo."
-                        : activeTest && isElPrecioJustoTest(activeTest.mechanicTitle)
-                          ? "Ganan la cifra más alta que no supere el total; los empates comparten la victoria."
-                      : activeTest && isAltoElLapizTest(activeTest.mechanicTitle)
-                        ? "Comprueba la validez y si la respuesta se repite; los puntos de cada concursante se suman a su equipo."
-                        : activeTest && isLaListaTest(activeTest.mechanicTitle)
-                          ? "Revisa las palabras añadidas y asigna puntos manualmente al equipo."
-                          : coordinatedPasito ? "Respuestas recibidas por pista. Puntúan todos los aciertos de la pista que cierra la prueba."
-                      : <>Revisa las respuestas y asigna puntos al equipo. Valor de esta prueba: {activeTest?.points ?? 1}{" "}{(activeTest?.points ?? 1) === 1 ? "punto" : "puntos"}.</>}
-                  </p>
-                </div>
-                <span className="rounded-full bg-[#F7EBCB] px-3 py-1 text-xs font-black text-[#6F5A20]">{surprise && activePhase === "test" ? progress.count+(progress.count === 1 ? " recibida" : " recibidas")+" · privadas hasta el cierre" : shownAnswers.length+" respuestas"}</span>
-              </div>
-              <div className="mt-4 space-y-3">
-                {shownAnswers.map((answer) => {
-                  const cinemaResponse = activeTest && isCinemaTest(activeTest.mechanicTitle) ? readCinemaResponse(answer.value) : {};
-                  const cinemaReview = Object.keys(cinemaResponse).length > 0;
-                  const isAltoResponse =
-                    activeTest !== undefined &&
-                    isAltoElLapizTest(activeTest.mechanicTitle);
-                  const isPasitoResponse =
-                    activeTest !== undefined &&
-                    isPasitoAPasitoTest(activeTest.mechanicTitle);
-                  const isGeoGuessrResponse =
-                    activeTest !== undefined &&
-                    isGeoGuessrTest(activeTest.mechanicTitle);
-                  const isCloseNumberResponse =
-                    activeTest !== undefined &&
-                    isUnoArribaUnoAbajoTest(activeTest.mechanicTitle);
-                  const isPriceResponse =
-                    activeTest !== undefined &&
-                    isElPrecioJustoTest(activeTest.mechanicTitle);
-                  const exactChoice = activeTest?.mechanicId === "number" || activeTest?.mechanicId === "multiple_choice";
-                  const exactMatch = activeTest?.mechanicId === "number"
-                    ? readExactNumber(answer.value) !== null && readExactNumber(answer.value) === readExactNumber(activeTest.solution)
-                    : answer.value === activeTest?.solution;
-                  const silhouettePoints = answer.clueIndex === 0 ? 2 : 1;
-                  const isPriceWinner =
-                    isPriceResponse &&
-                    answer.teamId !== null &&
-                    priceWinnerTeamIds.includes(surprise ? answer.id : answer.teamId);
-                  const closeNumberIsAccepted =
-                    isCloseNumberResponse &&
-                    activeTest !== undefined &&
-                    isNumericAnswerWithinOne(answer.value, activeTest.solution);
-                  const normalizedResponse = normalizeAltoElLapizAnswer(
-                    answer.value,
-                  );
-                  const isRepeatedAltoResponse =
-                    isAltoResponse &&
-                    activeAnswers.some(
-                      (other) =>
-                        other.id !== answer.id &&
-                        normalizeAltoElLapizAnswer(other.value) ===
-                          normalizedResponse,
-                    );
-                  const answerPointOptions = silhouetteActive ? [0, silhouettePoints]
-                    : surprise && activeTest?.mechanicTitle === "La palabreja" ? [0,1,activeTest.points]
-                    : surprise && activeTest && isMilOjosTest(activeTest.mechanicTitle) ? [0,1,2]
-                    : surprise && activeTest && isWhatNextTest(activeTest.mechanicTitle)
-                      ? answer.value === activeTest.solution ? [0,activeTest.points] : [0]
-                    : exactChoice ? (exactMatch ? [0, activeTest?.points ?? 1] : [0])
-                    : isGeoGuessrResponse
-                    ? [0, 2, 3]
-                    : isPriceResponse
-                      ? isPriceWinner
-                        ? [0, activeTest?.points ?? 1]
-                        : [0]
-                    : isCloseNumberResponse
-                      ? closeNumberIsAccepted
-                        ? [0, numericCloseAnswerPoints(answer.value, activeTest?.solution ?? "", activeTest?.points ?? 1, activeTest?.numericScoringVersion)]
-                        : [0]
-                    : isPasitoResponse
-                    ? [0, pasitoPoints]
-                    : isAltoResponse
-                      ? [0, isRepeatedAltoResponse ? 1 : 2]
-                      : surprise && activeTest ? [0, activeTest.points] : reviewPointOptions;
-                  return (
-                  <div key={answer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#173F32]/10 p-4">
-                    <div className="min-w-0 flex-1">
-                      {cinemaReview ? (
-                        <ul className="grid gap-2 text-sm sm:grid-cols-2">
-                          {activeTest?.cinemaItems.map(({ letter, movieTitle }) => (
-                            <li key={letter} className="min-w-0">
-                              <button type="button" aria-pressed={answer.correctLetters.includes(letter)} disabled={busy || answer.reviewed || (surprise && activePhase !== "solution")}
-                                onClick={() => void toggleCinemaLetter(answer, letter)}
-                                className={`w-full rounded-xl px-3 py-2 text-left wrap-anywhere ${answer.correctLetters.includes(letter) ? "bg-[#173F32] text-white" : "bg-[#DCE9DF]"}`}>
-                                <span className="block font-black">{letter} · {cinemaResponse[letter] || "—"}</span>
-                                <span className="block text-xs">Solución · {movieTitle}</span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : activeTest && isMilOjosTest(activeTest.mechanicTitle) ? (
-                        <div className="space-y-1 text-sm font-bold">
-                          <p>Pregunta 1: {readMilOjosResponse(answer.value).first || "—"}</p>
-                          <p>Pregunta 2: {readMilOjosResponse(answer.value).second || "—"}</p>
-                        </div>
-                      ) : activeTest && isLaUnionTest(activeTest.mechanicTitle, activeTest.mechanicId) ? (
-                        <div className="grid grid-cols-5 gap-1 text-center text-xs font-black">
-                          {Object.entries(readLaUnionPairs(answer.value)).map(
-                            ([letter, number]) => (
-                              <span key={letter} className="rounded-lg bg-[#DCE9DF] p-2">
-                                {letter} → {number || "—"}
-                              </span>
-                            ),
-                          )}
-                        </div>
-                      ) : (
-                        <p className="text-sm font-bold">{activeConnectionBoard.length ? formatConnectionAnswer(activeConnectionBoard, answer.value) : answer.value}</p>
-                      )}
-                      <p className="mt-1 text-[10px] uppercase tracking-wider text-[#536859]">
-                        {isAltoResponse
-                          ? `${participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"} · ${answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Sin equipo"}`
-                          : activeMode === "individual" ? participants.find((participant) => participant.id === answer.authUid)?.displayName || "Participante"
-                            : answer.teamId ? teams.find((team) => team.id === answer.teamId)?.name || "Equipo" : "Individual"}
-                        {coordinatedPasito ? ` · Pista ${answer.clueIndex + 1}` : answer.reviewed ? " · Revisada" : " · Pendiente"}
-                        {pasitoWinners.some(({ answerId }) => answerId === answer.id) && " · Acierto"}
-                      </p>
-                      {isAltoResponse && (
-                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
-                          {isRepeatedAltoResponse
-                            ? "Respuesta repetida: si es válida, vale 1 punto."
-                            : "Respuesta única: si es válida, vale 2 puntos."}
-                        </p>
-                      )}
-                      {isCloseNumberResponse && (
-                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
-                          {closeNumberIsAccepted
-                            ? "Dentro del margen aceptado (resultado ±1)."
-                            : "Fuera del margen aceptado; compara con el resultado exacto."}
-                        </p>
-                      )}
-                      {silhouetteActive && <p className="mt-2 text-xs font-bold text-[#6F5A20]">Pista {answer.clueIndex + 1} · {silhouettePoints} {silhouettePoints === 1 ? "punto" : "puntos"} si acierta.</p>}
-                      {isPriceResponse && (
-                        <p className="mt-2 text-xs font-bold text-[#6F5A20]">
-                          {Number.isFinite(Number(answer.value)) &&
-                          Number(answer.value) >= 0 &&
-                          (priceTotal === null || Number(answer.value) <= priceTotal)
-                            ? isPriceWinner
-                              ? "Ganador: mejor precio sin pasarse."
-                              : "Respuesta válida, pero hay una cifra más alta sin pasarse."
-                            : "Se pasó del precio o no indicó una cifra válida."}
-                        </p>
-                      )}
-                    </div>
-                    {cinemaReview && !answer.reviewed && (!surprise || activePhase === "solution") && (
-                      <button type="button" onClick={() => void reviewAnswer(answer, "cinema")} disabled={busy}
-                        className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
-                        Confirmar · {cinemaAwardedPoints(answer.correctLetters.length)} puntos
-                      </button>
-                    )}
-                    {surprise && activeTest && isLaListaTest(activeTest.mechanicTitle) && !answer.reviewed && (
-                      <div className="flex gap-2">
-                        <button type="button" disabled={busy} onClick={() => void control("listWord",{answerId:answer.id,valid:true})}>Válida</button>
-                        <button type="button" disabled={busy} onClick={() => void control("listWord",{answerId:answer.id,valid:false})}>No válida</button>
-                      </div>
-                    )}
-                    {(!surprise || !activeTest || !isLaListaTest(activeTest.mechanicTitle)) &&
-                      (!surprise || activePhase === "solution") && !cinemaReview && !isPilotActive && !topTenActive && !coordinatedPasito &&
-                      !isAdvancedRound(activeTest?.mechanicId) && !answer.reviewed && (
-                      <div className="flex gap-2">
-                        {answerPointOptions.map((points) => (
-                          <button key={points} onClick={() => points > 0 && silhouetteActive && !surprise ? awardSilhouette(answer, points) : isPasitoResponse && points > 0 ? awardPasitoAnswer(answer) : reviewAnswer(answer, points)} disabled={busy} className="rounded-lg bg-[#E8BE50] px-3 py-2 text-xs font-black text-[#173F32] disabled:opacity-40">
-                            {isAltoResponse
-                              ? points === 0
-                                ? "No válida · 0"
-                                : isRepeatedAltoResponse
-                                  ? "Válida · 1"
-                                  : "Válida · 2"
-                              : isPasitoResponse
-                                ? points === 0
-                                  ? "Incorrecta · 0"
-                                  : `Acierto · +${points} y terminar`
-                                : isGeoGuessrResponse
-                                  ? points === 0
-                                    ? "Incorrecta · 0"
-                                    : points === 2
-                                      ? "Barrio · +2"
-                                      : "Calle · +3"
-                                : isCloseNumberResponse
-                                  ? points === 0
-                                    ? "No válida · 0"
-                                    : `Válida · +${points}`
-                                : isPriceResponse
-                                  ? points === 0
-                                    ? "No gana · 0"
-                                    : `Ganador · +${points}`
-                              : points === 0 ? "No" : `+${points}`}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  );
-                })}
-                {surprise && activeTest && isLaListaTest(activeTest.mechanicTitle) && activePhase === "solution" && (
-                  <button type="button" disabled={busy || listScored || activeAnswers.some(answer=>!answer.reviewed)}
-                    className="rounded-lg bg-[#E8BE50] px-3 py-2 text-sm font-bold"
-                    onClick={() => void control("listAward")}>
-                    {listScored ? "Puntuación de La lista aplicada" : "Aplicar puntuación de La lista"}
-                  </button>
-                )}
-                {shownAnswers.length === 0 && !(surprise && activePhase === "test") && <p className="rounded-xl bg-[#F6EEDC] p-4 text-sm text-[#536859]">Todavía no hay respuestas para esta prueba.</p>}
-              </div>
-            </section>
+
           </div>
         )}
 

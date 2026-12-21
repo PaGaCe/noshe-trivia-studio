@@ -649,6 +649,39 @@ test("el código secreto conserva los aciertos por posición y limita los intent
   }
 });
 
+test("cine convencional mantiene reloj e intérprete durante tres películas", async t => {
+  const { POST: advance } = require("../src/app/api/performance/route.ts");
+  const { Timestamp } = require("firebase-admin/firestore");
+  const [host, actor, rival] = await Promise.all([client(t,true), client(t,false), client(t,false)]);
+  const db = serverServices().db;
+  const room = db.collection("sessions").doc();
+  const contest = db.collection("contests").doc();
+  await contest.set({ ownerId: host.uid });
+  await contest.collection("tests").doc("cine").set({ content: "Primera\nRival uno\nSegunda\nRival dos\nTercera\nRival tres" });
+  const endsAt = Timestamp.fromMillis(Date.now() + 60_000);
+  const turn = { id: "inicial", cards: 3, card: 0, teamId: "A", performerUid: actor.uid, endsAt };
+  await room.set({ hostId: host.uid, contestId: contest.id, status: "live", activePhase: "test", activeTestId: "cine",
+    activeTestData: { mechanicId: "mime", performance: { completed: 0, teamIds: ["A","B"], turn } } });
+  for (const [member,teamId] of [[actor,"A"],[rival,"B"]]) {
+    await room.collection("participants").doc(member.uid).set({ authUid: member.uid, teamId });
+  }
+  const act = (user, turnId, action) => advance(request(user.token,"POST",{ sessionId: room.id, turnId, action }));
+  const state = async () => (await room.get()).get("activeTestData.performance");
+  assert.equal((await act(rival,"inicial","invalid")).status,403);
+  const both = await Promise.all([act(actor,"inicial","skip"),act(actor,"inicial","skip")]);
+  assert.deepEqual(both.map(r => r.status).sort(),[200,409]);
+  const second = (await state()).turn;
+  assert.equal((await room.collection("performancePrompts").doc(second.id).get()).get("text"),"Segunda");
+  assert.equal((await act(host,second.id,"correct")).status,200);
+  const last = (await state()).turn;
+  assert.equal(last.endsAt.toMillis(), endsAt.toMillis());
+  assert.equal(last.performerUid, actor.uid);
+  assert.equal((await room.collection("performancePrompts").doc(last.id).get()).get("text"),"Tercera");
+  await room.update({ "activeTestData.performance.turn.endsAt": Timestamp.fromMillis(Date.now() - 1000) });
+  assert.equal((await act(host,last.id,"correct")).status,409);
+  assert.deepEqual((await state()).hits,[1,0]);
+});
+
 test("la sala convencional publica solo la lista proyectada y acepta una decisión del equipo en turno", async t => {
   const { getDocFromServer } = require("firebase/firestore");
   const { serverServices } = require("../src/lib/contest-generator/firebase-server.ts");
@@ -674,6 +707,8 @@ test("la sala convencional publica solo la lista proyectada y acepta una decisi�
   await assert.rejects(getDocFromServer(ref(tv, "lobby", "roster")), /permission-denied/i);
   await assert.rejects(setDoc(ref(rival, "auctionMoves", "turno"), { testId: "ronda", value: 5 }), /permission-denied/i);
   const move = ref(member, "auctionMoves", "turno");
+  await assert.rejects(setDoc(move, { testId: "ronda", value: 5 }), /permission-denied/i);
+  await room.collection("teams").doc("A").set({ captainUid: member.uid });
   await assert.rejects(setDoc(move, { testId: "ronda", value: 2 }), /permission-denied/i);
   await setDoc(move, { testId: "ronda", value: 5 });
   await assert.rejects(setDoc(move, { testId: "ronda", value: 0 }), /permission-denied/i);
@@ -707,7 +742,7 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
     pilot:{question:"Piloto",answers:{A:"I",B:"II",C:"III",D:"IV"},correctOption:"C",duration:"0",participationMode:"team"},
     tests:[
       round(31,"Clasificación privada",rank,"1.5",3),
-      round(32,"Centro|uno|dos|tres|cuatro|cinco|seis\nFinal|primero|segundo|tercero|cuarto|quinto|sexto","","1",1,"oral"),
+      round(32,"Centro|uno|dos|tres|cuatro|cinco|seis\nFinal|primero|segundo|tercero|cuarto|quinto|sexto\nExtra|sal|mar|agua|ola|arena|pez\nOtra|sol|luz|día|calor|brillo|rayo","","1",1,"oral"),
       round(33,"Categoría de pujas","","",2),
       round(34,"Categoría de patata","","0",1,"oral"),
     ]};
@@ -765,18 +800,30 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
   await act("startTurn",{performerUid:host.uid});
   let turn=(await stage()).activeTestData.performance.turn.id;
   assert.match((await getDocFromServer(ref(host,"performancePrompts",turn))).get("text"),/^Centro\|/);
-  await assert.rejects(getDocFromServer(ref(rival,"performancePrompts",turn)),/permission-denied/i);
+  assert.match((await getDocFromServer(ref(rival,"performancePrompts",turn))).get("text"),/^Centro/);
+  await assert.rejects(getDocFromServer(ref(teammate,"performancePrompts",turn)),/permission-denied/i);
+  const moveCard = (actor, id, action) => require("../src/app/api/performance/route.ts").POST(request(actor.token, "POST", { sessionId, turnId: id, action }));
+  const deadline = (await stage()).activeTestData.performance.turn.endsAt.toMillis();
+  assert.equal((await moveCard(teammate,turn,"invalid")).status,403);
+  assert.equal((await moveCard(rival,turn,"correct")).status,403);
+  await ok(await moveCard(rival,turn,"invalid"));
+  assert.equal((await moveCard(host,turn,"skip")).status,409);
+  const nextCard=(await stage()).activeTestData.performance.turn;
+  assert.equal(nextCard.endsAt.toMillis(),deadline);
+  assert.match((await getDocFromServer(ref(host,"performancePrompts",nextCard.id))).get("text"),/^Extra/);
   assert.equal((await command("answers",{revision:(await stage()).revision})).status,409);
-  await act("closeTurn");
+  await ok(await moveCard(host,nextCard.id,"correct"));
+  assert.deepEqual((await stage()).activeTestData.performance.hits,[1,0]);
   await assert.rejects(getDocFromServer(ref(host,"performancePrompts",turn)),/permission-denied/i);
   await act("startTurn",{performerUid:rival.uid});
   turn=(await stage()).activeTestData.performance.turn.id;
   assert.match((await getDocFromServer(ref(rival,"performancePrompts",turn))).get("text"),/^Final\|/);
-  await assert.rejects(getDocFromServer(ref(host,"performancePrompts",turn)),/permission-denied/i);
+  assert.match((await getDocFromServer(ref(host,"performancePrompts",turn))).get("text"),/^Final/);
+  await ok(await moveCard(rival,turn,"skip"));
   await act("closeTurn");
   await act("answers");
   await act("solution");
-  assert.equal((await stage()).activeTestData.solution,"Centro\nFinal");
+  assert.equal((await stage()).activeTestData.solution,"Centro\nFinal\nExtra\nOtra");
 
   await act("activate",{testId:auction});
   await act("activate",{testId:auction});
@@ -784,9 +831,10 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
   assert.equal((await stage()).activeTestData.answerDeadline,undefined);
   await act("startAuction");
   const openingAuction=(await stage()).activeTestData.advanced.auction;
-  const first=openingAuction.queue[0].id==="A"?teammate:rival;
-  const next=first===teammate?rival:teammate;
+  const first=openingAuction.queue[0].id==="A"?host:rival;
+  const next=first===host?rival:host;
   const firstTurn=openingAuction.turnId;
+  assert.equal((await command("auctionBid",{turnId:firstTurn,value:1},teammate)).status,404);
   assert.equal((await command("auctionBid",{turnId:firstTurn,value:1},next)).status,404);
   await ok(await command("auctionBid",{turnId:firstTurn,value:1},first));
   assert.equal((await command("auctionBid",{turnId:firstTurn,value:2},next)).status,409);

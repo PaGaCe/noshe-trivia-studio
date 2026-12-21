@@ -1,7 +1,8 @@
 import { doc, onSnapshot, runTransaction, Timestamp } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { db } from "@/lib/firebase";
-import { readPerformanceRound, readTabooCard, type PerformanceRound } from "@/lib/rounds";
+import { cardsPerTeam, readPerformanceRound, readTabooCard, type PerformanceRound } from "@/lib/rounds";
+import { PerformanceMove } from "./PerformanceMove";
 import { TurnCountdown } from "./PerformanceStage";
 
 type Props = {
@@ -9,6 +10,7 @@ type Props = {
   testId: string;
   round: PerformanceRound;
   duration: number;
+  kind: string;
   taboo: boolean;
   prompts: string[];
   command?: (action:"startTurn"|"closeTurn",fields?:Record<string,unknown>)=>Promise<boolean>;
@@ -16,7 +18,7 @@ type Props = {
   participants: { id: string; teamId: string | null; displayName: string; connected: boolean }[];
 };
 
-export function PerformanceControls({ sessionId, testId, round, duration, taboo, prompts, teams, participants, command }: Props) {
+export function PerformanceControls({ sessionId, testId, round, duration, kind, taboo, prompts, teams, participants, command }: Props) {
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -71,6 +73,7 @@ export function PerformanceControls({ sessionId, testId, round, duration, taboo,
         transaction.set(doc(sessionRef, "performancePrompts", turnId), { text: prompt });
         transaction.update(sessionRef, {
           "activeTestData.performance.turn": {
+            card: 0, cards: cardsPerTeam(kind, prompts.length, confirmed.teamIds.length),
             id: turnId, teamId: team.id, teamName: team.name,
             performerUid: performer.id, performerName: performer.displayName, endsAt,
           },
@@ -90,6 +93,10 @@ export function PerformanceControls({ sessionId, testId, round, duration, taboo,
         <>
           <p className="font-bold">Turno {round.completed + 1}/{round.teamIds.length} · {turn.teamName} · {turn.performerName}</p>
           <TurnCountdown endsAt={turn.endsAt} />
+          {(kind === "mime" || kind === "taboo") && <>
+            <p>Tarjeta {turn.card + 1} de {turn.cards}. La persona elegida juega desde su móvil.</p>
+            <PerformanceMove sessionId={sessionId} turnId={turn.id} action="correct" />
+          </>}
           {taboo && (card ? (
             <section aria-label="Tarjeta de Tabú" className="space-y-2 rounded-xl bg-[#F6EEDC] p-3">
               <p>Palabra que deben adivinar <strong className="block text-lg wrap-anywhere">{card.word}</strong></p>
@@ -115,6 +122,7 @@ export function PerformanceControls({ sessionId, testId, round, duration, taboo,
           <button type="button" disabled={busy || !performer} onClick={() => void changeTurn("start")} className="rounded-lg bg-[#173F32] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Empezar turno</button>
         </>
       ) : <p className="font-bold">Turnos completados: {round.completed}/{round.teamIds.length}.</p>}
+      {round.hits.length > 0 && <p>Aciertos · {round.teamIds.map((id, i) => (teams.find(team => team.id === id)?.name || "Equipo") + ": " + (round.hits[i] || 0)).join(" · ")}</p>}
       {error && <p role="alert" className="font-bold text-[#9B4E3D]">{error}</p>}
     </div>
   );

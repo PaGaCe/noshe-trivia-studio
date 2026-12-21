@@ -660,7 +660,6 @@ export default function TvPage() {
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
   const imageGuess = isImageGuessTest(test?.mechanicTitle || "", test?.mechanicId);
   const scene = getPresentationScene(test?.name || "", test?.mechanicId, test?.presentation?.scene);
-  const motherEyesIntroduction = phase === "introduction" && scene === "eyes";
   const titleOnlyIntroduction = phase === "introduction" && Boolean(scene);
   const movieEmojiTest = isMovieEmojiTest(test?.mechanicTitle || "");
   const wordChainTest = isWordChainTest(test?.mechanicTitle || "");
@@ -801,12 +800,13 @@ export default function TvPage() {
   const useTitleCard = phase === "introduction" && activeLayout !== "Bienvenida";
   const panelHighlight = readableAccent(design.accentColor, panelStyle.backgroundColor === "transparent" ? stageBackground : String(panelStyle.backgroundColor));
   const introInk = useTitleCard ? String(panelStyle.color) : mainTextColor;
+  const winners = teams.filter(team => team.score === teams[0]?.score);
   const leaderboardVisible = showScores && design.scoreboard !== "Oculto" && teams.length > 0;
   const roundScreen = status === "live" && Boolean(test) && phase !== "introduction";
   const fullLeaderboard = design.scoreboard === "Clasificación completa";
   const isLobby = status === "waiting" && openingScreen === "lobby";
   const soundControlVisible = (!soundReady || isLobby) && !mediaMuted && mediaVolume > 0 && status !== "finished";
-  const joinAccess = showJoinQr && accessCode && typeof window !== "undefined"
+  const joinAccess = status !== "finished" && showJoinQr && accessCode && typeof window !== "undefined"
     ? { code: accessCode, url: `${window.location.origin}/join?session=${accessCode}` }
     : undefined;
   const leaderboardCount = fullLeaderboard ? teams.length : 3;
@@ -1007,20 +1007,15 @@ export default function TvPage() {
         <div className={`relative w-full ${videoPhase
           ? "flex min-h-0 flex-1 flex-col"
           : `${roundScreen ? "my-auto " : ""}${orderingMosaic ? "max-w-screen-2xl" : laUnionBoard || laUnionAnswers ? "max-w-6xl" : "max-w-5xl"}`}`}>
-          {backgroundMusicUrl && backgroundMusicEnabled && !motherEyesIntroduction && (
-            <div className={`mx-auto flex max-w-md shrink-0 items-center gap-3 rounded-xl px-4 text-left backdrop-blur ${videoPhase ? "mb-2 w-full" : "mb-3 py-1"}`}
-              style={{ backgroundColor: softPanelColor }}>
-              <span className="text-xl" aria-hidden="true">🎵</span>
+          {phase === "test" && !mediaPaused && !pausedSeconds && !videoPhase && !orderingTest && !cinemaTest && !whatNextTest &&
+            !phaseMediaIsAudio && !test.mediaType.startsWith("video/") &&
+            (backgroundMusicUrl ? backgroundMusicEnabled : ambience.defaultMelody) && (
               <audio
                 ref={backgroundMusicRef}
-                autoPlay
-                loop
-                controls
-                muted={mediaMuted}
-                src={backgroundMusicUrl}
-                className={`min-w-0 flex-1 ${videoPhase ? "h-8" : ""}`}
+                onLoadedMetadata={event => { event.currentTarget.volume = mediaVolume; }}
+                autoPlay loop muted={mediaMuted}
+                src={backgroundMusicUrl || "/audio/tertulia.mp3"}
               />
-            </div>
           )}
           {playingClip ? (
             <div className="tv-featured-video">
@@ -1690,8 +1685,8 @@ export default function TvPage() {
       {status === "finished" && (
         <>
           <span className="text-7xl">🏆</span>
-          <h1 className="mt-8 text-5xl font-black md:text-7xl">¡Gracias por jugar!</h1>
-          <p className="mt-5 text-xl" style={{ color: mutedTextColor }}>La sesión ha terminado.</p>
+          <h1 className="mt-8 text-5xl font-black md:text-7xl">{winners.length ? winners.map(team => team.name).join(" · ") : "¡Gracias por jugar!"}</h1>
+          <p className="mt-5 text-xl" style={{ color: mutedTextColor }}>{winners.length ? `${winners.length === 1 ? "Equipo ganador" : "Empate en el primer puesto"} · ${winners[0].score} puntos` : "La sesión ha terminado."}</p>
         </>
       )}
     </main>

@@ -980,7 +980,14 @@ export default function JoinPage() {
         </p>
 
         {joined && sessionStatus === "finished" && (
-          <a href="/join" className="mt-4 inline-block rounded-lg bg-[#173F32] px-4 py-2 font-bold text-white">Unirme a otro concurso</a>
+          <div>
+            {teams.length > 0 && (
+              <p className="mt-4 text-xl font-black">
+                🏆 {teams.filter(team => team.score === teams[0].score).map(team => team.name).join(" · ")} · {teams[0].score} puntos
+              </p>
+            )}
+            <a href="/join" className="mt-4 inline-block rounded-lg bg-[#173F32] px-4 py-2 font-bold text-white">Unirme a otro concurso</a>
+          </div>
         )}
         {!joined && <form onSubmit={joinSession}>
           <label className="mt-7 block text-left text-xs font-bold uppercase tracking-wider text-[#829487]">
@@ -1663,7 +1670,7 @@ export default function JoinPage() {
               />
             )}
             {activePhase === "test" && performanceTurn && (
-              <PerformancePlayer key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} taboo={activeTest.mechanicId === "taboo"} oral={participationMode === "oral"} />
+              <PerformancePlayer teamId={joinedTeamId} key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} taboo={activeTest.mechanicId === "taboo"} oral={participationMode === "oral"} />
             )}
             {activePhase === "test" && participationMode === "oral" && !performanceTurn && !advancedRound && (
               <p className="mt-5 rounded-xl bg-white/50 p-3 text-xs font-bold text-[#4C472B]">

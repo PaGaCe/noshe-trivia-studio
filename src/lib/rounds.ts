@@ -139,6 +139,10 @@ export function readTabooCard(value: string) {
   return { word, forbidden: [...new Set(forbidden.filter(Boolean))] };
 }
 
+export function cardsPerTeam(kind: string, prompts: number, teams: number) {
+  return kind === "mime" || kind === "taboo" ? Math.max(1, Math.min(3, Math.floor(prompts / Math.max(1, teams)))) : 1;
+}
+
 export function performancePromptError(content: string, teamCount: number) {
   if (teamCount === 0) return "Esta prueba necesita al menos un equipo.";
   const missing = teamCount - readPrompts(content).length;
@@ -298,6 +302,8 @@ export function rankTopTen(
 }
 
 export type PerformanceTurn = {
+  card: number;
+  cards: number;
   id: string;
   teamId: string;
   teamName: string;
@@ -307,6 +313,7 @@ export type PerformanceTurn = {
 };
 
 export type PerformanceRound = {
+  hits: number[];
   teamIds: string[];
   completed: number;
   turn: PerformanceTurn | null;
@@ -328,8 +335,10 @@ export function readPerformanceRound(value: unknown): PerformanceRound | null {
   const endsAt = readTimestampMillis(turn.endsAt);
   return {
     teamIds,
+    hits: Array.isArray(data.hits) ? data.hits.map(n => Number(n) || 0) : [],
     completed: data.completed,
     turn: turn.id ? {
+      card: Number(turn.card) || 0, cards: Number(turn.cards) || 1,
       id: readString(turn.id),
       teamId: readString(turn.teamId),
       teamName: readString(turn.teamName),

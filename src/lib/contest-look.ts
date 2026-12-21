@@ -28,6 +28,7 @@ export type AmbienceSettings = {
   music: string;
   musicUrl: string;
   musicEnabled: boolean;
+  defaultMelody: boolean;
   soundEffects: boolean;
   volume: number;
   muted: boolean;
@@ -46,7 +47,7 @@ export const DEFAULT_DESIGN: DesignSettings = {
 };
 export const DEFAULT_AMBIENCE: AmbienceSettings = {
   animations: true, transition: "Fundido suave", motionSpeed: "Normal",
-  music: "Sin música seleccionada", musicUrl: "", musicEnabled: false, soundEffects: true, volume: 70, muted: false,
+  music: "Sin música seleccionada", musicUrl: "", musicEnabled: false, defaultMelody: true, soundEffects: true, volume: 70, muted: false,
 };
 
 const record = (value: unknown) => value && typeof value === "object" ? value as Record<string, unknown> : {};
@@ -83,6 +84,7 @@ export function readAmbienceSettings(value: unknown): AmbienceSettings {
     motionSpeed: option(MOTION_SPEEDS, data.motionSpeed, DEFAULT_AMBIENCE.motionSpeed),
     music: typeof data.music === "string" ? data.music : DEFAULT_AMBIENCE.music,
     musicUrl: typeof data.musicUrl === "string" ? data.musicUrl : "",
+    defaultMelody: data.defaultMelody !== false,
     musicEnabled: data.musicEnabled === true,
     soundEffects: data.soundEffects !== false,
     volume: typeof data.volume === "number" && Number.isFinite(data.volume) ? Math.min(100, Math.max(0, data.volume)) : DEFAULT_AMBIENCE.volume,

@@ -1044,9 +1044,9 @@ Las importaciones llevan `numericScoringVersion: 2` y proponen 3 puntos por acie
 
 - **Identificadores:** `libraryId: 29`; `mechanicId: mime`.
 - **Objetivo:** Representar una película con mímica.
-- **Contenido obligatorio y estructura:** Una consigna distinta por equipo, una por línea, máximo 300 caracteres. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
+- **Contenido obligatorio y estructura:** Prepara tres películas distintas por equipo, una por línea, de hasta 300 caracteres. Se reparte una película por equipo en cada vuelta. Los concursos con menos contenido reparten una o dos por equipo. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
 - **Cantidad y respuestas:** una prueba por instancia; número de elementos y tipo de respuesta según el contenido y el desarrollo indicados.
-- **Desarrollo, TV, móvil, presentador y solución:** Actor consulta consigna en móvil y representa; equipo responde oralmente; presentador controla turno y revela.
+- **Desarrollo, TV, móvil, presentador y solución:** La persona elegida representa la película que ve en su móvil y puede pasarla. El presentador valida cada acierto. Todas las películas del equipo comparten un reloj.
 - **Modalidad:** Oral. **Tiempo:** 60 s por turno por defecto; configurable según reglas comunes.
 - **Puntuación:** Presentador confirma aciertos.
 - **Multimedia y formatos:** No obligatorio. Se aplican los formatos de la sección común.
@@ -1140,9 +1140,9 @@ Las importaciones llevan `topTenScoringVersion: 2`, 90 segundos y 3 puntos para 
 
 - **Identificadores:** `libraryId: 32`; `mechanicId: taboo`.
 - **Objetivo:** Explicar palabras sin usar términos prohibidos.
-- **Contenido obligatorio y estructura:** Una tarjeta por equipo: palabra|prohibida1|prohibida2; 1–6 prohibidas distintas, máximo 300 caracteres por línea. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
+- **Contenido obligatorio y estructura:** Prepara tres tarjetas por equipo, una por línea, en orden de reparto. Para importar, escribe la palabra seguida de seis términos prohibidos distintos separados por |. El máximo es de 300 caracteres por línea. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
 - **Cantidad y respuestas:** una prueba por instancia; número de elementos y tipo de respuesta según el contenido y el desarrollo indicados.
-- **Desarrollo, TV, móvil, presentador y solución:** Participante ve tarjeta en móvil; explica oralmente; presentador controla turno y acierto.
+- **Desarrollo, TV, móvil, presentador y solución:** La persona elegida ve la tarjeta y puede pasarla desde su móvil. Los rivales ven la tarjeta y pueden marcar una infracción. La primera infracción, el pase o la validación del presentador abren la siguiente tarjeta con el mismo reloj.
 - **Modalidad:** Oral. **Tiempo:** 60 s por turno por defecto; configurable según reglas comunes.
 - **Puntuación:** Presentador confirma resultado.
 - **Multimedia y formatos:** No obligatorio. Se aplican los formatos de la sección común.
@@ -1173,7 +1173,7 @@ Las importaciones llevan `topTenScoringVersion: 2`, 90 segundos y 3 puntos para 
 - **Objetivo:** Pujar por número de respuestas de una categoría.
 - **Contenido obligatorio y estructura:** Categoría en content. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
 - **Cantidad y respuestas:** una prueba por instancia; número de elementos y tipo de respuesta según el contenido y el desarrollo indicados.
-- **Desarrollo, TV, móvil, presentador y solución:** Equipos pujan por turnos o se gestionan oralmente; el ganador intenta cumplir; presentador registra resultado.
+- **Desarrollo, TV, móvil, presentador y solución:** En la modalidad por equipos, cada anfitrión escribe una puja o se retira desde su móvil. En la modalidad oral el presentador registra la decisión. El ganador intenta cumplir su puja.
 - **Modalidad:** Equipo. **Tiempo:** 30 s para el reto por defecto; configurable según reglas comunes.
 - **Puntuación:** Gana puntos configurados si cumple; los pierde si falla.
 - **Multimedia y formatos:** No obligatorio. Se aplican los formatos de la sección común.

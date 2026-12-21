@@ -109,13 +109,12 @@ export function AmbienceTab({
                 onClick={() =>
                   onAmbienceSettingsChange((previous) => ({
                     ...previous,
-                    musicEnabled: !previous.musicEnabled,
+                    ...(previous.musicUrl ? {musicEnabled: !previous.musicEnabled} : {defaultMelody: !previous.defaultMelody}),
                   }))
                 }
-                disabled={!ambienceSettings.musicUrl}
                 className="rounded-xl bg-[#E8BE50] px-4 py-3 text-sm font-black text-[#173F32] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {ambienceSettings.musicEnabled ? "Pausar música" : "Activar música"}
+                {ambienceSettings.musicUrl ? (ambienceSettings.musicEnabled ? "Pausar música" : "Activar música") : (ambienceSettings.defaultMelody ? "Desactivar melodía del concurso" : "Activar melodía del concurso")}
               </button>
             </div>
           </div>

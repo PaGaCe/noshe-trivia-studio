@@ -388,7 +388,8 @@ service cloud.firestore {
           && auction.get('turnId', '') == turnId && queue.size() > 0
           && participant.data.authUid == request.auth.uid
           && ((mode == 'individual' && queue[0].id == request.auth.uid)
-            || (mode == 'team' && participant.data.teamId == queue[0].id));
+            || (mode == 'team' && participant.data.teamId == queue[0].id
+              && get(/databases/$(database)/documents/sessions/$(sessionId)/teams/$(queue[0].id)).data.captainUid == request.auth.uid));
       }
 
       function minimumBid() {
@@ -406,7 +407,14 @@ service cloud.firestore {
     }
 
     match /sessions/{sessionId}/performancePrompts/{turnId} {
-      allow get: if isCurrentPerformer(sessionId, turnId) || (conventional(sessionId) && isOwner(room(sessionId).hostId));
+      function tabooOpponent() {
+        let turn = currentPerformanceTurn(sessionId);
+        let member = get(/databases/$(database)/documents/sessions/$(sessionId)/participants/$(request.auth.uid)).data;
+        return turn is map && turn.id == turnId && sessionDocument(sessionId).activeTestData.mechanicId == 'taboo'
+          && (turn.endsAt == null || request.time < turn.endsAt)
+          && member.teamId is string && member.teamId != turn.teamId;
+      }
+      allow get: if isCurrentPerformer(sessionId, turnId) || (signedIn() && tabooOpponent()) || (conventional(sessionId) && isOwner(room(sessionId).hostId));
       allow create: if conventional(sessionId) && isOwner(sessionDocument(sessionId).hostId)
         && request.resource.data.keys().hasOnly(['text'])
         && request.resource.data.text is string

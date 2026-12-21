@@ -2,6 +2,15 @@
 
 Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por área se encuentran en DEVELOPMENT_HANDOFF.md.
 
+## Juego presencial · 21 de diciembre de 2026
+
+- [x] Proclamar al equipo ganador y los empates en TV y móvil. Colocar la revisión de respuestas bajo la prueba activa.
+- [x] Reproducir una melodía original en bucle durante las pruebas sin audio ni vídeo, con controles de silencio, volumen y ambientación.
+- [x] Terminar La lista y Alto el lápiz en Respuestas. Mostrar el recuento de palabras válidas de La lista y mantener la puntuación manual.
+- [x] Reservar la puja y la retirada al anfitrión del equipo en turno.
+- [x] Repartir hasta tres películas o tarjetas de Tabú por equipo con reloj compartido, pase del intérprete, validación del presentador e infracción señalada desde un móvil rival.
+- [ ] Comprobar en la sala el volumen de la melodía con varios equipos hablando.
+
 ## Integración externa y modo sorpresa — en curso
 
 - [x] Importar y recuperar las 37 pruebas y la piloto por HTTP en Firebase Emulator y jugar seis mecánicas desde Studio, Host, TV y Chrome móvil emulado.

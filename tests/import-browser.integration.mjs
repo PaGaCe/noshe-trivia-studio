@@ -96,6 +96,10 @@ async function importer(token) {
     manifest.tests = manifest.tests.slice(0,surpriseRounds.length);
     const taboo = manifest.tests.find(test=>test.libraryId===32);
     if (taboo) taboo.content = "Cuarzo turquesa|uno|dos|tres|cuatro|cinco|seis\nDelta violeta|astro|noche|satélite|cielo|órbita|cráter";
+    if (turns) {
+      manifest.tests.find(test => test.libraryId === 29).content = "Viaje\nTren\nHorizonte\nBosque\nFaro\nEstrella";
+      taboo.content += "\nBosque|árbol|hoja|rama|raíz|tronco|verde\nNube|cielo|agua|lluvia|viento|gris|blanco\nMesa|silla|madera|pata|comer|tabla|mueble\nLlave|puerta|cerradura|metal|abrir|diente|bolsillo";
+    }
     const used = new Set(manifest.tests.flatMap(test => Object.values(test.assets)));
     for (const id of assets.keys()) if (!used.has(id)) assets.delete(id);
   }
@@ -448,15 +452,20 @@ try {
   await textAnswer("Tema 6","Escribe el nombre de la canción...");
   await reveal("Tema 6");
   await activate("Culturetas");
+  await tv.wait("document.querySelector('audio[loop]')?.readyState >= 2", "melodía preparada");
+  if (await tv.run("document.body.innerText.includes('Activar sonido en la TV')")) await tv.click("Activar sonido en la TV");
+  await tv.wait("document.querySelector('audio[loop]')?.currentTime > 0", "melodía en reproducción");
   if (surprise) {
     await host.call("Page.reload");
     await host.contains("Consulta 17");
     assert.equal(await host.run("document.body.innerText.includes('Solución 17')"),false);
   }
   await textAnswer("Solución 17");
+  await host.wait(roundCard("Culturetas")+".querySelector('section')?.innerText.includes('Solución 17')", "respuesta bajo la prueba activa");
   await reveal("Solución 17");
   await activate("Publicidad encubierta");
   await plays("video");
+  assert.equal(await tv.run("Boolean(document.querySelector('audio[loop]'))"),false);
   await mobile.input("form input","Anuncio");
   await mobile.click("Enviar respuesta");
   // Wait for the server receipt before reloading and replacing the TV.
@@ -624,7 +633,6 @@ try {
       await screen.contains("Respuesta enviada");
     }
     await host.click("Respuestas");
-    await host.click("Solución",roundCard(activeRound));
     await award("Válida · 1");
 
     for (const [title,id,points] of [["Esta se las tRAE",11,1],["De sentido común",12,3],["La peruanada",13,1]]) {
@@ -783,7 +791,6 @@ try {
       await host.click("Válida",review);
       await host.wait("(("+review+")?.innerText.match(/PENDIENTE/g)?.length||0)<"+pending);
     }
-    await host.click("Solución",roundCard(activeRound));
     await host.click("Aplicar puntuación de La lista");
     await host.contains("Puntuación de La lista aplicada");
     // Ties pay both teams because the second copy of Río does not increase the count.
@@ -814,12 +821,13 @@ try {
         await host.wait("(()=>{const sel="+card+".querySelector('select');const opt=[...sel?.options??[]].find(o=>o.text==="+JSON.stringify(person)+");if(!opt)return false;sel.value=opt.value;sel.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
         await host.click("Empezar turno",card);
         await screen.contains(word);
-        assert.equal(await other.run("document.body.innerText.includes("+JSON.stringify(word)+")"),false);
+        if (title === "Tabú") await other.contains(word);
+        else assert.equal(await other.run("document.body.innerText.includes("+JSON.stringify(word)+")"),false);
         assert.equal(await tv.run("document.body.innerText.includes("+JSON.stringify(word)+")"),false);
         assert.equal(await host.run("document.body.innerText.includes("+JSON.stringify(word)+")"),false);
         const turn = (await stageData()).performance.mapValue.fields.turn.mapValue.fields.id.stringValue;
         const url = firebase+"/sessions/"+surpriseSession+"/performancePrompts/"+turn;
-        if (screen === secondMobile) assert.equal((await fetch(url,{headers:ownerHeaders})).status,403);
+        if (screen === secondMobile && title !== "Tabú") assert.equal((await fetch(url,{headers:ownerHeaders})).status,403);
         if (title === "A lo Picasso") {
           const point = await screen.wait(`(() => {
             const board = document.querySelector('[aria-label="Pizarra para dibujar con el dedo"]');
@@ -834,7 +842,14 @@ try {
           await screen.call("Input.dispatchMouseEvent",{type:"mouseReleased",x:point.x+25,y:point.y+25,button:"left",clickCount:1});
           await tv.wait("Boolean(document.querySelector('[aria-label^=\"Dibujo en directo\"] path'))","trazo del móvil en TV");
         }
-        await host.click("Cerrar turno",card);
+        if (turns && title !== "A lo Picasso") {
+          if (title === "Tabú") await other.click("Marcar como errónea");
+          else await screen.click("Pasar tarjeta");
+          await host.contains("Tarjeta 2 de 3");
+          await host.click("Validar acierto",card);
+          await host.contains("Tarjeta 3 de 3");
+          await screen.click("Pasar tarjeta");
+        } else await host.click("Cerrar turno",card);
         await host.wait("!"+card+".innerText.includes('Cerrar turno')","turno cerrado");
         await screen.wait("!document.body.innerText.includes("+JSON.stringify(word)+")","consigna retirada del móvil");
       }
@@ -852,10 +867,11 @@ try {
       await secondMobile.input("form input", "2");
       await secondMobile.click("Confirmar puja");
     }
-    await teammateMobile.contains("¡Os toca pujar!");
+    await teammateMobile.contains("El anfitrión de tu equipo");
+    await mobile.contains("¡Os toca pujar!");
     await secondMobile.wait("!document.querySelector('form input[type=number]')", "controles ocultos fuera de turno");
-    await teammateMobile.input("form input", "5");
-    await teammateMobile.click(queue[0].mapValue.fields.name.stringValue === "Rivales QA" ? "Subir puja" : "Confirmar puja");
+    await mobile.input("form input", "5");
+    await mobile.click(queue[0].mapValue.fields.name.stringValue === "Rivales QA" ? "Subir puja" : "Confirmar puja");
     await secondMobile.click("Retirarse");
     await host.click("Empezar prueba",roundCard(activeRound));
     for (let hits = 0; hits < 5; hits++) await host.click(`Respuesta válida (${hits}/5)`);
@@ -880,7 +896,7 @@ try {
     console.log("Listas, turnos privados, subasta y reloj oculto comprobados:",turnRounds.length);
   }
   await host.click("Finalizar sesión");
-  await tv.contains("¡Gracias por jugar!");
+  await tv.wait("/Equipo ganador|Empate en el primer puesto/.test(document.body.innerText)", "resultado final");
   await mobile.contains("Concurso terminado");
   await secondMobile.contains("Concurso terminado");
   console.log("Studio, Host, TV, QR visible, móvil, piloto, respuestas, puntuación, reconexión, multimedia y cierre comprobados");

@@ -1,8 +1,18 @@
 # ¡Noshe de Trivia! Studio — Traspaso de desarrollo
 
-Actualizado el 20 de diciembre de 2026.
+Actualizado el 21 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
+
+### Turnos, respuestas y cierre de la sesión · 21 de diciembre de 2026
+
+La TV y los móviles muestran el resultado final, incluidos los empates. La revisión del Host está dentro de la prueba activa. En sorpresa se mantiene el contador de entregas hasta cerrar la recepción. La lista muestra los totales de palabras válidas distintas por equipo y, al igual que Alto el lápiz, permite continuar desde Respuestas.
+
+Cine para sordos y Tabú reparten hasta tres tarjetas por equipo, una por equipo en cada vuelta. Los concursos con menos contenido reparten la misma cantidad a todos. El pase del intérprete, el primer aviso de infracción de un rival en Tabú o el acierto validado por el presentador avanzan una tarjeta. La ruta `/api/performance` comprueba identidad, turno y vencimiento en una transacción. Los puntos se asignan por separado. Firestore autoriza la lectura de la tarjeta de Tabú al rival durante el turno y reserva las pujas por equipo al capitán.
+
+La ambientación predeterminada usa la composición original `public/audio/tertulia.mp3` de 35,84 segundos, con bucle en TV y ajuste independiente en Studio. Las pruebas con audio o vídeo conservan su propio sonido. Chrome reprodujo la melodía durante Culturetas y comprobó que desaparece durante el vídeo de Publicidad encubierta. El nivel adecuado para la sala queda pendiente del ensayo presencial.
+
+Pasaron 16 comprobaciones unitarias y 15 de integración y reglas. Chrome completó partidas convencional y sorpresa con móviles emulados. Se comprobó el resultado final, la revisión dentro de la prueba, la capitanía en la puja y el avance de las tres tarjetas de Cine y Tabú.
 
 ### Aciertos parciales de El código secreto · 20 de diciembre de 2026
 

@@ -11,7 +11,7 @@ import {
 import { getContestTestProgress, shouldShowIntermission } from "./contest-progress";
 import { mobilePilotDataForPhase, publicTestForPhase } from "./host-projection";
 import { readHostTest } from "./read-host-test";
-import { evaluatePasitoClue, pasitoClueKey, parseRoundDuration, readPasitoWinners, roundDuration, readExactNumber, normalizeRoundAnswer, silhouettePointsForClue, readTopTen, collectTopTenHits, rankTopTen, readTopTenResults, isPerformanceRound, readPrompts, performancePromptError, readTabooCard } from "./rounds";
+import { evaluatePasitoClue, pasitoClueKey, parseRoundDuration, readPasitoWinners, roundDuration, readExactNumber, normalizeRoundAnswer, silhouettePointsForClue, readTopTen, collectTopTenHits, rankTopTen, readTopTenResults, cardsPerTeam, isPerformanceRound, readPrompts, performancePromptError, readTabooCard } from "./rounds";
 import { rankAdvancedRound, readCodeClues, startAuction, advanceAuction, AUCTION_CHALLENGE_MS, type AdvancedState, type RoundResult } from "./advanced-rounds";
 import { projectedFields, verifiedTests } from "./surprise-policy";
 
@@ -254,7 +254,7 @@ async function phaseData(tx:Transaction, session:DocumentReference, state:Docume
       completed:0,turn:null,
     };
     if (next === "solution") {
-      data.solution = readPrompts(test.content).slice(0,data.performance.teamIds.length)
+      data.solution = readPrompts(test.content).slice(0,data.performance.teamIds.length * cardsPerTeam(test.mechanicId,readPrompts(test.content).length,data.performance.teamIds.length))
         .map(prompt=>test.mechanicId === "taboo" ? readTabooCard(prompt).word : prompt).join("\n");
     }
   }
@@ -320,9 +320,11 @@ async function possiblePoints(tx:Transaction, session:DocumentReference, active:
 }
 
 async function score(tx:Transaction, session:DocumentReference, state:DocumentData, body:Command) {
-  check((state.activePhase === "solution" || (state.activePhase === "answers" && body.action === "topTenAward")) &&
-    state.activeTestId !== MOBILE_PILOT_TEST_ID);
   const active = state.activeTestData;
+  const canReview = state.activePhase === "answers" && (body.action === "topTenAward" ||
+    (active.isLaLista && ["listAward", "score"].includes(String(body.action))) ||
+    (active.isAltoElLapiz && ["review", "score"].includes(String(body.action))));
+  check((state.activePhase === "solution" || canReview) && state.activeTestId !== MOBILE_PILOT_TEST_ID);
   const awards = new Map<string,number>();
   function add(teamId:string|null,points:number) {
     if (teamId && points) awards.set(key(teamId),(awards.get(teamId) ?? 0)+points);
@@ -458,6 +460,7 @@ export async function submitSurpriseBid(db:Firestore, uid:string, body:Command) 
     const teamId = member.get("teamId");
     if (!(mode === "individual" && owner === uid || mode === "team" && typeof teamId === "string" && owner === teamId))
       throw missing();
+    if (mode === "team" && (await tx.get(session.collection("teams").doc(teamId))).get("captainUid") !== uid) throw missing();
     active.advanced = nextBid(active.advanced,body);
     save(tx,session,state);
     return {submitted:true};
@@ -502,6 +505,7 @@ async function changeTurnCompetition(tx:Transaction, session:DocumentReference, 
       return true;
     }
     case "auctionMove":
+      check((active.participationMode || state.settings.participationMode) === "oral");
       active.advanced = nextBid(round,body);
       return true;
     case "auctionChallenge":
@@ -558,7 +562,7 @@ export async function controlSurprise(db:Firestore,uid:string,body:Command) {
         break;
       case "activate": {
         const nextId = state.intermissionNextTestId ?? ids[position+1];
-        check(state.status === "live" && (phase === "solution" || state.intermissionNextTestId) &&
+        check(state.status === "live" && (phase === "solution" || (phase === "answers" && (active.isLaLista || active.isAltoElLapiz)) || state.intermissionNextTestId) &&
           nextId && nextId === body.testId);
         const progress = getContestTestProgress(ids.map(id => ({id})),nextId)!;
         const pause = shouldShowIntermission(state.testProgress,progress,state.intermissionShown === true);
@@ -592,11 +596,12 @@ export async function controlSurprise(db:Firestore,uid:string,body:Command) {
           session.collection("participants").doc(performerUid),
           db.collection("surpriseContests").doc(state.contestId).collection("tests").doc(state.activeTestId));
         check(team.exists && member.get("teamId") === teamId && member.get("connected") === true);
-        const prompt = readPrompts(test.get("content"))[performance.completed];
+        const prompts = readPrompts(test.get("content"));
+        const prompt = prompts[performance.completed];
         check(prompt);
         const id = randomBytes(16).toString("hex");
         const duration = roundDuration(active.mechanicId,test.get("duration"));
-        performance.turn = {id,teamId,teamName:team.get("name"),performerUid,performerName:member.get("displayName"),
+        performance.turn = {card:0,cards:cardsPerTeam(active.mechanicId,prompts.length,performance.teamIds.length),id,teamId,teamName:team.get("name"),performerUid,performerName:member.get("displayName"),
           endsAt:duration ? Timestamp.fromMillis(Date.now()+duration) : null};
         tx.create(session.collection("performancePrompts").doc(id),{text:prompt});
         break;
