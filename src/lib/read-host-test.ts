@@ -24,7 +24,7 @@ export function readHostTest(id:string, data:DocumentData, fallbackOrder:number)
       data.duration == null
         ? ""
         : String(data.duration),
-    points: mechanicId === "top_ten" ? (data.topTenScoringVersion === 2 ? 3 : TOP_TEN_FULL_POINTS) : readTestPoints(data.points),
+    points: mechanicId === "top_ten" ? (data.topTenScoringVersion === 2 ? 3 : TOP_TEN_FULL_POINTS) : readTestPoints(data.points, mechanicId === "drawing_telephone" ? 0 : 1),
     numericScoringVersion: data.numericScoringVersion === 2 ? 2 : undefined,
     potatoRulesVersion: data.potatoRulesVersion === 2 ? 2 : undefined,
     content: data.content || "",

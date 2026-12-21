@@ -3,6 +3,14 @@ import type { PresentationScene } from "@/lib/presentation-scenes";
 
 export function AdvancedPresentationSet({ scene }: { scene: PresentationScene }) {
   switch (scene) {
+    case "telephone":
+      return (
+        <div className="telephone-set" aria-hidden="true">
+          <div className="telephone-set__card">☎</div>
+          <div className="telephone-set__card">✎</div>
+          <div className="telephone-set__card">?</div>
+        </div>
+      );
     case "taboo":
       return (
         <div className="advanced-set" data-set={scene}>

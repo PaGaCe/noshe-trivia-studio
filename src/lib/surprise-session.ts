@@ -648,7 +648,7 @@ export async function controlSurprise(db:Firestore,uid:string,body:Command) {
         break;
       case "test": case "answers": case "solution":
         check((action === "test" && phase === "introduction") ||
-          (action === "answers" && phase === "test" && !active.clipsPlaying &&
+          (action === "answers" && phase === "test" && active.mechanicId !== "drawing_telephone" && !active.clipsPlaying &&
             (!active.performance || active.performance.completed === active.performance.teamIds.length) &&
             (!["auction","hot_potato"].includes(active.mechanicId) || active.advanced?.status === "done") && active.whatNextStage !== "preview" && active.observationQuestions !== false) ||
           (action === "solution" && phase === "answers" && (!active.isPasitoAPasito || active.pasitoEnd)));

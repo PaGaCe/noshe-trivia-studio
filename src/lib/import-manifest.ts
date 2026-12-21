@@ -75,11 +75,11 @@ export function readImportManifest(value: unknown): ImportManifest | null {
   }
   if (!keys(c, ["name", "subtitle", "surprise", ...(c.participants === undefined ? [] : ["participants"])]) || !text(c.name, 120) || !(c.name as string).trim() || !text(c.subtitle, 200) || typeof c.surprise !== "boolean") return null;
   if (!keys(p, ["question", "answers", "correctOption", "duration", "participationMode"]) || !text(p.question, 500) || !record(p.answers) || !keys(p.answers, ["A", "B", "C", "D"]) || !Object.values(p.answers).every((answer) => text(answer, 500)) || typeof p.correctOption !== "string" || typeof p.participationMode !== "string" || !["A", "B", "C", "D"].includes(String(p.correctOption)) || !duration(p.duration) || !["team", "individual", "oral"].includes(String(p.participationMode))) return null;
-  if (value.tests.length < 1 || value.tests.length > 37) return null;
+  if (value.tests.length < 1 || value.tests.length > 38) return null;
   const ids = new Set<number>();
   let assetCount = 0;
   for (const test of value.tests) {
-    if (!record(test) || !testKeys(test) || !Number.isInteger(test.libraryId) || (test.libraryId as number) < 1 || (test.libraryId as number) > 37 || ids.has(test.libraryId as number) || !text(test.content, 16000) || !text(test.solution, 16000) || !duration(test.duration) || !Number.isSafeInteger(test.points) || (test.points as number) < 1 || (test.points as number) > 100 || typeof test.participationMode !== "string" || !["team", "individual", "oral", "inherit"].includes(String(test.participationMode)) || !record(test.assets)) return null;
+    if (!record(test) || !testKeys(test) || !Number.isInteger(test.libraryId) || (test.libraryId as number) < 1 || (test.libraryId as number) > 38 || ids.has(test.libraryId as number) || !text(test.content, 16000) || !text(test.solution, 16000) || !duration(test.duration) || !Number.isSafeInteger(test.points) || (test.points as number) < (test.libraryId === 38 ? 0 : 1) || (test.points as number) > 100 || typeof test.participationMode !== "string" || !["team", "individual", "oral", "inherit"].includes(String(test.participationMode)) || !record(test.assets)) return null;
     if (test.details !== undefined) {
       if (!text(test.details, 16000)) return null;
       try { if (!record(JSON.parse(test.details as string))) return null; } catch { return null; }

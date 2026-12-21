@@ -117,7 +117,7 @@ function readSavedTest(document: QueryDocumentSnapshot, id: number, fallbackOrde
     icon: data.icon || "🎯",
     description: mechanicId === "top_ten" ? readTopTenDescription(data.description || "") : data.description || "",
     duration: data.duration == null ? "" : String(data.duration),
-    points: mechanicId === "top_ten" ? (data.topTenScoringVersion === 2 ? 3 : TOP_TEN_FULL_POINTS) : readTestPoints(data.points),
+    points: mechanicId === "top_ten" ? (data.topTenScoringVersion === 2 ? 3 : TOP_TEN_FULL_POINTS) : readTestPoints(data.points, mechanicId === "drawing_telephone" ? 0 : 1),
     ...(data.topTenScoringVersion === 2 ? { topTenScoringVersion: 2 as const } : {}),
     ...(data.numericScoringVersion === 2 ? { numericScoringVersion: 2 as const } : {}),
     ...(data.potatoRulesVersion === 2 ? { potatoRulesVersion: 2 as const } : {}),
@@ -391,8 +391,8 @@ export default function HomePage() {
       setAuthError("Introduce una duración de al menos 1 segundo, usa 0 o deja el campo vacío.");
       return false;
     }
-    if (!Number.isSafeInteger(points) || points < 1) {
-      setAuthError("El valor de la prueba debe ser un número entero de al menos 1 punto.");
+    if (!Number.isSafeInteger(points) || points < (editingTestMechanicId === "drawing_telephone" ? 0 : 1)) {
+      setAuthError(editingTestMechanicId === "drawing_telephone" ? "Introduce 0 o un número entero de puntos." : "El valor de la prueba debe ser un número entero de al menos 1 punto.");
       return false;
     }
 
@@ -414,10 +414,10 @@ export default function HomePage() {
       type: editingTestType.trim(),
       mechanicId: editingTestMechanicId,
       description: editingTestDescription.trim(),
-      duration: storedDuration || (editingTestMechanicId !== "top_ten" && defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
+      duration: editingTestMechanicId === "drawing_telephone" ? "" : storedDuration || (editingTestMechanicId !== "top_ten" && defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
       points,
       content: editingTestContent,
-      solution: editingTestSolution,
+      solution: editingTestMechanicId === "drawing_telephone" ? "" : editingTestSolution,
       mediaUrl:
         isOrderingTest(mechanicTitle, editingTestMechanicId) ||
         isAltoElLapizTest(mechanicTitle) ||
@@ -449,7 +449,7 @@ export default function HomePage() {
       logoMysteryImageName: editingLogoMysteryImageName,
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
-      participationMode: editingTestParticipationMode || "inherit",
+      participationMode: editingTestMechanicId === "drawing_telephone" ? "individual" : editingTestParticipationMode || "inherit",
       presentation: editingPresentation,
       ...(isOrderingTest(mechanicTitle, editingTestMechanicId)
         ? { orderingItems: editingOrderingItems }

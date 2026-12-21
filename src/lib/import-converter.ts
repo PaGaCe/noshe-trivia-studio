@@ -174,6 +174,11 @@ const adapters: Record<number, Adapter> = {
     return {};
   },
   36: clues, 37: primary("video"),
+  38(input) {
+    requireValid(!input.solution.trim() && !parseRoundDuration(input.duration) && input.participationMode === "individual",
+      "telephone_configuration_invalid");
+    return {};
+  },
 };
 
 const fixedSeconds: Record<number, number> = { 1:0,3:0,7:0,9:120,19:0,20:0,21:0,23:0,26:0,27:240,28:60,29:90,31:90,32:60,33:30,34:0,35:120,36:120 };

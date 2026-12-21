@@ -118,7 +118,7 @@ Se podrán reutilizar temáticas y mecánicas, pero no sus contenidos exactos.
 
 
 # 3. Catálogo
-Consultar las 37 fichas y la piloto en los documentos asociados. Seleccionar 30 pruebas de biblioteca por defecto; la piloto se considera adicional a efectos de planificación (criterio propuesto, confirmar si se desea contarla). No repetir mecánicas salvo petición expresa.
+Consultar las 38 fichas y la piloto en los documentos asociados. Seleccionar 30 pruebas de biblioteca por defecto; la piloto se considera adicional a efectos de planificación (criterio propuesto, confirmar si se desea contarla). No repetir mecánicas salvo petición expresa.
 
 # 4. Generación multimedia
 

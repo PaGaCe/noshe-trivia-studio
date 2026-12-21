@@ -50,6 +50,7 @@ function completeImport(initialTests) {
   set(35,"","A|a1|a2|a3|a4\nB|b1|b2|b3|b4\nC|c1|c2|c3|c4");
   set(36,JSON.stringify({clues:[{text:"A"},{text:"B"},{text:"C"},{text:"D"}]}),"0123");
   file(36,"clues.2");set(37,"","Anuncio");file(37,"mediaUrl","video/mp4");
+  if (tests.some(test => test.libraryId === 38)) set(38,"Pulpo con paraguas","");
   return {assets,manifest:{schemaVersion:1,contest:{name:"QA",subtitle:"",surprise:false},
     pilot:{question:"P",answers,correctOption:"C",duration:"1",participationMode:"team"},tests}};
 }

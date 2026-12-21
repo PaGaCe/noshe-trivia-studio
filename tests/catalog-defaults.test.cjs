@@ -177,12 +177,12 @@ const {canActivateTest} = require("../src/lib/test-readiness.ts");
 
 const {completeImport} = require("./import-fixture.cjs");
 
-test("37 adaptadores, versiones, activación y proyección por fase",()=>{
+test("38 adaptadores, versiones, activación y proyección por fase",()=>{
   const {manifest,assets}=completeImport(initialTests);
   assert.ok(readImportManifest(manifest));
   const result=convertImport(manifest,"a".repeat(64),assets);
   assert.equal(result.ok,true,JSON.stringify(result.issues));
-  assert.equal(result.tests.length,37);
+  assert.equal(result.tests.length,38);
   assert.deepEqual(verifiedTests, result.tests.map(({libraryId})=>libraryId));
   assert.equal(result.bindings.length,assets.size);
   assert.equal(result.tests[21].numericScoringVersion,2);

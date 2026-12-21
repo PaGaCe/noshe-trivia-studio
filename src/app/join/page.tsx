@@ -1,5 +1,7 @@
 "use client";
 
+import { TelephoneHistory, TelephoneMobile } from "@/components/TelephoneRound";
+import type { TelephoneProgress } from "@/lib/telephone";
 import { liveDocument, resolveSurpriseRoom, saveSingleAnswer, surpriseCommand } from "@/lib/surprise-client";
 
 import { useImportMedia } from "@/lib/use-import-media";
@@ -173,6 +175,7 @@ export default function JoinPage() {
     logoMysteryImageName: string;
     logoSolutionImageUrl: string;
     logoSolutionImageName: string;
+    telephone: TelephoneProgress | null;
     isMobilePilot: boolean;
     pilotCorrectOption: MobilePilotOption | null;
     pilotOptions: ReturnType<typeof readPilotSettings>["answers"];
@@ -469,13 +472,15 @@ export default function JoinPage() {
         const altoPrompt = readAltoElLapizPrompt(
           `${typeof test.altoLetter === "string" ? test.altoLetter : "A"}\n${typeof test.altoTheme === "string" ? test.altoTheme : ""}`,
         );
+        const mechanicId = readTestMechanicId(test.mechanicId, mechanicTitle);
         setActiveTest({
           mechanicTitle,
           name: readTestName(test.name || "Prueba activa"),
           type: test.type || "",
-          mechanicId: readTestMechanicId(test.mechanicId, mechanicTitle),
+          mechanicId,
           description: test.description || "",
-          points: readTestPoints(test.points),
+          telephone: test.telephone ?? null,
+          points: readTestPoints(test.points, mechanicId === "drawing_telephone" ? 0 : 1),
           content: test.content || "",
           solution: test.solution || "",
           mediaUrl: surprise && /^(audio|video)\//.test(test.mediaType ?? "") ? "" : test.mediaUrl || "",
@@ -941,6 +946,7 @@ export default function JoinPage() {
     .filter((entry) => entry.teamId)
     .filter((entry, index, list) => list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index)
     .slice(0, answerRevealIndex);
+  const telephoneRound = activeTest?.mechanicId === "drawing_telephone";
   const liveTestScreen = joined && sessionStatus === "live" && activeTest !== null;
   const intermissionScreen = joined && sessionStatus === "live" && intermission;
 
@@ -1127,10 +1133,15 @@ export default function JoinPage() {
 
         {liveTestScreen && activeTest && (
           <section key={activeTestId + "/" + activePhase} className={`${phaseTransitionClass} border p-5 text-left shadow-xl sm:p-7`} style={mobilePanelStyle(design, activePhase)}>
+            {telephoneRound && activePhase === "test" ? (
+              <TelephoneMobile key={activeTest.telephone?.id + "/" + activeTest.telephone?.cursor} sessionId={sessionId} testId={activeTestId} progress={activeTest.telephone} />
+            ) : telephoneRound && activePhase === "solution" ? (
+              <TelephoneHistory sessionId={sessionId} testId={activeTestId} progress={activeTest.telephone} />
+            ) : <>
             {!orderingActive && !songGuessActive && !milOjosActive && (
               <>
                 <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
-                  {activePhase === "solution" ? "Solución" : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
+                  {activePhase === "solution" ? (telephoneRound ? "Cadena revelada" : "Solución") : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
                 </p>
                 {laUnionActive ? (
                   <h2 className="mt-2 text-2xl font-black wrap-anywhere sm:text-3xl">{activeTest.name}</h2>
@@ -1144,7 +1155,7 @@ export default function JoinPage() {
                   className="mt-2 text-2xl sm:text-3xl"
                 />}
                 {activeTest.type && !laUnionActive && <p className="mt-1 text-xs font-bold text-[#6F5A20]">{activeTest.type}</p>}
-                {!activeTest.isMobilePilot && (
+                {!activeTest.isMobilePilot && activeTest.points > 0 && (
                   <p className="mt-3 w-fit rounded-full bg-[var(--look-primary)] px-4 py-2 text-sm font-black text-[color:var(--look-on-primary)]">
                     {geoGuessrActive
                       ? "Hasta 3 puntos · calle 3 / barrio 2"
@@ -1677,6 +1688,7 @@ export default function JoinPage() {
                 Esta prueba se responde de forma oral. Espera las indicaciones del presentador.
               </p>
             )}
+            </>}
           </section>
         )}
 

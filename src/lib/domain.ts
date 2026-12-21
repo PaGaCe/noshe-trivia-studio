@@ -73,6 +73,7 @@ export const TEST_MECHANICS = [
   { id: "riddle", label: "Adivinanza de texto o imagen" },
   { id: "number", label: "Respuesta numérica exacta" },
   { id: "drawing", label: "Dibujo por turnos" },
+  { id: "drawing_telephone", label: "Cadena de dibujos y palabras" },
   { id: "mime", label: "Mímica por turnos" },
   { id: "silhouette", label: "Identificar con dos pistas visuales" },
   { id: "top_ten", label: "Lista de diez respuestas" },
@@ -1007,10 +1008,10 @@ export function isCompleteLetterSequence(value: string) {
   return letters.length === 5 && new Set(letters).size === 5;
 }
 
-export function readTestPoints(value: unknown) {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1
+export function readTestPoints(value: unknown, minimum = 1) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= minimum
     ? value
-    : 1;
+    : minimum;
 }
 
 export function defaultImageGuessPrompt(

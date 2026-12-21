@@ -7,6 +7,7 @@ const origin = "http://127.0.0.1:3188";
 const debug = "http://127.0.0.1:" + (process.env.CONTEST_QA_CHROME_PORT || "9318");
 const surprise = process.argv.includes("--surprise");
 const sequences = process.argv.includes("--sequences");
+const telephone = process.argv.includes("--telephone");
 const turns = surprise && process.argv.includes("--turns");
 const catalogue = surprise && process.argv.includes("--catalogue");
 const standard = catalogue || (surprise && process.argv.includes("--standard"));
@@ -14,7 +15,7 @@ const secretCode = surprise && !standard && process.argv.includes("--secret-code
 const standardRounds = [2,3,4,7,11,12,13,16,21,22,23,24,25,26,27,35,36,8,14,18,9,30];
 const turnRounds = [15,31,28,29,32,33,34];
 const surpriseRounds = [1,6,17,37,20,19,...(sequences ? [10,5] : []),
-  ...(standard ? standardRounds : secretCode ? [36] : []),...(catalogue || turns ? turnRounds : [])];
+  ...(standard ? standardRounds : secretCode ? [36] : []),...(catalogue || turns ? turnRounds : []), ...(telephone ? [38] : [])];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await (await fetch(debug + "/json/version")).json();
 async function connect(url) {
@@ -86,7 +87,7 @@ async function importer(token) {
   }
   const { tests } = await request("catalog");
   const {manifest,assets} = completeImport(tests.map(({libraryId,...test}) => ({...test,id:libraryId})));
-  const demo = surprise ? surpriseRounds : [1,6,17,37,20,19,10,5];
+  const demo = surprise ? surpriseRounds : [1,6,17,37,20,19,10,5, ...(telephone ? [38] : [])];
   manifest.tests = [...demo.map(id => manifest.tests.find(test => test.libraryId === id)),
     ...manifest.tests.filter(test => !demo.includes(test.libraryId))];
   if (surprise) {
@@ -157,16 +158,16 @@ try {
     await studio.contains("Las preguntas se descubren");
     assert.equal(await studio.run("/Título reservado|Consulta 17|Destino|Nombre 1|Pregunta de ensayo reservada|Clonar concurso/.test(document.body.innerText)"),false);
   } else {
-  await studio.contains("37 pruebas");
+  await studio.contains(manifest.tests.length + " pruebas");
   await studio.click("Mis concursos");
-  await studio.wait("document.querySelector('button[aria-label=\"Abrir concurso QA\"]')?.innerText.includes('37 pruebas')", "concurso importado en Mis concursos");
+  await studio.wait("document.querySelector('button[aria-label=\"Abrir concurso QA\"]')?.innerText.includes(" + JSON.stringify(manifest.tests.length + " pruebas") + ")", "concurso importado en Mis concursos");
   await studio.click("Abrir concurso QA");
   await studio.contains("Publicidad encubierta");
   // Comprobar la persistencia de todos los documentos a través de Firestore Emulator.
   const snapshot = await fetch("http://127.0.0.1:8188/v1/projects/demo-noshe-generador/databases/(default)/documents/contests/"+contestId+"/tests?pageSize=100", {headers:{Authorization:"Bearer "+account.idToken}});
   assert.equal(snapshot.status,200);
   const rows = (await snapshot.json()).documents.map(row=>row.fields).sort((a,b)=>a.order.integerValue-b.order.integerValue);
-  assert.equal(rows.length,37);
+  assert.equal(rows.length, manifest.tests.length);
   for (const [i,row] of rows.entries()) {
     const test=manifest.tests[i];
     assert.equal(Number(row.libraryId.integerValue),test.libraryId);
@@ -269,8 +270,9 @@ try {
     console.log("QR de la TV decodificado a partir de sus píxeles");
   }
   assert.equal(qrUrl,origin+hostLink.replace("/host","/join"));
-  const sameStudioIdentity = surprise && !turns && !standard && !secretCode;
+  const sameStudioIdentity = surprise && !turns && !standard && !secretCode && !telephone;
   const mobile = await tab(sameStudioIdentity ? studioContext : await context(),qrUrl.slice(origin.length),true);
+  if (telephone) await mobile.call("Page.bringToFront");
   await mobile.wait("document.querySelector('input[placeholder=\"000000\"]')?.value.length===6","código leído del enlace QR");
   await mobile.input('input[placeholder="Ej. Pablo"]',"Capitana QA");
   await mobile.input('input[placeholder="Ej. Los Trivialistas"]',"Equipo QA");
@@ -279,6 +281,7 @@ try {
   await mobile.click("Confirmar anfitrión");
   await mobile.contains("Tú enviarás las respuestas");
   const secondMobile = await tab(await context(),qrUrl.slice(origin.length),true);
+  if (telephone) await secondMobile.call("Page.bringToFront");
   let teammateMobile;
   await secondMobile.wait("Boolean([...document.querySelectorAll('option')].find(o=>o.text==='Unirse a Equipo QA'))","equipo en el segundo móvil");
   await secondMobile.input('input[placeholder="Ej. Pablo"]',"Compañera QA");
@@ -301,8 +304,9 @@ try {
   await secondMobile.click("Unirme a la sesión");
   await secondMobile.contains("Esta persona responderá por el equipo.");
   }
-  if (turns) {
+  if (turns || telephone) {
     teammateMobile = await tab(await context(), qrUrl.slice(origin.length), true);
+    if (telephone) await teammateMobile.call("Page.bringToFront");
     await teammateMobile.wait("[...document.querySelectorAll('option')].some(option=>option.text==='Unirse a Equipo QA')",
       "equipos cargados en el tercer móvil");
     await teammateMobile.input('input[placeholder="Ej. Pablo"]', "Suplente QA");
@@ -311,7 +315,7 @@ try {
     await teammateMobile.contains("Esta persona responderá por el equipo.");
   }
   const teamMembers = surprise ? ["Capitana QA"] : ["Capitana QA", "Compañera QA"];
-  if (turns) teamMembers.push("Suplente QA");
+  if (turns || telephone) teamMembers.push("Suplente QA");
   await tv.wait(`[...document.querySelectorAll('.noshe-lobby__team-grid > li')].some(team =>
     team.querySelector('strong').textContent === 'Equipo QA' &&
     ${JSON.stringify(teamMembers)}.every(name => team.innerText.includes(name)))`, "participantes agrupados en la TV");
@@ -372,6 +376,12 @@ try {
   let surpriseRoundIndex = 0;
   const roundCard = title => "[...document.querySelectorAll('h3')].find(e=>e.textContent===" +
     JSON.stringify(title) + ").closest('div.rounded-2xl.border.p-4')";
+  async function checkTelephonePresentation(title) {
+    if (title !== "Teléfono roto dibujado") return;
+    await tv.call("Page.bringToFront");
+    await tv.wait("Boolean(document.querySelector('[data-scene=telephone] img'))", "mascota de la presentación");
+    await tv.wait("Boolean(document.querySelector('audio[src$=\"telephone.mp3\"]'))", "melodía de la presentación");
+  }
   async function activate(title) {
     if (surprise) {
       await host.click("Activar");
@@ -379,6 +389,7 @@ try {
       if (await host.run("[...document.querySelectorAll('button')].some(el=>el.textContent.trim()==='Continuar concurso')"))
         await host.click("Continuar concurso");
       await tv.contains(title);
+      await checkTelephonePresentation(title);
       // The active index is determined by the synthetic manifest order, not by Firestore.
       surpriseRoundIndex++;
       if (standard) {
@@ -406,6 +417,7 @@ try {
     const heading = JSON.stringify(title);
     await host.wait("(()=>{const label=[...document.querySelectorAll('h3')].find(e=>e.textContent===" + heading + ");const activate=[...label?.parentElement.parentElement.querySelectorAll('button')??[]].find(e=>e.textContent.trim()==='Activar'&&!e.disabled);if(!activate)return false;activate.click();return true})()",title);
     await tv.contains(title);
+    await checkTelephonePresentation(title);
     if (await tv.run("document.querySelector('main').dataset.tvRound") !== "test") await host.click("Prueba",roundCard(title));
     activeRound = title;
     console.log("Prueba en TV:",title);
@@ -894,6 +906,40 @@ try {
     await host.click("Aplicar puntuación");
     await host.contains("Puntos aplicados");
     console.log("Listas, turnos privados, subasta y reloj oculto comprobados:",turnRounds.length);
+  }
+  if (telephone) {
+    await activate("Teléfono roto dibujado");
+    const card = roundCard("Teléfono roto dibujado");
+    for (const name of ["Capitana QA","Compañera QA","Suplente QA"]) await host.click(name, card);
+    await host.click("Empezar cadena",card);
+    await tv.wait("document.querySelector('audio[loop]')?.currentSrc.includes('telefono-roto-bucle.mp3')", "bucle de la prueba");
+    await mobile.contains("Dibuja: Pulpo con paraguas");
+    assert.equal(await tv.run("document.body.innerText.includes('Pulpo con paraguas')"), false);
+    assert.equal(await secondMobile.run("document.body.innerText.includes('Pulpo con paraguas')"), false);
+    async function draw(screen) {
+      const point = await screen.wait(`(() => {
+        const board = document.querySelector('[aria-label="Pizarra para el teléfono roto"]');
+        if (!board) return false;
+        board.scrollIntoView({block:"center"});
+        const rect = board.getBoundingClientRect();
+        return {x:Math.round(rect.left+rect.width/3),y:Math.round(rect.top+rect.height/3)};
+      })()`);
+      await screen.call("Page.bringToFront");
+      await screen.call("Input.dispatchMouseEvent",{type:"mousePressed",...point,button:"left",buttons:1,clickCount:1});
+      await screen.call("Input.dispatchMouseEvent",{type:"mouseMoved",x:point.x+25,y:point.y+25,button:"left",buttons:1});
+      await screen.call("Input.dispatchMouseEvent",{type:"mouseReleased",x:point.x+25,y:point.y+25,button:"left",clickCount:1});
+      await screen.click("Enviar dibujo");
+    }
+    await draw(mobile);
+    await secondMobile.wait("Boolean(document.querySelector('[aria-label=\"Dibujo de la cadena\"] path'))", "recepción del dibujo");
+    await secondMobile.input("form input","Medusa con sombrero");
+    await secondMobile.click("Enviar interpretación");
+    await teammateMobile.contains("Dibuja: Medusa con sombrero");
+    await draw(teammateMobile);
+    await host.click("Revelar cadena en TV",card);
+    await tv.contains("Pulpo con paraguas");
+    await tv.contains("Medusa con sombrero");
+    await mobile.contains("Resultado final");
   }
   await host.click("Finalizar sesión");
   await tv.wait("/Equipo ganador|Empate en el primer puesto/.test(document.body.innerText)", "resultado final");

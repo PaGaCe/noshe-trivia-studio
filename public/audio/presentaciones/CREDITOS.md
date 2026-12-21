@@ -42,3 +42,5 @@ Las grabaciones de Freesound y BigSoundBank indicadas abajo se usan bajo [CC0 1.
 | `connections.mp3` | Cuatro encajes de piezas, deslizamientos y acorde de resolución | Mezcla original con grabaciones de [Joseph Sardin y Axeline T.](https://bigsoundbank.com/torn-paper-4-s3241.html), [Joseph Sardin](https://bigsoundbank.com/gavel-1-blow-s1588.html) y [DavidGreck](https://bigsoundbank.com/switch-5-s0321.html) |
 | `safe.mp3` | Cuatro posiciones del dial y apertura del cerrojo | Mezcla original con grabaciones de [DavidGreck](https://bigsoundbank.com/switch-5-s0321.html) y [Joseph Sardin](https://bigsoundbank.com/barn-lock-locking-s1540.html) |
 | `advert.mp3` | Estática de sintonización y jingle retro original | Mezcla original con grabaciones de [DenisChardonnet](https://bigsoundbank.com/crackling-radio-1-s0312.html) y [DavidGreck](https://bigsoundbank.com/switch-5-s0321.html) |
+| `telephone.mp3` | Presentación de Teléfono roto dibujado | Composición original |
+| `../telefono-roto-bucle.mp3` | Bucle de Teléfono roto dibujado | Composición original |

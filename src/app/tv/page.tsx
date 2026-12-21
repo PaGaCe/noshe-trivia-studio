@@ -1,5 +1,7 @@
 "use client";
 
+import { TelephoneHistory, TelephoneStatus } from "@/components/TelephoneRound";
+import type { TelephoneProgress } from "@/lib/telephone";
 import { liveDocument, resolveSurpriseRoom, surpriseQaClient, useSurpriseProgress } from "@/lib/surprise-client";
 
 import { useImportMedia } from "@/lib/use-import-media";
@@ -227,6 +229,7 @@ export default function TvPage() {
     whatNextPreviewName: string;
     whatNextPreviewType: string;
     whatNextOptions: WhatNextOptions;
+    telephone: TelephoneProgress | null;
     isMobilePilot: boolean;
     pilotCorrectOption: MobilePilotOption | null;
     pilotOptions: ReturnType<typeof readPilotSettings>["answers"];
@@ -325,12 +328,13 @@ export default function TvPage() {
         const mechanicId = readTestMechanicId(activeTest.mechanicId, mechanicTitle);
         setTest({
           mechanicTitle,
+          telephone: activeTest.telephone ?? null,
           name: readTestName(activeTest.name || "Prueba activa"),
           type: activeTest.type || "",
           mechanicId,
           presentation: readTestPresentation(activeTest.presentation, mechanicTitle, mechanicId),
           description: activeTest.description || "",
-          points: readTestPoints(activeTest.points),
+          points: readTestPoints(activeTest.points, mechanicId === "drawing_telephone" ? 0 : 1),
           content: activeTest.content || "",
           solution: activeTest.solution || "",
           mediaUrl: activeTest.mediaUrl || "",
@@ -657,7 +661,8 @@ export default function TvPage() {
     );
   }
 
-  const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas" : "Solución";
+  const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas"
+    : test?.mechanicId === "drawing_telephone" ? "Cadena revelada" : "Solución";
   const imageGuess = isImageGuessTest(test?.mechanicTitle || "", test?.mechanicId);
   const scene = getPresentationScene(test?.name || "", test?.mechanicId, test?.presentation?.scene);
   const titleOnlyIntroduction = phase === "introduction" && Boolean(scene);
@@ -705,6 +710,7 @@ export default function TvPage() {
   const riddleRound = test?.mechanicId === "riddle";
   const silhouetteRound = test?.mechanicId === "silhouette";
   const pasitoRound = isPasitoAPasitoTest(test?.mechanicTitle || "");
+  const telephoneRound = test?.mechanicId === "drawing_telephone";
   const performanceRound = isPerformanceRound(test?.mechanicId);
   const performanceTurn = test?.performance?.turn;
   const answerSecondsRemaining =
@@ -892,7 +898,7 @@ export default function TvPage() {
       </ol>
     </aside>
   );
-  const pointsBadge = test && !isMobilePilot && !titleOnlyIntroduction && !laUnionAnswers && (
+  const pointsBadge = test && test.points > 0 && !isMobilePilot && !titleOnlyIntroduction && !laUnionAnswers && (
     <p className={`w-fit rounded-full px-4 py-1.5 text-sm font-black ${roundScreen ? "" : "mx-auto mt-4"}`}
       style={{ backgroundColor: design.accentColor, color: contrastInk(design.accentColor) }}>
       {topTenRound ? `Hasta ${test?.points ?? TOP_TEN_FULL_POINTS} puntos`
@@ -1014,7 +1020,7 @@ export default function TvPage() {
                 ref={backgroundMusicRef}
                 onLoadedMetadata={event => { event.currentTarget.volume = mediaVolume; }}
                 autoPlay loop muted={mediaMuted}
-                src={backgroundMusicUrl || "/audio/tertulia.mp3"}
+                src={backgroundMusicUrl || (telephoneRound ? "/audio/telefono-roto-bucle.mp3" : "/audio/tertulia.mp3")}
               />
           )}
           {playingClip ? (
@@ -1314,6 +1320,10 @@ export default function TvPage() {
                 ))}
               </ul>
             </section>
+          ) : telephoneRound && phase === "test" ? (
+            <section className="mx-auto mt-8 max-w-3xl rounded-3xl bg-[#DCE9DF] p-6 text-[#173F32]"><TelephoneStatus progress={test.telephone} /></section>
+          ) : telephoneRound && phase === "solution" && test.telephone ? (
+            <TelephoneHistory sessionId={sessionId} testId={activeTestId} progress={test.telephone} identity={pictureAuth} />
           ) : isMobilePilot && phase === "test" ? (
             <div className={`relative isolate mx-auto mt-10 max-w-3xl overflow-hidden rounded-[2rem] px-8 py-8`} style={panelStyle}>
               <Image

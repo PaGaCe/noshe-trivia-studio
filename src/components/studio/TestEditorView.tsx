@@ -296,6 +296,7 @@ export function TestEditorView({
   const pasitoAPasito = isPasitoAPasitoTest(mechanicTitle);
   const mapRound = editingTestMechanicId === "geo_pin";
   const advertRound = editingTestMechanicId === "hidden_ad";
+  const telephone = editingTestMechanicId === "drawing_telephone";
   const advanced = isAdvancedRound(editingTestMechanicId) || editingTestMechanicId === "taboo";
   const geoGuessr = !advanced && isGeoGuessrTest(mechanicTitle);
   const unoArribaUnoAbajo = isUnoArribaUnoAbajoTest(mechanicTitle);
@@ -535,7 +536,7 @@ export function TestEditorView({
             />
           </div>
 
-          <div>
+          {!telephone && <div>
             <label className="block text-sm font-bold">
               {performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
               <input type="number" min="0" step="any" value={editingTestDuration}
@@ -553,7 +554,7 @@ export function TestEditorView({
                   : pasitoAPasito ? "En el móvil, el tiempo se aplica a cada pista. Al agotarse, quienes falten pueden pasar. Deja vacío o usa 0 para jugar sin límite."
                     : "Déjalo vacío o escribe 0 para jugar sin límite."}
             </p>
-          </div>
+          </div>}
 
           <div>
             <label className="mb-2 block text-sm font-bold">
@@ -561,7 +562,7 @@ export function TestEditorView({
             </label>
             <input
               type="number"
-              min="1"
+              min={telephone ? 0 : 1}
               step="1"
               value={editingTestPoints}
               disabled={topTen}
@@ -571,11 +572,11 @@ export function TestEditorView({
               className="w-full rounded-xl border p-3 text-sm"
             />
             <p className="mt-1 text-xs text-[#829487]">
-              {topTen ? (Number(editingTestPoints) === 3 ? "Completar el Top 10 vale 3 puntos. Si nadie lo completa, el mejor resultado suma 2 puntos." : TOP_TEN_INSTRUCTIONS) : "Se mostrará durante la prueba. El presentador seguirá asignando los puntos manualmente."}
+              {topTen ? (Number(editingTestPoints) === 3 ? "Completar el Top 10 vale 3 puntos. Si nadie lo completa, el mejor resultado suma 2 puntos." : TOP_TEN_INSTRUCTIONS) : telephone ? "Usa 0 para jugar sin puntuación. El presentador puede asignar puntos manualmente." : "Se mostrará durante la prueba. El presentador seguirá asignando los puntos manualmente."}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#173F32]/10 bg-[#F6EEDC]/50 p-4">
+          {telephone ? <p className="text-sm font-bold">Turnos individuales desde el móvil. El presentador elige el orden.</p> : <div className="rounded-2xl border border-[#173F32]/10 bg-[#F6EEDC]/50 p-4">
             <p className="text-sm font-bold">Modalidad de participación</p>
             <p className="mt-1 text-xs text-[#829487]">
               Esta prueba puede usar su propia modalidad. Si eliges «Según el
@@ -612,14 +613,14 @@ export function TestEditorView({
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
       )}
 
       {testTab === "Contenido" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>
-            {!advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !commonSense && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
+            {!telephone && !advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !commonSense && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
               {movieEmoji
                 ? "Emoticonos de la película"
                 : laPeruanada
@@ -656,7 +657,13 @@ export function TestEditorView({
                       ? "Frase de la pregunta"
                       : "Pregunta o contenido"}
             </label>}
-            {silhouette ? (
+            {telephone ? (
+              <label className="block text-sm font-bold">Palabra o frase inicial
+                <input value={editingTestContent} maxLength={100} onChange={event => onEditingTestContentChange(event.target.value)}
+                  placeholder="Un pulpo con paraguas" className="mt-2 w-full rounded-xl border p-3" />
+                <span className="mt-2 block text-xs font-normal">La verá la primera persona de la cadena. Se hará pública al revelar el resultado.</span>
+              </label>
+            ) : silhouette ? (
               <SilhouetteEditor key={selectedTest?.id} value={editingTestContent} onChange={onEditingTestContentChange} />
             ) : advanced ? (
               <AdvancedRoundEditor kind={editingTestMechanicId} content={editingTestContent} solution={editingTestSolution}
@@ -971,7 +978,7 @@ export function TestEditorView({
               />
             )}
           </div>
-          {!advanced && !altoElLapiz && !cinemaTest && !elPrecioJusto && !performance && (
+          {!telephone && !advanced && !altoElLapiz && !cinemaTest && !elPrecioJusto && !performance && (
           <div>
             <label className="mb-2 block text-sm font-bold">
               {movieEmoji
@@ -1265,7 +1272,7 @@ export function TestEditorView({
                 </div>
               ))}
             </div>
-          ) : !imageGuess && (!advanced || mapRound || advertRound) && !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
+          ) : !telephone && !imageGuess && (!advanced || mapRound || advertRound) && !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
             <div className="space-y-3">
               {whatNext && <p className="text-xs text-[#829487]">El vídeo completo se reproducirá después de que los equipos hayan elegido una opción.</p>}
               {milOjos && <p className="text-xs text-[#829487]">El vídeo se verá en TV. Los equipos responderán las dos preguntas desde el móvil.</p>}

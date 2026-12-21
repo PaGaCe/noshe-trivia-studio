@@ -4,6 +4,14 @@ Actualizado el 21 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Teléfono roto dibujado · 21 de diciembre de 2026
+
+La ficha 38 usa `drawing_telephone`. Studio guarda una consigna breve y propone 0 puntos. Presentador ordena de tres a diez móviles y puede saltar un turno ausente. El turno alterna el lápiz táctil y una interpretación escrita. La galería en Presentador, TV y móvil muestra la consigna inicial, el último resultado y cada aportación cuando se revela.
+
+`/api/telephone` guarda la cadena en un documento privado de la sesión. La proyección indica nombre, número y tipo de turno. La transacción comprueba la fase, la persona y la posición antes de devolver la consigna anterior o admitir una entrega. Se puede jugar en el modo presencial y ensayar en el Host sorpresa local. La puntuación y el tiempo del turno se controlan manualmente.
+
+La introducción usa la escena `telephone`, la mascota de `telefono-roto.webp` y dos composiciones originales, una de entrada y un bucle para los turnos de TV. Pasaron 16 comprobaciones unitarias y 16 de integración y reglas. Chrome recorrió una cadena convencional con tres móviles y comprobó la introducción, los recursos de audio, la entrega de dibujos e interpretaciones y la revelación en la TV.
+
 ### Turnos, respuestas y cierre de la sesión · 21 de diciembre de 2026
 
 La TV y los móviles muestran el resultado final, incluidos los empates. La revisión del Host está dentro de la prueba activa. En sorpresa se mantiene el contador de entregas hasta cerrar la recepción. La lista muestra los totales de palabras válidas distintas por equipo y, al igual que Alto el lápiz, permite continuar desde Respuestas.

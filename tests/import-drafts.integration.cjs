@@ -29,7 +29,7 @@ test("catálogo, reserva idempotente y privacidad entre propietarios", async () 
   const other = await login();
   const list = await catalog.GET(request(owner, "GET"));
   assert.equal(list.status, 200);
-  assert.equal((await list.json()).tests.length, 37);
+  assert.equal((await list.json()).tests.length, 38);
   const requestId = randomUUID().replaceAll("-", "");
   const first = await POST(request(owner, "POST", { requestId }));
   assert.equal(first.status, 201);
@@ -647,6 +647,49 @@ test("el código secreto conserva los aciertos por posición y limita los intent
     const solo = await getDocFromServer(doc(teammate.db, "sessions", room.id, "answers", `ronda_${teammate.uid}_code_0`));
     assert.deepEqual(solo.get("correctDigits"), [true, true, true, true]);
   }
+});
+
+test("teléfono roto protege cada consigna, conserva el orden y revela la cadena completa", async t => {
+  const { POST: api } = require("../src/app/api/telephone/route.ts");
+  const [host, first, second, third, fourth] = await Promise.all([client(t,true), ...Array.from({ length: 4 }, () => client(t,false))]);
+  const players = [first, second, third, fourth];
+  const db = serverServices().db;
+  const room = db.collection("sessions").doc();
+  const contest = db.collection("contests").doc();
+  await contest.set({ ownerId: host.uid });
+  await contest.collection("tests").doc("telefono").set({ content: "Pulpo con paraguas" });
+  await room.set({ hostId: host.uid, contestId: contest.id, status: "live", activePhase: "test",
+    activeTestId: "telefono", activeTestData: { mechanicId: "drawing_telephone" } });
+  for (const [index, player] of players.entries()) {
+    await room.collection("participants").doc(player.uid).set({ authUid: player.uid, connected: true, displayName: "Jugador " + index });
+  }
+  async function act(user, action, fields = {}) {
+    const progress = (await room.get()).get("activeTestData.telephone");
+    return api(request(user.token,"POST",{ sessionId: room.id, testId: "telefono", action, id: progress?.id, cursor: progress?.cursor, ...fields }));
+  }
+  const ids = players.map(player => player.uid);
+  assert.equal((await act(first,"start",{ players: ids })).status,404);
+  assert.equal((await act(host,"start",{ players: [...ids, ids[0]] })).status,400);
+  assert.equal((await act(host,"start",{ players: ids })).status,200);
+  assert.equal((await act(host,"reveal")).status,409);
+  assert.equal((await act(second,"read")).status,404);
+  assert.equal((await act(first,"history")).status,404);
+  assert.doesNotMatch(JSON.stringify((await room.get()).data()),/Pulpo/);
+  const { getDocFromServer } = require("firebase/firestore");
+  await assert.rejects(getDocFromServer(doc(first.db, "sessions", room.id, "private", "telephoneChain")), /permission-denied/i);
+  assert.deepEqual((await (await act(first,"read")).json()).entry, {kind:"word",text:"Pulpo con paraguas"});
+  assert.equal((await act(first,"submit",{ value: ["M1 1L4 5<script>"] })).status,400);
+  const drawing = ["M1 1L4 5"];
+  const attempts = await Promise.all([act(first,"submit",{ value: drawing, cursor: 0 }),act(first,"submit",{ value: drawing, cursor: 0 })]);
+  assert.deepEqual(attempts.map(response => response.status).sort(),[200,409]);
+  assert.deepEqual((await (await act(second,"read")).json()).entry,{kind:"drawing",paths:drawing});
+  assert.equal((await act(second,"submit",{ value: "Medusa" })).status,200);
+  assert.equal((await act(third,"submit",{ value: drawing })).status,200);
+  assert.equal((await act(fourth,"submit",{ value: "Paraguas con patas" })).status,200);
+  assert.equal((await act(host,"reveal")).status,200);
+  const history = await (await act(second,"history")).json();
+  assert.equal(history.entries.length,5);
+  assert.equal(history.entries.at(-1).entry.text,"Paraguas con patas");
 });
 
 test("cine convencional mantiene reloj e intérprete durante tres películas", async t => {

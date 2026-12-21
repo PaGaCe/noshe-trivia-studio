@@ -56,7 +56,7 @@ Se conserva íntegramente el catálogo técnico suministrado por Codex, incluido
 
 # Catálogo de referencia de pruebas de ¡Noshe de Trivia! Studio
 
-Referencia del código actual. La biblioteca contiene **37 pruebas**, más **una piloto**. Una prueba de biblioteca es una instancia de contenido, no necesariamente una mecánica técnica distinta. Las plantillas son composiciones de pruebas vacías y los concursos iniciales son resúmenes de demostración; no son concursos completos exportados. No se ha accedido a concursos privados de Firebase. Por ello, salvo los ejemplos históricos explícitamente atribuidos, los ejemplos siguientes son **ilustrativos**, no ejemplos reales existentes. Las URL example.test son marcadores que no funcionan: deben sustituirse por archivos reales accesibles.
+Referencia del código actual. La biblioteca contiene **38 pruebas**, más **una piloto**. Una prueba de biblioteca es una instancia de contenido, no necesariamente una mecánica técnica distinta. Las plantillas son composiciones de pruebas vacías y los concursos iniciales son resúmenes de demostración; no son concursos completos exportados. No se ha accedido a concursos privados de Firebase. Por ello, salvo los ejemplos históricos explícitamente atribuidos, los ejemplos siguientes son **ilustrativos**, no ejemplos reales existentes. Las URL example.test son marcadores que no funcionan: deben sustituirse por archivos reales accesibles.
 
 ## Cómo interpretar y preparar el contenido
 
@@ -1327,6 +1327,27 @@ La importación exige tres grupos de cuatro palabras distintas y 120 segundos. O
 }
 ```
 
+### 38. Teléfono roto dibujado
+
+- **Identificadores** · `libraryId: 38` y `mechanicId: drawing_telephone`.
+- **Contenido** · Una palabra o frase inicial de hasta 100 caracteres. Para importar, usa `participationMode: "individual"`, duración vacía, `solution: ""` y `assets: {}`. El valor predeterminado es 0 puntos.
+- **Turnos** · El presentador ordena entre 3 y 10 personas. La primera dibuja la frase inicial. La siguiente solo ve el dibujo anterior y escribe qué cree que es. La cadena alterna hasta el último turno.
+- **Proyección** · La TV anuncia quién juega y conserva el contenido en privado hasta que el presentador pulsa «Revelar cadena en TV». La galería compara la frase inicial con el último dibujo o la última interpretación y muestra todos los pasos en orden.
+- **Presentación** · Escena de tarjetas, mascota con auricular y lápiz, melodía de entrada y tema instrumental para los turnos.
+- **Puntuación** · Opcional y manual. Un participante ausente puede saltarse desde Host y el siguiente recibe la consigna pendiente.
+
+```json
+{
+  "libraryId": 38,
+  "content": "Un pulpo con paraguas",
+  "solution": "",
+  "duration": "",
+  "points": 0,
+  "participationMode": "individual",
+  "assets": {}
+}
+```
+
 ## Prueba piloto
 
 - **Identificador:** `mobile-answer-pilot`; no tiene `libraryId` ni es una prueba de biblioteca. Es una configuración del concurso, no una instancia `Test`.
@@ -1391,6 +1412,8 @@ La importación exige tres grupos de cuatro palabras distintas y 120 segundos. O
 36. El código secreto — `secret_code`
 37. Publicidad encubierta — `hidden_ad`
 
-38. Prueba piloto — `mobile-answer-pilot` (identificador de sesión, no `mechanicId`).
+38. Teléfono roto dibujado — `drawing_telephone`
 
-**Total: 37 pruebas de biblioteca + 1 piloto = 38 entradas.**
+39. Prueba piloto — `mobile-answer-pilot` (identificador de sesión, no `mechanicId`).
+
+**Total: 38 pruebas de biblioteca + 1 piloto = 39 entradas.**

@@ -1,0 +1,94 @@
+import { randomUUID } from "node:crypto";
+import { FieldValue } from "firebase-admin/firestore";
+import { identity, ApiError, readBody, reply, failure } from "@/lib/contest-generator/firebase-server";
+import { surpriseEnabled } from "@/lib/surprise-policy";
+import { readTelephoneEntry, telephoneProgress, TELEPHONE_MIN_PLAYERS, TELEPHONE_MAX_PLAYERS,
+  type TelephoneChain, type TelephoneProgress } from "@/lib/telephone";
+
+const validId = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9_-]{1,256}$/.test(value);
+const unavailable = () => new ApiError(404, "La cadena no está disponible.");
+const changed = () => new ApiError(409, "El turno ha cambiado.");
+
+export async function POST(request: Request) {
+  try {
+    const body = await readBody(request, 32_768);
+    if (!body || typeof body !== "object") throw new ApiError(400, "Acción no válida.");
+    const { sessionId, testId, action, id, cursor, players, value } = body as Record<string, unknown>;
+    if (!validId(sessionId) || !validId(testId) || typeof action !== "string" ||
+      !["start", "read", "submit", "skip", "reveal", "history"].includes(action)) throw new ApiError(400, "Acción no válida.");
+    const { uid, db } = await identity(request);
+    const roomRef = db.collection("sessions").doc(sessionId);
+    const privateRef = roomRef.collection("private").doc("telephoneChain");
+    const result = await db.runTransaction(async tx => {
+      const room = await tx.get(roomRef);
+      const surprise = room.get("surprise") === true;
+      if (!room.exists || (surprise && !surpriseEnabled())) throw unavailable();
+      const stage = surprise ? await tx.get(roomRef.collection("stage").doc("current")) : room;
+      const active = stage.get("activeTestData");
+      if (stage.get("status") !== "live" || stage.get("activeTestId") !== testId || active?.mechanicId !== "drawing_telephone") throw unavailable();
+      const phase = stage.get("activePhase");
+      const host = room.get("hostId") === uid;
+      const progress = active.telephone as TelephoneProgress | undefined;
+      const revision = surprise ? { revision: FieldValue.increment(1) } : {};
+      if (action === "start") {
+        if (!host) throw unavailable();
+        if (phase !== "test" || progress) throw changed();
+        if (!Array.isArray(players) || players.length < TELEPHONE_MIN_PLAYERS || players.length > TELEPHONE_MAX_PLAYERS ||
+          !players.every(validId) || new Set(players).size !== players.length) {
+          throw new ApiError(400, "Elige entre 3 y 10 personas distintas.");
+        }
+        const contestId = room.get("contestId");
+        if (!validId(contestId)) throw unavailable();
+        const contest = db.collection(surprise ? "surpriseContests" : "contests").doc(contestId);
+        const [owner, test, ...members] = await tx.getAll(contest, contest.collection("tests").doc(testId),
+          ...players.map(player => roomRef.collection("participants").doc(player)));
+        if (owner.get("ownerId") !== uid) throw unavailable();
+        if (members.some((member, index) => member.get("authUid") !== players[index] || member.get("connected") !== true)) {
+          throw new ApiError(409, "Alguna persona ha dejado de estar disponible.");
+        }
+        const seed = readTelephoneEntry("word", test.get("content"));
+        if (!seed) throw new ApiError(409, "Configura la palabra inicial en Studio.");
+        const runId = randomUUID();
+        const chain: TelephoneChain = { players: members.map(member => ({ id: member.id, name: member.get("displayName") || "Participante" })),
+          entries: [{ author: "", entry: seed }], cursor: 0 };
+        tx.set(privateRef, { id: runId, ...chain });
+        tx.update(stage.ref, { "activeTestData.telephone": telephoneProgress(runId, chain), ...revision });
+        return { accepted: true };
+      }
+      if (!progress || progress.id !== id) throw changed();
+      const record = (await tx.get(privateRef)).data();
+      if (!record || record.id !== progress.id) throw changed();
+      const chain = record as TelephoneChain;
+      if (action === "history") {
+        if (phase !== "solution") throw unavailable();
+        if (surprise && !host) {
+          const [player, tv] = await tx.getAll(roomRef.collection("participants").doc(uid), roomRef.collection("screens").doc(uid));
+          if (player.get("authUid") !== uid && tv.get("enabled") !== true) throw unavailable();
+        }
+        return { entries: chain.entries };
+      }
+      if (phase !== "test" || cursor !== progress.cursor) throw changed();
+      const current = chain.players[chain.cursor];
+      if (action === "reveal") {
+        if (!host) throw unavailable();
+        if (current) throw new ApiError(409, "Termina los turnos antes de revelar la cadena.");
+        tx.update(stage.ref, { activePhase: "solution", ...revision });
+        return { accepted: true };
+      }
+      if (!current || (action === "skip" ? !host : current.id !== uid)) throw unavailable();
+      if (action === "read") return { entry: chain.entries.at(-1)?.entry };
+      if (action === "submit" && progress.kind !== "done") {
+        const entry = readTelephoneEntry(progress.kind, value);
+        if (!entry) throw new ApiError(400, progress.kind === "drawing" ? "Dibuja antes de enviar." : "Escribe una palabra o frase breve.");
+        chain.entries.push({ author: current.name, entry });
+      }
+      chain.cursor++;
+      tx.update(privateRef, { cursor: chain.cursor, entries: chain.entries });
+      tx.update(stage.ref, { "activeTestData.telephone": telephoneProgress(progress.id, chain), ...revision });
+      return { accepted: true };
+    });
+    return reply(result);
+  } catch (error) {
+    return failure(error instanceof ApiError ? error : new ApiError(503, "No se pudo actualizar la cadena. Inténtalo otra vez."));
+  }
+}

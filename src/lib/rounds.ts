@@ -6,6 +6,7 @@ import {
   type ParticipationMode,
   type TestMechanicId,
 } from "./domain";
+import { readTelephoneEntry } from "./telephone";
 
 import { advancedContentError, AUCTION_CHALLENGE_MS, CODE_MS, isAdvancedRound, projectAdvancedRound } from "./advanced-rounds";
 
@@ -42,6 +43,7 @@ export function defaultRoundParticipation(mechanicId: TestMechanicId): Participa
 }
 
 export function roundParticipation(mechanicId: TestMechanicId, stored?: string | null): ParticipationMode | "" {
+  if (mechanicId === "drawing_telephone") return "individual";
   if (stored === "team" || stored === "individual" || stored === "oral") return stored;
   return stored === "inherit" ? "" : defaultRoundParticipation(mechanicId);
 }
@@ -187,6 +189,8 @@ export function roundContentError(test: RoundContent) {
         ? "" : "Añade el texto o la imagen de la adivinanza y escribe su solución.";
     case "number":
       return test.content.trim() && readExactNumber(test.solution) !== null ? "" : "Escribe el problema y su resultado numérico.";
+    case "drawing_telephone":
+      return readTelephoneEntry("word", test.content) ? "" : "Escribe una palabra o frase inicial de hasta 100 caracteres.";
     case "drawing":
     case "mime": {
       const prompts = readPrompts(test.content);
@@ -243,6 +247,7 @@ export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: nu
         ...solution,
       };
     }
+    case "drawing_telephone":
     case "drawing":
     case "mime":
     case "taboo":
