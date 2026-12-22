@@ -56,6 +56,7 @@ const fieldsByTest:Record<number,readonly string[]> = {
   36: question,
   37: media,
   38: [],
+  39: [],
 };
 export const verifiedTests = Object.keys(fieldsByTest).map(Number);
 

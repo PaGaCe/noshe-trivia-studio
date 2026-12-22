@@ -181,7 +181,7 @@ async function phaseData(tx:Transaction, session:DocumentReference, state:Docume
   const clipsPlaying = sequence && state[indexKey] < sequenceLength;
   const performance = isPerformanceRound(test.mechanicId);
   const competitiveTurns = test.mechanicId === "auction" || test.mechanicId === "hot_potato";
-  const deadline = next === "test" && duration && !performance && !competitiveTurns && !clipsPlaying && (!videoQuestion || questionsOpen)
+  const deadline = next === "test" && duration && test.mechanicId !== "last_standing" && !performance && !competitiveTurns && !clipsPlaying && (!videoQuestion || questionsOpen)
     ? Timestamp.fromMillis(Date.now()+duration) : null;
   const clue = record.libraryId === 20;
   const progressive = clue || record.libraryId === 30;
@@ -648,7 +648,7 @@ export async function controlSurprise(db:Firestore,uid:string,body:Command) {
         break;
       case "test": case "answers": case "solution":
         check((action === "test" && phase === "introduction") ||
-          (action === "answers" && phase === "test" && active.mechanicId !== "drawing_telephone" && !active.clipsPlaying &&
+          (action === "answers" && phase === "test" && !["drawing_telephone", "last_standing"].includes(active.mechanicId) && !active.clipsPlaying &&
             (!active.performance || active.performance.completed === active.performance.teamIds.length) &&
             (!["auction","hot_potato"].includes(active.mechanicId) || active.advanced?.status === "done") && active.whatNextStage !== "preview" && active.observationQuestions !== false) ||
           (action === "solution" && phase === "answers" && (!active.isPasitoAPasito || active.pasitoEnd)));

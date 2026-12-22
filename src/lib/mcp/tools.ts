@@ -33,7 +33,7 @@ function tool(name:string,description:string,permission:string,properties:Object
     _meta:{securitySchemes,...(name==="studio_file"?{"openai/fileParams":["file"]}:{})}};
 }
 export const tools=[
-  tool("studio_catalog","Consulta las 38 mecánicas, sus valores y la piloto independiente.","read",{},false,
+  tool("studio_catalog","Consulta las 39 mecánicas, sus valores y la piloto independiente.","read",{},false,
     {version:{type:"integer"},tests:{type:"array",items:obj},pilot:obj}),
   tool("studio_guide","Lee una página de la guía solicitada. Empieza por 1 y sigue nextPage hasta el final.","read",
     {document:{...string,enum:docs},page:{type:"integer",minimum:1}},false,{text:string,nextPage:{type:"integer"}}),
@@ -48,7 +48,7 @@ export const tools=[
   tool("studio_image","Compone o edita una imagen PNG en el borrador mediante una receta estructurada. Usa id de recursos aprobados para las imágenes de entrada. Devuelve un id opaco para assets.","media",
     {id,recipe:imageRecipeSchema},true,{id:string,status:string,validated:{type:"boolean"}}),
   tool("studio_save","Sustituye el manifiesto completo v1 del borrador. Consulta studio_schema. Los argumentos pueden ser visibles. No pegues el contenido en el chat.","drafts",
-    {id,manifest:{...obj,properties:{schemaVersion:{type:"integer",enum:[1]},contest:obj,pilot:obj,tests:{type:"array",items:obj,minItems:1,maxItems:38}},
+    {id,manifest:{...obj,properties:{schemaVersion:{type:"integer",enum:[1]},contest:obj,pilot:obj,tests:{type:"array",items:obj,minItems:1,maxItems:39}},
       required:["schemaVersion","contest","pilot","tests"],additionalProperties:false}},true),
   tool("studio_history","Comprueba el candidato validado y registra un informe privado. checked indica ejecución, nunca ausencia de coincidencias.","history",{id},true),
   tool("studio_validate","Valida el borrador y sus medios. Corrige issues y vuelve a validar antes de confirmar.","drafts",{id}),

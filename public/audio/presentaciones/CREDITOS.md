@@ -44,3 +44,4 @@ Las grabaciones de Freesound y BigSoundBank indicadas abajo se usan bajo [CC0 1.
 | `advert.mp3` | Estática de sintonización y jingle retro original | Mezcla original con grabaciones de [DenisChardonnet](https://bigsoundbank.com/crackling-radio-1-s0312.html) y [DavidGreck](https://bigsoundbank.com/switch-5-s0321.html) |
 | `telephone.mp3` | Presentación de Teléfono roto dibujado | Composición original |
 | `../telefono-roto-bucle.mp3` | Bucle de Teléfono roto dibujado | Composición original |
+| `last-standing.mp3` | Cuenta atrás y llamada de El último en pie | Composición original |

@@ -31,7 +31,7 @@ import { readableAccent } from "@/lib/contest-look";
 import { PRESENTATION_FONTS } from "@/lib/domain";
 import type { PresentationSettings } from "@/lib/domain";
 
-const TELEPHONE_TITLE_BACKGROUND = "#F6EEDC";
+const TITLE_CARD_BACKGROUND = "#F6EEDC";
 
 type TestPresentationTitleProps = {
   title: string;
@@ -173,7 +173,7 @@ export function TestPresentationTitle({
   const theme = getTheme(mechanicTitle || title, type);
   const ThemeIcon = theme.icon;
   const scene = hero ? getPresentationScene(title, mechanicId, selectedScene) : null;
-  const telephone = scene === "telephone";
+  const titleCard = scene === "telephone" || scene === "last-standing";
   const motherEyes = scene === "eyes";
   const chainTitle = scene === "chain" && (animation === "tematica" || animation === "ninguna");
   const themedScene = scene && !["eyes", "curtain", "chain"].includes(scene) && (animation === "tematica" || animation === "ninguna");
@@ -221,10 +221,10 @@ export function TestPresentationTitle({
       <Heading
         style={{
           fontFamily: PRESENTATION_FONTS.find((option) => option.id === font)?.family,
-          color: telephone ? readableAccent(titleColor || "#173F32", TELEPHONE_TITLE_BACKGROUND) : titleColor || undefined,
-          backgroundColor: telephone ? TELEPHONE_TITLE_BACKGROUND : undefined,
+          color: titleCard ? readableAccent(titleColor || "#173F32", TITLE_CARD_BACKGROUND) : titleColor || undefined,
+          backgroundColor: titleCard ? TITLE_CARD_BACKGROUND : undefined,
         }}
-        className={`relative z-10 m-0 font-black leading-tight ${telephone ? "noshe-telephone-title" : ""} ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}
+        className={`relative z-10 m-0 font-black leading-tight ${titleCard ? "noshe-readable-title" : ""} ${animation === "rebote" && animate && !motherEyes ? "noshe-title-bounce" : ""} ${className}`}
       >
         <span className="sr-only">{title}</span>
         <span aria-hidden="true" className="block" style={{ fontSize: `${fontSize * (motherEyes ? 1.15 : 1)}%` }}>

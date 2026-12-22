@@ -1,5 +1,7 @@
 "use client";
 
+import { LastStandingHost } from "@/components/LastStanding";
+import type { StandingView } from "@/lib/last-standing";
 import { TelephoneHistory, TelephoneHost } from "@/components/TelephoneRound";
 import type { TelephoneProgress } from "@/lib/telephone";
 import { liveDocument, surpriseCommand, useSurpriseProgress } from "@/lib/surprise-client";
@@ -201,6 +203,7 @@ export default function HostPage() {
   const [pasitoWinners, setPasitoWinners] = useState<PasitoWinner[]>([]);
   const [pasitoReview, setPasitoReview] = useState(false);
   const [pasitoAwarded, setPasitoAwarded] = useState(false);
+  const [lastStanding, setLastStanding] = useState<StandingView | null>(null);
   const [telephone, setTelephone] = useState<TelephoneProgress | null>(null);
   const [advanced, setAdvanced] = useState<AdvancedState>({});
   const [reviewFromTest, setReviewFromTest] = useState(false);
@@ -313,6 +316,7 @@ export default function HostPage() {
       setPilotCompleted(session.pilotCompleted === true || Boolean(session.activeTestId && session.activeTestId !== MOBILE_PILOT_TEST_ID));
       setIntermissionNextTestId(typeof session.intermissionNextTestId === "string" ? session.intermissionNextTestId : null);
       setPerformance(readPerformanceRound(active?.performance));
+      setLastStanding(active?.lastStanding ?? null);
       setTelephone(active?.telephone ?? null);
       setAdvanced(active?.advanced ?? {});
       setReviewFromTest(active?.reviewFromTest === true);
@@ -639,6 +643,7 @@ export default function HostPage() {
       setActiveTestId(session.activeTestId || "");
       setIntermissionNextTestId(typeof session.intermissionNextTestId === "string" ? session.intermissionNextTestId : null);
       setPerformance(readPerformanceRound(session.activeTestData?.performance));
+      setLastStanding(session.activeTestData?.lastStanding ?? null);
       setTelephone(session.activeTestData?.telephone ?? null);
       setAdvanced(session.activeTestData?.advanced ?? {});
       setPasitoRunId(typeof session.activeTestData?.pasitoRunId === "string" ? session.activeTestData.pasitoRunId : "");
@@ -787,7 +792,8 @@ export default function HostPage() {
   }, [sessionId,surprise,control]);
 
   const changePhase = useCallback(async (phase: Phase) => {
-    if (tests.find(test => test.id === activeTestId)?.mechanicId === "drawing_telephone" && (activePhase !== "introduction" || phase !== "test")) return;
+    const kind = tests.find(test => test.id === activeTestId)?.mechanicId;
+    if ((kind === "drawing_telephone" || kind === "last_standing") && (activePhase !== "introduction" || phase !== "test")) return;
     if (surprise) { await control(phase); return; }
     if (activeTestId === MOBILE_PILOT_TEST_ID) {
       if (phase === activePhase) return;
@@ -833,7 +839,7 @@ export default function HostPage() {
       cinemaPlaybackUpdateRef.current = null;
     }
     const duration = roundDuration(test.mechanicId, test.duration);
-    const timedAnswers = !stagedObservation(test) && !performanceTest && test.mechanicId !== "hot_potato" && test.mechanicId !== "auction" &&
+    const timedAnswers = test.mechanicId !== "last_standing" && !stagedObservation(test) && !performanceTest && test.mechanicId !== "hot_potato" && test.mechanicId !== "auction" &&
       !isOrderingTest(test.mechanicTitle, test.mechanicId) && !isWhatNextTest(test.mechanicTitle) && !isCinemaTest(test.mechanicTitle);
     const deadline = resume || phase === "answers" ? activeAnswerDeadline
       : phase === "test" && timedAnswers && duration > 0 ? Date.now() + duration : 0;
@@ -2285,7 +2291,7 @@ export default function HostPage() {
                       </div>
                       <button
                         onClick={() => void activateTest(test)}
-                        disabled={busy || sessionStatus === "finished" || (activePhase === "test" && Boolean(telephone)) || Boolean(intermissionNextTestId) || !pilotCompleted || (surprise ? (activePhase !== "solution" && !manualReview) || index !== activeTestProgress?.number : !canActivateTest(test)) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || ((isAdvancedRound(test.mechanicId) || coordinatedPasito) && activePhase !== "introduction")))}
+                        disabled={busy || sessionStatus === "finished" || (activePhase === "test" && Boolean(telephone || lastStanding)) || Boolean(intermissionNextTestId) || !pilotCompleted || (surprise ? (activePhase !== "solution" && !manualReview) || index !== activeTestProgress?.number : !canActivateTest(test)) || (activeTestId === test.id && ((isPerformanceRound(test.mechanicId) && Boolean(performance)) || ((isAdvancedRound(test.mechanicId) || coordinatedPasito) && activePhase !== "introduction")))}
                         className="rounded-xl bg-[#173F32] px-4 py-2 text-xs font-black text-white disabled:opacity-40"
                       >
                         {!pilotCompleted ? "Tras la piloto" : "Activar"}
@@ -2353,11 +2359,11 @@ export default function HostPage() {
                           </p>
                         )}
                         <div className="flex flex-wrap gap-2">
-                        {(["introduction", "test", "answers", "solution"] as const).filter(phase => test.mechanicId !== "drawing_telephone" || phase === "introduction" || phase === "test").filter(phase => phase !== "solution" || !(isLaListaTest(test.mechanicTitle) || isAltoElLapizTest(test.mechanicTitle))).map((phase) => (
+                        {(["introduction", "test", "answers", "solution"] as const).filter(phase => !["drawing_telephone", "last_standing"].includes(test.mechanicId) || phase === "introduction" || phase === "test").filter(phase => phase !== "solution" || !(isLaListaTest(test.mechanicTitle) || isAltoElLapizTest(test.mechanicTitle))).map((phase) => (
                           <button
                             key={phase}
                             onClick={() => void changePhase(phase)}
-                            disabled={busy || phase === activePhase || (test.mechanicId === "drawing_telephone" && activePhase !== "introduction") ||
+                            disabled={busy || phase === activePhase || (["drawing_telephone", "last_standing"].includes(test.mechanicId) && activePhase !== "introduction") ||
                               (surprise && !(phase === "test" && activePhase === "introduction" ||
                                 phase === "answers" && activePhase === "test" && !showingClips &&
                                 (!performance || performance.completed === performance.teamIds.length) &&
@@ -2389,6 +2395,9 @@ export default function HostPage() {
                           </button>
                         )}
                         </div>
+                        {test.mechanicId === "last_standing" && (activePhase === "test" || activePhase === "solution") && (
+                          <LastStandingHost extendable={!surprise} key={test.id} sessionId={sessionId} testId={test.id} progress={lastStanding} />
+                        )}
                         {test.mechanicId === "drawing_telephone" && activePhase === "test" && (
                           <TelephoneHost key={test.id} sessionId={sessionId} testId={test.id} progress={telephone}
                             people={participants.filter(person => person.connected).map(person => ({ id: person.id, name: person.displayName }))} />
@@ -2562,7 +2571,7 @@ export default function HostPage() {
                         )}
                       </div>
                     )}
-                    {activeTestId === test.id && test.mechanicId !== "drawing_telephone" && answerPanel}
+                    {activeTestId === test.id && !["drawing_telephone", "last_standing"].includes(test.mechanicId) && answerPanel}
                   </div>
                 ))}
               </div>

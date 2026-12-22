@@ -140,7 +140,7 @@ test("ChatGPT CIMD por túnel, cuenta Google emulada, PKCE y revocación",async(
   assert.equal(issued.scope,all);
   assert.equal(issued.token_type,"Bearer");
   await rejects(form(grant),400,"invalid_grant");
-  assert.equal((await call(issued.access_token,"catalog")).tests.length,38);
+  assert.equal((await call(issued.access_token,"catalog")).tests.length,39);
   const refresh={grant_type:"refresh_token",refresh_token:issued.refresh_token,resource};
   await rejects(form({...refresh,scope:all+" invalid"}),400,"invalid_scope");
   const renewed=await form({...refresh,scope:all.split(" ").reverse().join(" ")});
@@ -218,9 +218,9 @@ test("MCP por HTTP, piloto y seis pruebas, multimedia, historial ciego, Mis conc
   const {access_token:t}=await authorize(owner);
   const {access_token:other}=await authorize(await account());
   const catalog=await call(t,"catalog");
-  assert.equal(catalog.tests.length,38);
+  assert.equal(catalog.tests.length,39);
   for(const document of ["creatividad","manual","multimedia","adaptadores"]) assert.ok((await call(t,"guide",{document})).text);
-  assert.equal((await call(t,"schema")).surpriseLibraryIds.length,38);
+  assert.equal((await call(t,"schema")).surpriseLibraryIds.length,39);
   const requestId=randomUUID();
   const {id}=await call(t,"reserve",{requestId});
   assert.equal((await call(t,"reserve",{requestId})).id,id);

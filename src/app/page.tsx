@@ -414,10 +414,10 @@ export default function HomePage() {
       type: editingTestType.trim(),
       mechanicId: editingTestMechanicId,
       description: editingTestDescription.trim(),
-      duration: editingTestMechanicId === "drawing_telephone" ? "" : storedDuration || (editingTestMechanicId !== "top_ten" && defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
+      duration: editingTestMechanicId === "last_standing" ? (storedDuration === "0" ? "" : storedDuration) : editingTestMechanicId === "drawing_telephone" ? "" : storedDuration || (editingTestMechanicId !== "top_ten" && defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
       points,
       content: editingTestContent,
-      solution: editingTestMechanicId === "drawing_telephone" ? "" : editingTestSolution,
+      solution: editingTestMechanicId === "drawing_telephone" || editingTestMechanicId === "last_standing" ? "" : editingTestSolution,
       mediaUrl:
         isOrderingTest(mechanicTitle, editingTestMechanicId) ||
         isAltoElLapizTest(mechanicTitle) ||
@@ -449,7 +449,7 @@ export default function HomePage() {
       logoMysteryImageName: editingLogoMysteryImageName,
       logoSolutionImageUrl: editingLogoSolutionImageUrl,
       logoSolutionImageName: editingLogoSolutionImageName,
-      participationMode: editingTestMechanicId === "drawing_telephone" ? "individual" : editingTestParticipationMode || "inherit",
+      participationMode: editingTestMechanicId === "last_standing" ? "oral" : editingTestMechanicId === "drawing_telephone" ? "individual" : editingTestParticipationMode || "inherit",
       presentation: editingPresentation,
       ...(isOrderingTest(mechanicTitle, editingTestMechanicId)
         ? { orderingItems: editingOrderingItems }

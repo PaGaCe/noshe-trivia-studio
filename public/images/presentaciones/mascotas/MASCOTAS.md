@@ -1,5 +1,11 @@
 # Mascotas de las presentaciones
 
+## El último en pie
+
+Archivo `el-ultimo-en-pie.webp`. Ilustración de papel recortado con cronómetro y tarjetas. Se usaron `alto-el-lapiz.webp`, `la-patata-caliente.webp` y `telefono-roto-v2.webp` como referencias de estilo para la generación integrada.
+
+> Title-card mascot for the Spanish game show ¡Noshe de Trivia!, for a new game called El último en pie. The three provided examples are exact visual style references only. One squat, asymmetrical, bright cobalt-blue construction-paper bean creature, off-white oversized oval eye cutouts with plain solid black ovals, expressive eyebrows and delighted open smile. Thin bent black paper-strip arms and legs, simple three-finger hands, coral-red racing headband tied to the side and chunky mustard sneakers. Standing steadily on one foot with the other raised, as if winning a balance challenge. In one hand it clearly holds a small matte teal stopwatch with a white dial and one pointer, in the other two simple cream picture cards showing an apple and a star icon. Flat 2D midcentury children's cut-paper illustration, no perimeter contour, simple matte cutouts, organic edges and almost no texture. Isolated full body and all props centered within a square with 6 percent safe margins. True transparent background. No floor, border, shadows, text, letters or numbers. Do not copy any previous character, match the reference style.
+
 ## Teléfono roto dibujado
 
 Archivo `telefono-roto-v2.webp`. Adaptación con la herramienta integrada de generación de imágenes y exportación con transparencia. Se usaron `telefono-roto.webp` como diseño de partida y `a-lo-picasso.webp`, `tabu.webp` y `como-decia.webp` como referencias de estilo.

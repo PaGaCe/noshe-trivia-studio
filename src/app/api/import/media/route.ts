@@ -22,6 +22,7 @@ function visible(binding: StoredBinding, phase: unknown, active: Record<string,u
 }
 
 function projectedResource(binding:Binding, active:Record<string,unknown>) {
+  if (active.mechanicId === "last_standing" && /^standing\.\d+$/.test(binding.field)) return active.mediaUrl;
   if (binding.phase === "clue" || binding.phase === "completeSong") return active.mediaUrl;
   if (binding.field === "solutionUrl" && active.mechanicId === "silhouette") return active.mediaUrl;
   if (["mediaUrl","logoMysteryImageUrl","logoSolutionImageUrl","whatNextPreviewUrl"].includes(binding.field)) return active[binding.field];
@@ -75,7 +76,8 @@ export async function GET(request: Request) {
       if (state.get("hostId") !== asset.ownerId || state.get("contestId") !== asset.contestId ||
           state.get("status") !== "live" || state.get("activeTestId") !== asset.testId ||
           !visible(asset,state.get("activePhase"),state.get("activeTestData") ?? {})) throw unavailable;
-      if (uid !== asset.ownerId) {
+      if (uid !== asset.ownerId && !(state.get("activeTestData.mechanicId") === "last_standing" &&
+          /^standing\.\d+$/.test(asset.field) && state.get("activeTestData.mediaUrl") === "/api/import/media?ref=" + asset.ref)) {
         const participant = await session.collection("participants").doc(uid).get();
         if (participant.get("authUid") !== uid) throw unavailable;
       }

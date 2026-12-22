@@ -1,5 +1,7 @@
 "use client";
 
+import { LastStandingScore } from "@/components/LastStanding";
+import type { StandingView } from "@/lib/last-standing";
 import { TelephoneHistory, TelephoneMobile } from "@/components/TelephoneRound";
 import type { TelephoneProgress } from "@/lib/telephone";
 import { liveDocument, resolveSurpriseRoom, saveSingleAnswer, surpriseCommand } from "@/lib/surprise-client";
@@ -176,6 +178,7 @@ export default function JoinPage() {
     logoSolutionImageUrl: string;
     logoSolutionImageName: string;
     telephone: TelephoneProgress | null;
+    lastStanding: StandingView | null;
     isMobilePilot: boolean;
     pilotCorrectOption: MobilePilotOption | null;
     pilotOptions: ReturnType<typeof readPilotSettings>["answers"];
@@ -204,7 +207,7 @@ export default function JoinPage() {
   const mobileProjection = useMemo(() => storedProjection && {
     ...storedProjection,
     cinemaItems: storedProjection.cinemaItems.map(item => ({ ...item, mediaUrl: "" })),
-    mediaUrl: isSongGuessTest(storedProjection.mechanicTitle, storedProjection.mechanicId) ||
+    mediaUrl: storedProjection.mechanicId === "last_standing" || isSongGuessTest(storedProjection.mechanicTitle, storedProjection.mechanicId) ||
       storedProjection.isWhatNext || storedProjection.isMilOjos ||
       ["hidden_ad", "silhouette"].includes(storedProjection.mechanicId) ? "" : storedProjection.mediaUrl,
   }, [storedProjection]);
@@ -480,6 +483,7 @@ export default function JoinPage() {
           mechanicId,
           description: test.description || "",
           telephone: test.telephone ?? null,
+          lastStanding: test.lastStanding ?? null,
           points: readTestPoints(test.points, mechanicId === "drawing_telephone" ? 0 : 1),
           content: test.content || "",
           solution: test.solution || "",
@@ -946,6 +950,7 @@ export default function JoinPage() {
     .filter((entry) => entry.teamId)
     .filter((entry, index, list) => list.findIndex((answerEntry) => answerEntry.teamId === entry.teamId) === index)
     .slice(0, answerRevealIndex);
+  const lastStandingRound = activeTest?.mechanicId === "last_standing";
   const telephoneRound = activeTest?.mechanicId === "drawing_telephone";
   const liveTestScreen = joined && sessionStatus === "live" && activeTest !== null;
   const intermissionScreen = joined && sessionStatus === "live" && intermission;
@@ -1133,7 +1138,9 @@ export default function JoinPage() {
 
         {liveTestScreen && activeTest && (
           <section key={activeTestId + "/" + activePhase} className={`${phaseTransitionClass} border p-5 text-left shadow-xl sm:p-7`} style={mobilePanelStyle(design, activePhase)}>
-            {telephoneRound && activePhase === "test" ? (
+            {lastStandingRound && (activePhase === "test" || activePhase === "solution") ? (
+              <div className="mt-4"><LastStandingScore progress={activeTest.lastStanding} mobile /></div>
+            ) : telephoneRound && activePhase === "test" ? (
               <TelephoneMobile key={activeTest.telephone?.id + "/" + activeTest.telephone?.cursor} sessionId={sessionId} testId={activeTestId} progress={activeTest.telephone} />
             ) : telephoneRound && activePhase === "solution" ? (
               <TelephoneHistory sessionId={sessionId} testId={activeTestId} progress={activeTest.telephone} />
@@ -1141,7 +1148,7 @@ export default function JoinPage() {
             {!orderingActive && !songGuessActive && !milOjosActive && (
               <>
                 <p className="text-[10px] font-black uppercase tracking-widest text-[#6F5A20]">
-                  {activePhase === "solution" ? (telephoneRound ? "Cadena revelada" : "Solución") : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
+                  {activePhase === "solution" ? (telephoneRound ? "Cadena revelada" : lastStandingRound ? "Resultado" : "Solución") : activePhase === "answers" ? "Respuestas" : activePhase === "test" ? "Prueba activa" : "Introducción"}
                 </p>
                 {laUnionActive ? (
                   <h2 className="mt-2 text-2xl font-black wrap-anywhere sm:text-3xl">{activeTest.name}</h2>

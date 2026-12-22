@@ -475,6 +475,9 @@ export const initialTests: Test[] = [
   { id: 38, name: "Teléfono roto dibujado", type: "Turnos", icon: "☎️", mechanicId: "drawing_telephone",
     participationMode: "individual", description: "Dibuja lo que lees, escribe lo que ves y pasa el turno. Al final veremos cuánto cambió la palabra inicial.",
     duration: "", points: 0, content: "", solution: "" },
+  { id: 39, name: "El último en pie", type: "Turnos", icon: "⏱️", mechanicId: "last_standing",
+    participationMode: "oral", description: "Adivina la imagen en voz alta. Cada equipo conserva su tiempo y un fallo elimina a quien responde y descuenta dos segundos.",
+    duration: "1.5", points: 1, content: "[]", solution: "" },
 ];
 
 export function readTestName(name: string) {

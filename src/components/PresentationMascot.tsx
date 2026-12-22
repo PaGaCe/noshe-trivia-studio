@@ -28,6 +28,7 @@ import news from "../../public/images/presentaciones/mascotas/fake-news.webp";
 import intruder from "../../public/images/presentaciones/mascotas/among-us.webp";
 import riddle from "../../public/images/presentaciones/mascotas/adivina-adivinanza.webp";
 import school from "../../public/images/presentaciones/mascotas/la-vuelta-al-cole.webp";
+import lastStanding from "../../public/images/presentaciones/mascotas/el-ultimo-en-pie.webp";
 import telephone from "../../public/images/presentaciones/mascotas/telefono-roto-v2.webp";
 import drawing from "../../public/images/presentaciones/mascotas/a-lo-picasso.webp";
 import mime from "../../public/images/presentaciones/mascotas/cine-para-sordos.webp";
@@ -73,6 +74,7 @@ const mascots: Record<PresentationScene, Mascot> = {
   riddle: { src: riddle, motion: "peek" },
   school: { src: school, motion: "study" },
   drawing: { src: drawing, motion: "signal" },
+  "last-standing": { src: lastStanding, motion: "signal" },
   telephone: { src: telephone, motion: "signal" },
   mime: { src: mime, motion: "pull" },
   silhouette: { src: silhouette, motion: "search" },

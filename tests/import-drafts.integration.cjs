@@ -29,7 +29,7 @@ test("catálogo, reserva idempotente y privacidad entre propietarios", async () 
   const other = await login();
   const list = await catalog.GET(request(owner, "GET"));
   assert.equal(list.status, 200);
-  assert.equal((await list.json()).tests.length, 38);
+  assert.equal((await list.json()).tests.length, 39);
   const requestId = randomUUID().replaceAll("-", "");
   const first = await POST(request(owner, "POST", { requestId }));
   assert.equal(first.status, 201);
@@ -647,6 +647,64 @@ test("el código secreto conserva los aciertos por posición y limita los intent
     const solo = await getDocFromServer(doc(teammate.db, "sessions", room.id, "answers", `ronda_${teammate.uid}_code_0`));
     assert.deepEqual(solo.get("correctDigits"), [true, true, true, true]);
   }
+});
+
+test("El último en pie valida en Host y publica una sola imagen por turno", async t => {
+  const { POST: api } = require("../src/app/api/last-standing/route.ts");
+  const { Timestamp } = require("firebase-admin/firestore");
+  const [host, alpha, beta] = await Promise.all([client(t,true),client(t,false),client(t,false)]);
+  const db = serverServices().db;
+  const room = db.collection("sessions").doc();
+  const contest = db.collection("contests").doc();
+  const images = ["Manzana","Radio","Faro"].map((answer,index) => ({ answer, imageUrl: "/imagen-"+index+".webp" }));
+  await contest.set({ ownerId: host.uid });
+  await contest.collection("tests").doc("reto").set({ mechanicId:"last_standing", content: JSON.stringify(images), duration:"1.5" });
+  await room.set({ hostId:host.uid, contestId:contest.id, status:"live", activePhase:"test", activeTestId:"reto",
+    activeTestData:{ mechanicId:"last_standing" } });
+  for (const [member, name] of [[alpha,"A"],[beta,"B"]]) {
+    await room.collection("teams").doc(name).set({ name });
+    await room.collection("participants").doc(member.uid).set({ authUid:member.uid, connected:true, teamId:name, displayName:name+"1", joinedAt:Timestamp.now() });
+  }
+  async function act(user, action, fields = {}) {
+    const progress = (await room.get()).get("activeTestData.lastStanding");
+    return api(request(user.token,"POST",{ sessionId:room.id, testId:"reto", action, id:progress?.id, turn:progress?.turn, ...fields }));
+  }
+  assert.equal((await act(alpha,"start")).status,403);
+  assert.equal((await act(host,"start")).status,200);
+  let live = (await room.get()).get("activeTestData");
+  assert.equal(live.mediaUrl,images[0].imageUrl);
+  assert.equal(live.lastStanding.actorId,alpha.uid);
+  assert.doesNotMatch(JSON.stringify(live),/Manzana|Radio|imagen-1/);
+  assert.equal((await act(beta,"answer")).status,403);
+  assert.equal((await (await act(host,"answer")).json()).answer,"Manzana");
+  const attempts = await Promise.all([act(host,"correct",{turn:0}),act(host,"correct",{turn:0})]);
+  assert.deepEqual(attempts.map(result=>result.status).sort(),[200,409]);
+  live=(await room.get()).get("activeTestData");
+  assert.equal(live.mediaUrl,images[1].imageUrl);
+  assert.equal(live.lastStanding.actorId,beta.uid);
+  assert.equal(live.lastStanding.teams[1].ms,90_000);
+  assert.equal((await act(host,"incorrect")).status,200);
+  const done=await room.get();
+  assert.equal(done.get("activePhase"),"solution");
+  assert.equal(done.get("activeTestData.lastStanding.teamId"),"A");
+  assert.equal(done.get("activeTestData.lastStanding.teams")[1].players,0);
+
+  const bank = contest.collection("tests").doc("reto");
+  await room.update({ activePhase:"test", activeTestData:{ mechanicId:"last_standing" } });
+  await bank.update({ content: JSON.stringify(images.slice(0,2)) });
+  assert.equal((await act(host,"start")).status,200);
+  assert.equal((await act(host,"correct")).status,200);
+  assert.equal((await act(host,"correct")).status,200);
+  const paused=(await room.get()).get("activeTestData.lastStanding");
+  assert.equal(paused.status,"exhausted");
+  assert.equal(paused.endsAt,0);
+  assert.equal((await act(host,"resume")).status,409);
+  await bank.update({ content: JSON.stringify(images) });
+  assert.equal((await act(host,"resume")).status,200);
+  const continued=(await room.get()).get("activeTestData");
+  assert.equal(continued.mediaUrl,images[2].imageUrl);
+  assert.deepEqual(continued.lastStanding.teams,paused.teams);
+  assert.equal(continued.lastStanding.actorId,alpha.uid);
 });
 
 test("teléfono roto protege cada consigna, conserva el orden y revela la cadena completa", async t => {

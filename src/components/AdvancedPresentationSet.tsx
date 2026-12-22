@@ -1,8 +1,14 @@
+import { Timer, Images } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { PresentationScene } from "@/lib/presentation-scenes";
 
 export function AdvancedPresentationSet({ scene }: { scene: PresentationScene }) {
   switch (scene) {
+    case "last-standing":
+      return <div className="standing-set" aria-hidden="true">
+        <span className="standing-set__dial"><Timer /></span>
+        <span className="standing-set__dial"><Images /></span>
+      </div>;
     case "telephone":
       return (
         <div className="telephone-set" aria-hidden="true">

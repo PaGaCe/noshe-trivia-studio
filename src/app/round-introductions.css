@@ -310,7 +310,7 @@
 }
 
 /* Teléfono roto dibujado */
-.noshe-telephone-title {
+.noshe-readable-title {
   max-inline-size: min(100%, 16ch);
   padding: .23em .36em .29em;
   border: clamp(2px, .035em, 4px) solid #173f32;
@@ -320,9 +320,9 @@
   text-wrap: balance;
 }
 
-.noshe-telephone-title .noshe-scene { padding: 0; }
+.noshe-readable-title .noshe-scene { padding: 0; }
 
-.noshe-telephone-title .noshe-scene__word { min-inline-size: 0; }
+.noshe-readable-title .noshe-scene__word { min-inline-size: 0; }
 
 .noshe-intro-scenery[data-scene="telephone"] {
   background: radial-gradient(ellipse at 42% 60%, #f9db7666, transparent 70%);
@@ -358,4 +358,34 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .noshe-intro-scenery--animate .telephone-set__card { animation: none; }
+}
+
+/* El último en pie */
+.noshe-intro-scenery[data-scene="last-standing"] {
+  background: radial-gradient(ellipse at 36% 54%, #f9d56d55, transparent 70%);
+}
+.standing-set {
+  position: absolute;
+  bottom: 11%;
+  left: 9%;
+  display: flex;
+  gap: .55rem;
+  color: #173f32;
+}
+.standing-set__dial {
+  display: grid;
+  width: clamp(2.4rem, 9vw, 8rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border: clamp(2px, .35vw, 5px) solid #173f32;
+  border-radius: 50%;
+  background: #e8be50;
+  box-shadow: .2rem .25rem #173f32;
+}
+.standing-set__dial:nth-child(2) { background: #f6eedc; translate: 0 -18%; }
+.standing-set__dial svg { width: 52%; height: auto; }
+.noshe-intro-scenery--animate .standing-set__dial { animation: telephone-pass .6s .35s ease-out both; }
+.noshe-intro-scenery--animate .standing-set__dial:nth-child(2) { animation-delay: .6s; }
+@media (prefers-reduced-motion: reduce) {
+  .noshe-intro-scenery--animate .standing-set__dial { animation: none; }
 }

@@ -99,6 +99,34 @@ test("las nuevas plantillas usan las duraciones y puntuaciones configurables aco
   }
 });
 
+test("El último en pie conserva relojes, respeta la rotación y elimina por fallo o por tiempo", () => {
+  const { advanceStanding, standingView } = require("../src/lib/last-standing.ts");
+  const teams = ["A","B","C"].map(id => ({
+    id, name: id, ms: 90_000, players: [1,2,3].map(i => ({ id: id+i, name: id+i })),
+  }));
+  const start = {id:"ronda", teams, turn:0, index:0, image:0, endsAt:90_000, status:"running"};
+  assert.equal(advanceStanding(start,"timeout",7_000,12),null);
+  const a = advanceStanding(start,"correct",7_000,12);
+  assert.deepEqual(a.teams.map(t => t.ms),[83_000,90_000,90_000]);
+  assert.equal(standingView(a).actorId,"B1");
+  const b = advanceStanding(a,"incorrect",8_000,12);
+  assert.deepEqual(b.teams.map(t => t.ms),[83_000,87_000,90_000]);
+  assert.equal(standingView(b).actorId,"C1");
+  const c = advanceStanding(b,"correct",10_000,12);
+  assert.equal(standingView(c).actorId,"A1");
+  assert.equal(c.endsAt-10_000,83_000);
+  const a2 = advanceStanding(c,"incorrect",11_000,12);
+  assert.equal(standingView(a2).actorId,"B2");
+  const b2 = advanceStanding(a2,"correct",a2.endsAt,12);
+  assert.equal(b2.teams[1].ms,0);
+  assert.equal(b2.verdict,"timeout");
+  const c2 = advanceStanding(b2,"timeout",b2.endsAt,12);
+  assert.equal(c2.status,"winner");
+  assert.equal(standingView(c2).teamId,"A");
+  assert.equal(standingView(c2).actorId,"A2");
+  assert.equal(advanceStanding(start,"correct",7_000,1).status,"exhausted");
+});
+
 test("Top 10 conserva 2/1 para versiones anteriores y admite 3/2 en la nueva", () => {
   const list = Array.from({ length: 10 }, (_, i) => [`respuesta${i}`]);
   const teams = [{ id: "a", name: "A" }, { id: "b", name: "B" }];
@@ -177,12 +205,12 @@ const {canActivateTest} = require("../src/lib/test-readiness.ts");
 
 const {completeImport} = require("./import-fixture.cjs");
 
-test("38 adaptadores, versiones, activación y proyección por fase",()=>{
+test("39 adaptadores, versiones, activación y proyección por fase",()=>{
   const {manifest,assets}=completeImport(initialTests);
   assert.ok(readImportManifest(manifest));
   const result=convertImport(manifest,"a".repeat(64),assets);
   assert.equal(result.ok,true,JSON.stringify(result.issues));
-  assert.equal(result.tests.length,38);
+  assert.equal(result.tests.length,39);
   assert.deepEqual(verifiedTests, result.tests.map(({libraryId})=>libraryId));
   assert.equal(result.bindings.length,assets.size);
   assert.equal(result.tests[21].numericScoringVersion,2);

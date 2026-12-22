@@ -2,6 +2,12 @@
 
 Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por área se encuentran en DEVELOPMENT_HANDOFF.md.
 
+## El último en pie
+
+- [x] Añadir el banco de imágenes, los turnos individuales con respuesta oral, la validación del presentador y un reloj acumulado por equipo.
+- [x] Proyectar el turno y el ganador. Añadir la escena, la mascota, la sintonía y los efectos de acierto y fallo.
+- [ ] Ensayar los tiempos y la proyección en una partida presencial.
+
 ## Teléfono roto dibujado
 
 - [x] Añadir la prueba a Studio, importación, Presentador, TV y móviles. Seleccionar turnos, alternar dibujo y palabra y revelar la cadena.

@@ -1,5 +1,7 @@
 "use client";
 
+import { LastStandingScore } from "@/components/LastStanding";
+import type { StandingView } from "@/lib/last-standing";
 import { TelephoneHistory, TelephoneStatus } from "@/components/TelephoneRound";
 import type { TelephoneProgress } from "@/lib/telephone";
 import { liveDocument, resolveSurpriseRoom, surpriseQaClient, useSurpriseProgress } from "@/lib/surprise-client";
@@ -230,6 +232,7 @@ export default function TvPage() {
     whatNextPreviewType: string;
     whatNextOptions: WhatNextOptions;
     telephone: TelephoneProgress | null;
+    lastStanding: StandingView | null;
     isMobilePilot: boolean;
     pilotCorrectOption: MobilePilotOption | null;
     pilotOptions: ReturnType<typeof readPilotSettings>["answers"];
@@ -329,6 +332,7 @@ export default function TvPage() {
         setTest({
           mechanicTitle,
           telephone: activeTest.telephone ?? null,
+          lastStanding: activeTest.lastStanding ?? null,
           name: readTestName(activeTest.name || "Prueba activa"),
           type: activeTest.type || "",
           mechanicId,
@@ -550,6 +554,15 @@ export default function TvPage() {
     }
   }, [phase, soundEffectsEnabled, mediaMuted, mediaVolume]);
 
+  const standingTurn = test?.lastStanding?.turn;
+  const standingVerdict = test?.lastStanding?.verdict;
+  useEffect(() => {
+    const context = audioContextRef.current;
+    if (!standingTurn || !standingVerdict || phase !== "test" || !soundEffectsEnabled || mediaMuted ||
+      !mediaVolume || context?.state !== "running") return;
+    playChime(context, standingVerdict === "correct" ? [587.33, 783.99] : [293.66, 196], mediaVolume);
+  }, [standingTurn, standingVerdict, phase, soundEffectsEnabled, mediaMuted, mediaVolume]);
+
   const connectToSession = useCallback(async (codeOverride?: string) => {
     const code = codeOverride || sessionCode;
     if (code.length !== 6) return;
@@ -661,8 +674,9 @@ export default function TvPage() {
     );
   }
 
+  const lastStandingRound = test?.mechanicId === "last_standing";
   const phaseLabel = phase === "introduction" ? "Introducción" : phase === "test" ? "Prueba" : phase === "answers" ? "Respuestas"
-    : test?.mechanicId === "drawing_telephone" ? "Cadena revelada" : "Solución";
+    : test?.mechanicId === "drawing_telephone" ? "Cadena revelada" : lastStandingRound ? "Resultado" : "Solución";
   const imageGuess = isImageGuessTest(test?.mechanicTitle || "", test?.mechanicId);
   const scene = getPresentationScene(test?.name || "", test?.mechanicId, test?.presentation?.scene);
   const titleOnlyIntroduction = phase === "introduction" && Boolean(scene);
@@ -742,7 +756,7 @@ export default function TvPage() {
       : phase === "test"
         ? test?.content || (imageGuess ? defaultImageGuessPrompt(test?.mechanicTitle || "") : "")
         : test?.description;
-  const phaseMediaUrl = phase === "answers" || orderingTest || cinemaTest || whatNextTest || (test?.mechanicId === "geo_pin" && phase === "solution")
+  const phaseMediaUrl = lastStandingRound || phase === "answers" || orderingTest || cinemaTest || whatNextTest || (test?.mechanicId === "geo_pin" && phase === "solution")
     ? ""
     : milOjosTest
       ? phase === "test"
@@ -1320,6 +1334,16 @@ export default function TvPage() {
                 ))}
               </ul>
             </section>
+          ) : lastStandingRound && (phase === "test" || phase === "solution") ? (
+            <div className="mx-auto mt-3 w-full space-y-3">
+              <LastStandingScore progress={test.lastStanding} />
+              {test.mediaUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- Pista sincronizada, también admite una URL de objeto.
+                <img key={test.lastStanding?.turn} src={test.mediaUrl} alt="Imagen por adivinar"
+                  className="mx-auto max-h-[58dvh] w-auto max-w-full rounded-2xl object-contain" />
+              )}
+              {importMediaLoading && <p role="status">Cargando imagen…</p>}
+            </div>
           ) : telephoneRound && phase === "test" ? (
             <section className="mx-auto mt-8 max-w-3xl rounded-3xl bg-[#DCE9DF] p-6 text-[#173F32]"><TelephoneStatus progress={test.telephone} /></section>
           ) : telephoneRound && phase === "solution" && test.telephone ? (

@@ -4,6 +4,7 @@ import type { Test } from "@/components/studio/types";
 import { readCinemaItems, readOrderingItems, readTestMechanicId, readAltoElLapizPrompt, readPilotSettings } from "./domain";
 import { parseRoundDuration, roundDuration } from "./rounds";
 import { lines } from "./advanced-rounds";
+import { LAST_STANDING_MAX_IMAGES } from "./last-standing";
 import { canActivateTest } from "./test-readiness";
 import type { ImportManifest, ImportTest } from "./import-manifest";
 import { importContentIssues } from "./import-validation";
@@ -174,6 +175,17 @@ const adapters: Record<number, Adapter> = {
     return {};
   },
   36: clues, 37: primary("video"),
+  39(input, media) {
+    requireValid(input.participationMode === "oral" && !input.solution.trim(), "standing_configuration_invalid");
+    const prompts = json(input.content);
+    requireValid(Array.isArray(prompts) && prompts.length >= 2 && prompts.length <= LAST_STANDING_MAX_IMAGES);
+    return { content: JSON.stringify(prompts.map((prompt, index) => {
+      const answer = string(prompt);
+      requireValid(answer.length <= 250);
+      const image = media("standing." + index, "image");
+      return { answer, imageUrl: image.url, imageName: image.name };
+    })) };
+  },
   38(input) {
     requireValid(!input.solution.trim() && !parseRoundDuration(input.duration) && input.participationMode === "individual",
       "telephone_configuration_invalid");

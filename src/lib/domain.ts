@@ -73,6 +73,7 @@ export const TEST_MECHANICS = [
   { id: "riddle", label: "Adivinanza de texto o imagen" },
   { id: "number", label: "Respuesta numérica exacta" },
   { id: "drawing", label: "Dibujo por turnos" },
+  { id: "last_standing", label: "Eliminación por turnos con relojes de equipo" },
   { id: "drawing_telephone", label: "Cadena de dibujos y palabras" },
   { id: "mime", label: "Mímica por turnos" },
   { id: "silhouette", label: "Identificar con dos pistas visuales" },

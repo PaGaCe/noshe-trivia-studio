@@ -10,7 +10,7 @@
   [data-scene="chain"], [data-scene="suspense"], [data-scene="dictionary"], [data-scene="translation"],
   [data-scene="spotlight"], [data-scene="eyes"], [data-scene="karaoke"], [data-scene="matching"], [data-scene="map"],
   [data-scene="updown"], [data-scene="riddle"], [data-scene="school"], [data-scene="mime"], [data-scene="silhouette"],
-  [data-scene="book"], [data-scene="film"], [data-scene="telephone"]
+  [data-scene="book"], [data-scene="film"], [data-scene="telephone"], [data-scene="last-standing"]
 ) .noshe-intro-mascot--sticker {
   --mascot-entry: 5cqw;
   inset-inline: auto 5cqw;

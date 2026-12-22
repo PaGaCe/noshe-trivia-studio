@@ -33,6 +33,7 @@ const scenes = {
   "la vuelta al cole": "school",
   "a lo picasso": "drawing",
   "telefono roto dibujado": "telephone",
+  "el ultimo en pie": "last-standing",
   "cine para sordos": "mime",
   "yo a ti te conozco": "silhouette",
   "top 10": "top-ten",
@@ -51,7 +52,7 @@ export function isPresentationScene(value: unknown): value is PresentationScene 
 }
 
 const mechanicScenes: Record<string, PresentationScene> = {
-  drawing_telephone: "telephone", taboo: "taboo", auction: "auction", hot_potato: "potato", connections: "connections",
+  last_standing: "last-standing", drawing_telephone: "telephone", taboo: "taboo", auction: "auction", hot_potato: "potato", connections: "connections",
   secret_code: "safe", hidden_ad: "advert", geo_pin: "map",
 };
 

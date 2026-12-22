@@ -45,6 +45,7 @@ El catálogo convencional conserva sus 37 pruebas y la piloto. En sorpresa, cada
 | 35 · La conexión oculta | Avanzada | QA verificada | Tablero plano sin categorías | 3 grupos de 4 | 120 s | 2 solo por los tres | Sí | Sí |
 | 36 · El código secreto | Avanzada | QA verificada | 4 pistas simultáneas sin etiquetas del archivo | 5 intentos propios, código textual | 120 s | 2 al primero | Sí | Sí |
 | 37 · Publicidad encubierta | Avanzada | QA verificada | Vídeo en pregunta | Nombre de marca | Configurable | Confirmar resultado | Sí | Sí |
+| 39 · El último en pie | Eliminación por turnos | QA verificada | Una imagen por turno y relojes por equipo | Aviso de turno para responder en voz alta | 90 s por equipo, −2 s por fallo | Manual | Sí | Sí |
 | Piloto · Piloto | Opciones | QA verificada | Texto por fase | A–D | Configurable | 0 | Sí | Sí |
 
 ## Nota de edición v1.0 (histórica)
@@ -56,7 +57,7 @@ Se conserva íntegramente el catálogo técnico suministrado por Codex, incluido
 
 # Catálogo de referencia de pruebas de ¡Noshe de Trivia! Studio
 
-Referencia del código actual. La biblioteca contiene **38 pruebas**, más **una piloto**. Una prueba de biblioteca es una instancia de contenido, no necesariamente una mecánica técnica distinta. Las plantillas son composiciones de pruebas vacías y los concursos iniciales son resúmenes de demostración; no son concursos completos exportados. No se ha accedido a concursos privados de Firebase. Por ello, salvo los ejemplos históricos explícitamente atribuidos, los ejemplos siguientes son **ilustrativos**, no ejemplos reales existentes. Las URL example.test son marcadores que no funcionan: deben sustituirse por archivos reales accesibles.
+Referencia del código actual. La biblioteca contiene **39 pruebas**, más **una piloto**. Una prueba de biblioteca es una instancia de contenido, no necesariamente una mecánica técnica distinta. Las plantillas son composiciones de pruebas vacías y los concursos iniciales son resúmenes de demostración; no son concursos completos exportados. No se ha accedido a concursos privados de Firebase. Por ello, salvo los ejemplos históricos explícitamente atribuidos, los ejemplos siguientes son **ilustrativos**, no ejemplos reales existentes. Las URL example.test son marcadores que no funcionan: deben sustituirse por archivos reales accesibles.
 
 ## Cómo interpretar y preparar el contenido
 
@@ -1348,6 +1349,13 @@ La importación exige tres grupos de cuatro palabras distintas y 120 segundos. O
 }
 ```
 
+### 39. El último en pie
+
+- `libraryId: 39` y `mechanicId: last_standing`. Se responde oralmente en turnos individuales por equipos.
+- Cada equipo empieza con 90 s, configurable en Studio. Su reloj solo corre cuando le toca. El presentador marca acierto o fallo y la TV muestra la siguiente imagen. El fallo elimina a quien responde y descuenta 2 s adicionales. El último equipo con tiempo y jugadores en pie gana.
+- En Studio, prepara al menos dos imágenes distintas, con sus respuestas esperadas. Se muestran en el orden del banco. Para importar, serializa el array de respuestas en `content`, deja `solution` vacía, usa `duration: "1.5"` y `participationMode: "oral"`, y asocia `standing.0`, `standing.1` y así sucesivamente hasta `standing.31`.
+- Si se agotan las imágenes, los relojes se detienen. En una sesión convencional, añade nuevas imágenes al final del banco y continúa, o cierra en empate.
+
 ## Prueba piloto
 
 - **Identificador:** `mobile-answer-pilot`; no tiene `libraryId` ni es una prueba de biblioteca. Es una configuración del concurso, no una instancia `Test`.
@@ -1414,6 +1422,8 @@ La importación exige tres grupos de cuatro palabras distintas y 120 segundos. O
 
 38. Teléfono roto dibujado — `drawing_telephone`
 
-39. Prueba piloto — `mobile-answer-pilot` (identificador de sesión, no `mechanicId`).
+39. El último en pie — `last_standing`
 
-**Total: 38 pruebas de biblioteca + 1 piloto = 39 entradas.**
+40. Prueba piloto — `mobile-answer-pilot` (identificador de sesión, no `mechanicId`).
+
+**Total: 39 pruebas de biblioteca + 1 piloto = 40 entradas.**

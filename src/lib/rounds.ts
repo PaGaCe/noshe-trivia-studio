@@ -6,6 +6,7 @@ import {
   type ParticipationMode,
   type TestMechanicId,
 } from "./domain";
+import { readStandingImages, standingImagesReady, LAST_STANDING_DEFAULT_MS } from "./last-standing";
 import { readTelephoneEntry } from "./telephone";
 
 import { advancedContentError, AUCTION_CHALLENGE_MS, CODE_MS, isAdvancedRound, projectAdvancedRound } from "./advanced-rounds";
@@ -36,7 +37,7 @@ export function isPerformanceRound(mechanicId?: TestMechanicId) {
 }
 
 export function defaultRoundParticipation(mechanicId: TestMechanicId): ParticipationMode | "" {
-  if (isPerformanceRound(mechanicId) || mechanicId === "hot_potato") return "oral";
+  if (mechanicId === "last_standing" || isPerformanceRound(mechanicId) || mechanicId === "hot_potato") return "oral";
   if (isAdvancedRound(mechanicId)) return "team";
   if (mechanicId === "multiple_choice" || mechanicId === "silhouette" || mechanicId === "top_ten") return "team";
   return "";
@@ -44,11 +45,13 @@ export function defaultRoundParticipation(mechanicId: TestMechanicId): Participa
 
 export function roundParticipation(mechanicId: TestMechanicId, stored?: string | null): ParticipationMode | "" {
   if (mechanicId === "drawing_telephone") return "individual";
+  if (mechanicId === "last_standing") return "oral";
   if (stored === "team" || stored === "individual" || stored === "oral") return stored;
   return stored === "inherit" ? "" : defaultRoundParticipation(mechanicId);
 }
 
 export function defaultRoundDuration(mechanicId: TestMechanicId) {
+  if (mechanicId === "last_standing") return LAST_STANDING_DEFAULT_MS;
   if (isPerformanceRound(mechanicId)) return DRAWING_TURN_MS;
   if (mechanicId === "number") return MATH_ROUND_MS;
   if (mechanicId === "top_ten") return TOP_TEN_ROUND_MS;
@@ -189,6 +192,8 @@ export function roundContentError(test: RoundContent) {
         ? "" : "Añade el texto o la imagen de la adivinanza y escribe su solución.";
     case "number":
       return test.content.trim() && readExactNumber(test.solution) !== null ? "" : "Escribe el problema y su resultado numérico.";
+    case "last_standing":
+      return standingImagesReady(readStandingImages(test.content)) ? "" : "Configura al menos dos imágenes distintas con sus respuestas.";
     case "drawing_telephone":
       return readTelephoneEntry("word", test.content) ? "" : "Escribe una palabra o frase inicial de hasta 100 caracteres.";
     case "drawing":
@@ -247,6 +252,7 @@ export function projectRound(test: RoundContent, phase: LivePhase, clueIndex: nu
         ...solution,
       };
     }
+    case "last_standing":
     case "drawing_telephone":
     case "drawing":
     case "mime":

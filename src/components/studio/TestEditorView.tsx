@@ -10,6 +10,7 @@ import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
 import { isAdvancedRound } from "@/lib/advanced-rounds";
 import { isPerformanceRound, TOP_TEN_INSTRUCTIONS, TOP_TEN_ROUND_MS } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
+import { LastStandingEditor } from "./LastStandingEditor";
 import { MediaField } from "./MediaField";
 import { PasitoCluesEditor } from "./PasitoCluesEditor";
 import { useState } from "react";
@@ -296,6 +297,7 @@ export function TestEditorView({
   const pasitoAPasito = isPasitoAPasitoTest(mechanicTitle);
   const mapRound = editingTestMechanicId === "geo_pin";
   const advertRound = editingTestMechanicId === "hidden_ad";
+  const lastStanding = editingTestMechanicId === "last_standing";
   const telephone = editingTestMechanicId === "drawing_telephone";
   const advanced = isAdvancedRound(editingTestMechanicId) || editingTestMechanicId === "taboo";
   const geoGuessr = !advanced && isGeoGuessrTest(mechanicTitle);
@@ -538,16 +540,16 @@ export function TestEditorView({
 
           {!telephone && <div>
             <label className="block text-sm font-bold">
-              {performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
-              <input type="number" min="0" step="any" value={editingTestDuration}
-                placeholder={editingTestMechanicId === "hot_potato" ? "Tiempo aleatorio"
+              {lastStanding ? "Tiempo inicial por equipo" : performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
+              <input type="number" min={lastStanding ? 1 : 0} step="any" value={editingTestDuration}
+                placeholder={lastStanding ? "90 segundos" : editingTestMechanicId === "hot_potato" ? "Tiempo aleatorio"
                   : editingTestMechanicId === "auction" ? "30 segundos"
                   : topTen ? `${TOP_TEN_ROUND_MS / 1000} segundos` : "Sin límite de tiempo"}
                 onChange={(event) => onEditingTestDurationChange(event.target.value)}
                 className="mt-2 w-full rounded-xl border p-3 text-sm" />
             </label>
             <p className="mt-1 text-xs text-[#50665A]">
-              {editingTestMechanicId === "hot_potato"
+              {lastStanding ? "Vacío para empezar con 90 segundos por equipo." : editingTestMechanicId === "hot_potato"
                 ? "Vacío para un tiempo aleatorio. Escribe 0 para terminar la ronda manualmente."
                 : editingTestMechanicId === "auction" ? "Déjalo vacío para usar 30 segundos. Escribe 0 para jugar sin límite."
                   : topTen ? `Déjalo vacío para usar ${TOP_TEN_ROUND_MS / 1000} segundos. Escribe 0 para jugar sin límite.`
@@ -576,7 +578,7 @@ export function TestEditorView({
             </p>
           </div>
 
-          {telephone ? <p className="text-sm font-bold">Turnos individuales desde el móvil. El presentador elige el orden.</p> : <div className="rounded-2xl border border-[#173F32]/10 bg-[#F6EEDC]/50 p-4">
+          {lastStanding ? <p className="text-sm font-bold">Turnos individuales por equipos. Se responde en voz alta y el presentador valida.</p> : telephone ? <p className="text-sm font-bold">Turnos individuales desde el móvil. El presentador elige el orden.</p> : <div className="rounded-2xl border border-[#173F32]/10 bg-[#F6EEDC]/50 p-4">
             <p className="text-sm font-bold">Modalidad de participación</p>
             <p className="mt-1 text-xs text-[#829487]">
               Esta prueba puede usar su propia modalidad. Si eliges «Según el
@@ -620,7 +622,7 @@ export function TestEditorView({
       {testTab === "Contenido" && (
         <div className="space-y-4 rounded-2xl bg-white/70 p-6">
           <div>
-            {!telephone && !advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !commonSense && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
+            {!lastStanding && !telephone && !advanced && !silhouette && !performance && !topTen && !mathRound && !riddle && !commonSense && !multipleChoice && !pasitoAPasito && <label className="mb-2 block text-sm font-bold">
               {movieEmoji
                 ? "Emoticonos de la película"
                 : laPeruanada
@@ -657,7 +659,9 @@ export function TestEditorView({
                       ? "Frase de la pregunta"
                       : "Pregunta o contenido"}
             </label>}
-            {telephone ? (
+            {lastStanding ? (
+              <LastStandingEditor key={selectedTest?.id} value={editingTestContent} onChange={onEditingTestContentChange} assets={mediaAssets} onUpload={onUploadMedia} />
+            ) : telephone ? (
               <label className="block text-sm font-bold">Palabra o frase inicial
                 <input value={editingTestContent} maxLength={100} onChange={event => onEditingTestContentChange(event.target.value)}
                   placeholder="Un pulpo con paraguas" className="mt-2 w-full rounded-xl border p-3" />
@@ -978,7 +982,7 @@ export function TestEditorView({
               />
             )}
           </div>
-          {!telephone && !advanced && !altoElLapiz && !cinemaTest && !elPrecioJusto && !performance && (
+          {!lastStanding && !telephone && !advanced && !altoElLapiz && !cinemaTest && !elPrecioJusto && !performance && (
           <div>
             <label className="mb-2 block text-sm font-bold">
               {movieEmoji
@@ -1272,7 +1276,7 @@ export function TestEditorView({
                 </div>
               ))}
             </div>
-          ) : !telephone && !imageGuess && (!advanced || mapRound || advertRound) && !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
+          ) : !lastStanding && !telephone && !imageGuess && (!advanced || mapRound || advertRound) && !wordChain && !altoElLapiz && !laLista && !anagram && !cinemaTest && !elPrecioJusto && !performance && !silhouette && !topTen && !mathRound && !multipleChoice ? (
             <div className="space-y-3">
               {whatNext && <p className="text-xs text-[#829487]">El vídeo completo se reproducirá después de que los equipos hayan elegido una opción.</p>}
               {milOjos && <p className="text-xs text-[#829487]">El vídeo se verá en TV. Los equipos responderán las dos preguntas desde el móvil.</p>}
