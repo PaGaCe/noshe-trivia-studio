@@ -146,6 +146,7 @@ try {
   console.log("API HTTP:",manifest.tests.length,"pruebas y piloto",surprise ? "sorpresa" : "convencional");
   const studioContext = await context();
   const studio = await tab(studioContext,"/");
+  if (telephone && lastStanding) await studio.call("Page.bringToFront");
   await studio.contains("Entrar con Google");
   const browserUser = {uid:account.localId,email:account.email,emailVerified:false,isAnonymous:false,providerData:[],
     stsTokenManager:{refreshToken:account.refreshToken,accessToken:account.idToken,expirationTime:Date.now()+3_500_000},
@@ -154,8 +155,12 @@ try {
   await studio.call("Page.reload");
   if (surprise) {
     await studio.contains(surpriseRounds.length+" pruebas");
-    await studio.click("Ver todos");
-    await studio.click("Abrir concurso Concurso sorpresa · "+contestId.slice(-5));
+    if (telephone && lastStanding) {
+      await studio.click("Abrir concurso sorpresa");
+    } else {
+      await studio.click("Ver todos");
+      await studio.click("Abrir concurso Concurso sorpresa · "+contestId.slice(-5));
+    }
     await studio.contains("Las preguntas se descubren");
     assert.equal(await studio.run("/Título reservado|Consulta 17|Destino|Nombre 1|Pregunta de ensayo reservada|Clonar concurso/.test(document.body.innerText)"),false);
   } else {
@@ -377,11 +382,12 @@ try {
   let surpriseRoundIndex = 0;
   const roundCard = title => "[...document.querySelectorAll('h3')].find(e=>e.textContent===" +
     JSON.stringify(title) + ").closest('div.rounded-2xl.border.p-4')";
-  async function checkTelephonePresentation(title) {
-    if (title !== "Teléfono roto dibujado") return;
+  async function checkTurnPresentation(title) {
+    const scene = title === "Teléfono roto dibujado" ? "telephone" : title === "El último en pie" ? "last-standing" : null;
+    if (!scene) return;
     await tv.call("Page.bringToFront");
-    await tv.wait("Boolean(document.querySelector('[data-scene=telephone] img'))", "mascota de la presentación");
-    await tv.wait("Boolean(document.querySelector('audio[src$=\"telephone.mp3\"]'))", "melodía de la presentación");
+    await tv.wait(`Boolean(document.querySelector('[data-scene=${scene}] img'))`, "mascota de la presentación");
+    await tv.wait(`Boolean(document.querySelector('audio[src$="${scene}.mp3"]'))`, "sintonía de la presentación");
     const readableTitle = String.raw`(() => {
       const title = document.querySelector("h1.noshe-readable-title");
       if (!title) return false;
@@ -395,10 +401,29 @@ try {
       return backgroundColor === "rgb(246, 238, 220)" && (light + .05) / (dark + .05) >= 4.5
         && left >= 0 && right <= innerWidth && title.scrollWidth <= title.clientWidth;
     })()`;
-    await tv.wait(readableTitle, "título con contraste en TV");
-    await tv.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    try { await tv.wait("innerWidth === 390 && " + readableTitle, "título legible en una pantalla estrecha"); }
-    finally { await tv.call("Emulation.clearDeviceMetricsOverride"); }
+    const relay = scene === "telephone" ? ".telephone-set__relay" : ".standing-set__relay";
+    const step = scene === "telephone" ? ".telephone-set__card--result" : ".standing-set__winner";
+    const fits = `(() => {
+      const relay = document.querySelector("${relay}").getBoundingClientRect();
+      const title = document.querySelector("h1.noshe-readable-title").getBoundingClientRect();
+      return relay.left >= 0 && relay.right <= innerWidth && relay.bottom <= innerHeight && relay.top >= title.bottom;
+    })()`;
+    const stepStyle = `getComputedStyle(document.querySelector("${step}"))`;
+    await tv.wait(`document.querySelector("${step}") && ${stepStyle}.animationName !== "none" && ${stepStyle}.opacity === "1"`, "secuencia de presentación completada");
+    await tv.wait(readableTitle + " && " + fits, "título y secuencia visibles en TV");
+    if (scene === "last-standing") {
+      await tv.wait('[...document.querySelectorAll(".standing-set__time i")].every(clock => getComputedStyle(clock).opacity === "0")',
+        "los relojes conservan su resultado al terminar la presentación");
+    }
+    try {
+      await tv.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await tv.wait("innerWidth === 390 && " + readableTitle + " && " + fits, "presentación legible en una pantalla estrecha");
+      await tv.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+      await tv.wait(`${stepStyle}.animationName === "none" && ${stepStyle}.opacity === "1"`, "escena completa con movimiento reducido");
+    } finally {
+      await tv.call("Emulation.setEmulatedMedia", { features: [] });
+      await tv.call("Emulation.clearDeviceMetricsOverride");
+    }
   }
   async function activate(title) {
     if (surprise) {
@@ -407,12 +432,7 @@ try {
       if (await host.run("[...document.querySelectorAll('button')].some(el=>el.textContent.trim()==='Continuar concurso')"))
         await host.click("Continuar concurso");
       await tv.contains(title);
-      await checkTelephonePresentation(title);
-      if (title === "El último en pie") {
-        await tv.call("Page.bringToFront");
-        await tv.wait("Boolean(document.querySelector('[data-scene=last-standing] img'))", "mascota de El último en pie");
-        await tv.wait("Boolean(document.querySelector('audio[src$=\"last-standing.mp3\"]'))", "sintonía de El último en pie");
-      }
+      await checkTurnPresentation(title);
       // The active index is determined by the synthetic manifest order, not by Firestore.
       surpriseRoundIndex++;
       if (standard) {
@@ -440,7 +460,7 @@ try {
     const heading = JSON.stringify(title);
     await host.wait("(()=>{const label=[...document.querySelectorAll('h3')].find(e=>e.textContent===" + heading + ");const activate=[...label?.parentElement.parentElement.querySelectorAll('button')??[]].find(e=>e.textContent.trim()==='Activar'&&!e.disabled);if(!activate)return false;activate.click();return true})()",title);
     await tv.contains(title);
-    await checkTelephonePresentation(title);
+    await checkTurnPresentation(title);
     if (await tv.run("document.querySelector('main').dataset.tvRound") !== "test") await host.click("Prueba",roundCard(title));
     activeRound = title;
     console.log("Prueba en TV:",title);

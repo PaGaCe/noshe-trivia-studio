@@ -1,22 +1,13 @@
-import { Timer, Images } from "lucide-react";
+import { LastStandingPresentationSet, TelephonePresentationSet } from "./TurnPresentationSets";
 import type { CSSProperties } from "react";
 import type { PresentationScene } from "@/lib/presentation-scenes";
 
 export function AdvancedPresentationSet({ scene }: { scene: PresentationScene }) {
   switch (scene) {
     case "last-standing":
-      return <div className="standing-set" aria-hidden="true">
-        <span className="standing-set__dial"><Timer /></span>
-        <span className="standing-set__dial"><Images /></span>
-      </div>;
+      return <LastStandingPresentationSet />;
     case "telephone":
-      return (
-        <div className="telephone-set" aria-hidden="true">
-          <div className="telephone-set__card">☎</div>
-          <div className="telephone-set__card">✎</div>
-          <div className="telephone-set__card">?</div>
-        </div>
-      );
+      return <TelephonePresentationSet />;
     case "taboo":
       return (
         <div className="advanced-set" data-set={scene}>

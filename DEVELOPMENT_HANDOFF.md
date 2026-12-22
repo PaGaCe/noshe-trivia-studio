@@ -4,6 +4,10 @@ Actualizado el 22 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Presentaciones de turnos · 22 de diciembre de 2026
+
+`TurnPresentationSets.tsx` y `turn-introductions.css` sustituyen los iconos sueltos por dos demostraciones animadas. Teléfono roto dibujado muestra cómo «Gato» pasa de palabra a dibujo, se interpreta como «¿Tigre?» y se vuelve a dibujar. El último en pie muestra imágenes que cambian, tres relojes que se relevan, una baja con penalización de 2 s y el último equipo que queda. Los ejemplos son decorativos y las escenas comparten la vista previa de Studio y la presentación en TV. Con animaciones desactivadas o movimiento reducido se ve la composición final de cada escena. Chrome comprobó ambas introducciones, el contraste del título, la composición a 390 px, el modo con movimiento reducido y el recorrido hasta terminar las pruebas. Las capturas panorámicas permitieron ajustar el tamaño de las mascotas y comprobar los tiempos del ejemplo al final de la animación.
+
 ### El último en pie · 22 de diciembre de 2026
 
 La ficha 39 usa `last_standing`. Studio prepara un banco ordenado de entre 2 y 256 imágenes con respuesta esperada. El presentador valida en Host y cada participante recibe el aviso de su turno en el móvil para responder en voz alta. El orden inicial de equipos es alfabético y el de jugadores dentro de cada equipo sigue la incorporación a la sesión.

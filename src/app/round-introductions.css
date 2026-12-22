@@ -309,7 +309,7 @@
   .noshe-intro-scenery--animate .noshe-round-set * { animation: none !important; }
 }
 
-/* Teléfono roto dibujado */
+/* Rótulo de alto contraste para las escenas con demostración */
 .noshe-readable-title {
   max-inline-size: min(100%, 16ch);
   padding: .23em .36em .29em;
@@ -323,69 +323,3 @@
 .noshe-readable-title .noshe-scene { padding: 0; }
 
 .noshe-readable-title .noshe-scene__word { min-inline-size: 0; }
-
-.noshe-intro-scenery[data-scene="telephone"] {
-  background: radial-gradient(ellipse at 42% 60%, #f9db7666, transparent 70%);
-}
-.telephone-set {
-  position: absolute;
-  inset: auto auto 12% 9%;
-  display: flex;
-  gap: clamp(.1rem, 1.4vw, 1.2rem);
-}
-.telephone-set__card {
-  display: grid;
-  place-items: center;
-  inline-size: clamp(2rem, 8vw, 8rem);
-  aspect-ratio: 4 / 5;
-  border: .18rem solid #173f32;
-  border-radius: 17%;
-  background: #f6eedc;
-  box-shadow: .24rem .3rem #173f32;
-  color: #173f32;
-  font-size: clamp(1.3rem, 4vw, 4.5rem);
-  font-weight: 900;
-  rotate: -13deg;
-}
-.telephone-set__card:nth-child(2) { background: #f9d56d; rotate: 7deg; translate: 0 -18%; }
-.telephone-set__card:nth-child(3) { background: #ffc1d7; rotate: -4deg; translate: 0 7%; }
-.noshe-intro-scenery--animate .telephone-set__card { animation: telephone-pass .55s .25s ease-out both; }
-.noshe-intro-scenery--animate .telephone-set__card:nth-child(2) { animation-delay: .56s; }
-.noshe-intro-scenery--animate .telephone-set__card:nth-child(3) { animation-delay: .86s; }
-@keyframes telephone-pass {
-  from { opacity: 0; transform: translate(-55%, 28%) scale(.7); }
-  to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .noshe-intro-scenery--animate .telephone-set__card { animation: none; }
-}
-
-/* El último en pie */
-.noshe-intro-scenery[data-scene="last-standing"] {
-  background: radial-gradient(ellipse at 36% 54%, #f9d56d55, transparent 70%);
-}
-.standing-set {
-  position: absolute;
-  bottom: 11%;
-  left: 9%;
-  display: flex;
-  gap: .55rem;
-  color: #173f32;
-}
-.standing-set__dial {
-  display: grid;
-  width: clamp(2.4rem, 9vw, 8rem);
-  aspect-ratio: 1;
-  place-items: center;
-  border: clamp(2px, .35vw, 5px) solid #173f32;
-  border-radius: 50%;
-  background: #e8be50;
-  box-shadow: .2rem .25rem #173f32;
-}
-.standing-set__dial:nth-child(2) { background: #f6eedc; translate: 0 -18%; }
-.standing-set__dial svg { width: 52%; height: auto; }
-.noshe-intro-scenery--animate .standing-set__dial { animation: telephone-pass .6s .35s ease-out both; }
-.noshe-intro-scenery--animate .standing-set__dial:nth-child(2) { animation-delay: .6s; }
-@media (prefers-reduced-motion: reduce) {
-  .noshe-intro-scenery--animate .standing-set__dial { animation: none; }
-}

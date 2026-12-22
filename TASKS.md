@@ -6,6 +6,7 @@ Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por áre
 
 - [x] Añadir el banco de imágenes, los turnos individuales con respuesta oral, la validación del presentador y un reloj acumulado por equipo.
 - [x] Proyectar el turno y el ganador. Añadir la escena, la mascota, la sintonía y los efectos de acierto y fallo.
+- [x] Proyectar el relevo de equipos, las pistas y la eliminación en la introducción animada.
 - [ ] Ensayar los tiempos y la proyección en una partida presencial.
 
 ## Teléfono roto dibujado
@@ -13,6 +14,7 @@ Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por áre
 - [x] Añadir la prueba a Studio, importación, Presentador, TV y móviles. Seleccionar turnos, alternar dibujo y palabra y revelar la cadena.
 - [x] Crear la presentación, la mascota y la música original. Mejorar el contraste del título en TV y en la vista previa.
 - [x] Adaptar la mascota al estilo de recortes de papel de la colección.
+- [x] Ilustrar la cadena de palabra, dibujo, interpretación y nuevo dibujo en la introducción.
 - [ ] Ensayar con participantes y pantallas físicas durante una sesión.
 
 ## Juego presencial · 21 de diciembre de 2026

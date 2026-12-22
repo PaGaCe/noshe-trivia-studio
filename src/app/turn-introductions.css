@@ -1,0 +1,376 @@
+/* Introducciones de las pruebas por turnos */
+.noshe-intro-scenery[data-scene="telephone"] {
+  --scenery-gradient-default: #80d5be;
+  background:
+    radial-gradient(ellipse at 21% 76%, var(--scenery-gradient), transparent 67%),
+    radial-gradient(ellipse at 80% 16%, #f5b4ca35, transparent 55%);
+}
+
+.noshe-intro-scenery[data-scene="last-standing"] {
+  --scenery-gradient-default: #e8be50;
+  background:
+    radial-gradient(ellipse at 22% 52%, var(--scenery-gradient), transparent 62%),
+    radial-gradient(ellipse at 83% 88%, #47bc9d36, transparent 55%);
+}
+
+.telephone-set,
+.standing-set {
+  position: absolute;
+  inset: 0;
+  color: #173f32;
+}
+
+.telephone-set::before,
+.standing-set::before {
+  position: absolute;
+  content: "";
+  inset: 8% 7%;
+  border-radius: 2rem;
+  mask-image: radial-gradient(ellipse, transparent 25%, #000 65%);
+}
+
+.telephone-set::before {
+  background:
+    repeating-linear-gradient(0deg, #f6eedc38 0 1px, transparent 1px 5cqh),
+    repeating-linear-gradient(90deg, #f6eedc27 0 1px, transparent 1px 5cqh);
+  rotate: -5deg;
+}
+
+.standing-set::before {
+  background: repeating-linear-gradient(112deg, #f9d56d40 0 1px, transparent 1px 3.2cqh);
+  rotate: -4deg;
+}
+
+.standing-set::after {
+  position: absolute;
+  content: "";
+  inset: 8cqh 11cqw auto auto;
+  inline-size: min(25cqw, 34cqh);
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(#f9d56d55 0 2deg, transparent 2deg 15deg);
+  mask-image: radial-gradient(transparent 62%, #000 65% 70%, transparent 72%);
+}
+
+.telephone-set__relay,
+.standing-set__relay {
+  position: absolute;
+  inset: auto auto 8cqh 6cqw;
+  display: grid;
+  align-items: center;
+  inline-size: 64cqw;
+  column-gap: 1cqw;
+}
+
+.telephone-set__relay {
+  grid-template-columns: repeat(3, minmax(0, 1fr) auto) minmax(0, 1fr);
+}
+
+.standing-set__relay {
+  grid-template-columns: repeat(2, minmax(0, 1fr) auto) minmax(0, 1fr);
+}
+
+.telephone-set__card,
+.standing-set__team {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-inline-size: 0;
+  padding: clamp(4px, 1.15cqh, 14px);
+  border: clamp(1px, .26cqw, 4px) solid #173f32;
+  border-radius: clamp(6px, 1.1cqw, 19px);
+  box-shadow: .36cqw .48cqh #173f32;
+}
+
+.telephone-set__card {
+  align-content: space-between;
+  min-block-size: clamp(2.4rem, 17cqh, 10.5rem);
+  row-gap: .55cqh;
+  background: #f6eedc;
+  text-align: center;
+  rotate: var(--card-tilt, 0deg);
+}
+
+.telephone-set__card--seed { --card-tilt: -7deg; }
+.telephone-set__card--sketch { --card-tilt: 5deg; background: #ffdfa1; }
+.telephone-set__card--guess { --card-tilt: -4deg; background: #fac1d4; }
+.telephone-set__card--result { --card-tilt: 7deg; background: #bce3d6; }
+
+.telephone-set__card small,
+.standing-set__team-name {
+  font-size: clamp(.42rem, 1.16cqw, 1.06rem);
+  font-weight: 850;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.telephone-set__card strong {
+  margin-block: auto;
+  font-size: clamp(.66rem, 2.45cqw, 2.8rem);
+  font-weight: 900;
+  line-height: 1.03;
+  overflow-wrap: anywhere;
+}
+
+.telephone-set__ink {
+  inline-size: min(6.7cqw, 10cqh);
+  block-size: auto;
+  aspect-ratio: 1;
+  color: #1b5865;
+}
+
+.telephone-set__tiger { position: relative; color: #874426; }
+.telephone-set__tiger svg { inline-size: 100%; block-size: 100%; }
+.telephone-set__tiger i {
+  position: absolute;
+  background: currentColor;
+  border-radius: 1em;
+  inline-size: 6%;
+  block-size: 17%;
+  inset: 24% auto auto 47%;
+}
+.telephone-set__tiger i:nth-of-type(2) { inset-inline-start: 34%; rotate: -20deg; }
+.telephone-set__tiger i:nth-of-type(3) { inset-inline-start: 60%; rotate: 20deg; }
+
+.telephone-set__pencil {
+  position: absolute;
+  color: #a94826;
+  inline-size: 34%;
+  block-size: auto;
+  inset: auto 5% 7% auto;
+}
+
+.telephone-set__arrow,
+.standing-set__handoff {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(.8rem, 2.8cqw, 3rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #173f32;
+  background: #e8be50;
+  box-shadow: .16cqw .2cqh #173f32;
+}
+.telephone-set__arrow svg,
+.standing-set__handoff svg { inline-size: 65%; block-size: auto; }
+
+.telephone-set__rings,
+.telephone-set__bubble {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  aspect-ratio: 1;
+  color: #f6eedc;
+}
+.telephone-set__rings {
+  inset: 12cqh auto auto 12cqw;
+  inline-size: min(14cqw, 19cqh);
+  border: .3cqw dashed #f6eedc90;
+  border-radius: 50%;
+  background: #173f3260;
+  rotate: -15deg;
+}
+.telephone-set__rings::after {
+  position: absolute;
+  content: "";
+  inset: -20%;
+  border: .2cqw solid #f6eedc38;
+  border-radius: 50%;
+}
+.telephone-set__bubble {
+  inset: 11cqh 13cqw auto auto;
+  inline-size: min(9cqw, 13cqh);
+  opacity: .63;
+  rotate: 19deg;
+}
+.telephone-set__rings svg,
+.telephone-set__bubble svg { inline-size: 55%; block-size: auto; }
+
+.standing-set__photo-stack {
+  position: absolute;
+  inset: 10cqh auto auto 10cqw;
+  inline-size: min(17cqw, 29cqh);
+  aspect-ratio: 4 / 3;
+}
+.standing-set__photo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #f6eedc;
+  border: .35cqw solid #173f32;
+  border-radius: .9cqw;
+  box-shadow: .3cqw .5cqh #173f32;
+  rotate: var(--photo-tilt);
+  translate: var(--photo-shift) 0;
+}
+.standing-set__photo svg { inline-size: 49%; block-size: auto; }
+.standing-set__photo--apple { --photo-tilt: -13deg; --photo-shift: -21%; color: #a93633; }
+.standing-set__photo--umbrella { --photo-tilt: 1deg; --photo-shift: 0%; background: #f9d56d; }
+.standing-set__photo--bike { --photo-tilt: 12deg; --photo-shift: 21%; background: #bce3d6; }
+
+.standing-set__team {
+  --team-paper: #bce3d6;
+  --glow: #e8be50;
+  align-content: center;
+  gap: .55cqh;
+  color: #173f32;
+  background: var(--team-paper);
+}
+.standing-set__team--second { --team-paper: #fac1d4; }
+.standing-set__team--third { --team-paper: #f6e5b7; }
+.standing-set__team--first { box-shadow: 0 0 0 .28cqw #e8be50, .36cqw .48cqh #173f32; }
+
+.standing-set__time,
+.standing-set__players {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45cqw;
+}
+.standing-set__time {
+  font-size: clamp(.65rem, 2.6cqw, 2.8rem);
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.standing-set__time i {
+  display: none;
+  position: absolute;
+  inset-inline-end: 0;
+  background: var(--team-paper);
+  font-style: normal;
+}
+.standing-set__time svg,
+.standing-set__players svg { inline-size: clamp(.65rem, 2cqw, 1.7rem); block-size: auto; }
+.standing-set__players { min-block-size: clamp(.7rem, 2cqw, 1.7rem); }
+.standing-set__players strong { font-size: clamp(.46rem, 1.55cqw, 1.26rem); color: #8e2c32; }
+.standing-set__mark { position: absolute; inset-inline-start: 0; color: #a93237; }
+.standing-set__out { opacity: .35; }
+.standing-set__winner { color: #8a5412; fill: #f9d56d; }
+
+/* Secuencias de entrada de una sola pasada */
+.noshe-intro-scenery--animate .telephone-set__rings { animation: telephone-ring .9s ease-out both; }
+.noshe-intro-scenery--animate .telephone-set__relay > * {
+  animation: relay-arrive .42s cubic-bezier(.16,1,.3,1) var(--step, .26s) both;
+}
+.telephone-set__relay > :nth-child(2) { --step: .74s; }
+.telephone-set__relay > :nth-child(3) { --step: 1s; }
+.telephone-set__relay > :nth-child(4) { --step: 1.53s; }
+.telephone-set__relay > :nth-child(5) { --step: 1.8s; }
+.telephone-set__relay > :nth-child(6) { --step: 2.31s; }
+.telephone-set__relay > :nth-child(7) { --step: 2.57s; }
+.noshe-intro-scenery--animate .telephone-set__ink { animation: relay-ink .6s ease-out calc(var(--step) + .16s) both; }
+.noshe-intro-scenery--animate .telephone-set__pencil { animation: relay-pencil .65s ease-in-out calc(var(--step) + .16s) both; }
+.noshe-intro-scenery--animate .telephone-set__card--result { outline: .26cqw solid #e8be50; outline-offset: .24cqw; }
+
+.noshe-intro-scenery--animate .standing-set::after { animation: standing-dial 2.8s cubic-bezier(.15,.7,.25,1) both; }
+.noshe-intro-scenery--animate .standing-set__photo { animation: standing-photo .5s ease-out var(--photo-delay, .15s) both; }
+.standing-set__photo--umbrella { --photo-delay: 1.13s; }
+.standing-set__photo--bike { --photo-delay: 2.16s; }
+.noshe-intro-scenery--animate .standing-set__team { animation: standing-turn 1.05s ease-out var(--turn-delay, .3s) both; }
+.standing-set__team--second { --turn-delay: 1.34s; --time-change: 2.18s; }
+.standing-set__team--third { --turn-delay: 2.37s; --time-change: 3.27s; }
+.standing-set__team--first { --time-change: 1.26s; }
+.noshe-intro-scenery--animate .standing-set__handoff { animation: relay-arrive .4s ease-out 1.08s both; }
+.noshe-intro-scenery--animate .standing-set__handoff:nth-of-type(2) { animation-delay: 2.1s; }
+.noshe-intro-scenery--animate .standing-set__time i {
+  display: block;
+  animation: standing-hide .2s ease-out var(--time-change) both;
+}
+.noshe-intro-scenery--animate .standing-set__mark,
+.noshe-intro-scenery--animate .standing-set__players strong { animation: standing-stamp .4s ease-out var(--time-change) both; }
+.noshe-intro-scenery--animate .standing-set__out { animation: standing-out .2s ease-out var(--time-change) both; }
+.noshe-intro-scenery--animate .standing-set__winner { animation: standing-stamp .5s ease-out 3.38s both; }
+.noshe-intro-scenery--animate .standing-set__team--first { animation-name: standing-turn, standing-winner; animation-duration: 1.05s, .46s; animation-delay: .3s, 3.38s; animation-fill-mode: both, forwards; }
+
+.noshe-scene--telephone.noshe-scene--animate .noshe-scene__word { animation: relay-title .65s ease-out calc(.18s + var(--word-index) * .19s) both; }
+.noshe-scene--last-standing.noshe-scene--animate .noshe-scene__word { animation: standing-title .6s cubic-bezier(.16,1,.3,1) calc(.18s + var(--word-index) * .14s) both; }
+
+@keyframes telephone-ring {
+  0% { opacity: 0; transform: scale(.7); }
+  35% { opacity: 1; transform: scale(1.1) rotate(13deg); }
+  65% { transform: rotate(-10deg); }
+  to { transform: none; }
+}
+@keyframes relay-arrive {
+  from { opacity: 0; transform: translate(-30%, 14%) scale(.84); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes relay-ink {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes relay-pencil {
+  0% { opacity: 0; transform: translate(-115%, -65%) rotate(-12deg); }
+  23% { opacity: 1; }
+  54% { transform: translate(-44%, -42%) rotate(9deg); }
+  to { transform: none; }
+}
+@keyframes standing-dial { from { rotate: -30deg; opacity: 0; } to { rotate: 0deg; opacity: 1; } }
+@keyframes standing-photo {
+  from { opacity: 0; transform: translate(-48%, 12%) rotate(-12deg) scale(.8); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes standing-turn {
+  0%, 96%, 100% { transform: none; }
+  22%, 75% { transform: translateY(-11%); background: var(--glow); }
+}
+@keyframes standing-hide { from { opacity: 1; } to { opacity: 0; } }
+@keyframes standing-stamp {
+  from { opacity: 0; transform: scale(1.7) rotate(-13deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes standing-out { from { opacity: 1; } to { opacity: .35; } }
+@keyframes standing-winner {
+  from { box-shadow: .36cqw .48cqh #173f32; }
+  to { box-shadow: 0 0 0 .28cqw #e8be50, .36cqw .48cqh #173f32; }
+}
+@keyframes relay-title {
+  from { opacity: 0; transform: translate(-.5em, .12em) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes standing-title {
+  0% { opacity: 0; transform: translateY(-.55em); }
+  67% { opacity: 1; transform: translateY(.085em); }
+  to { transform: none; }
+}
+
+/* El rótulo y la demostración dejan un lateral despejado para la mascota. */
+:is([data-scene="telephone"], [data-scene="last-standing"]) .noshe-intro-mascot--sticker {
+  inset-block-end: 2cqh;
+  inline-size: min(20cqw, 28cqh);
+}
+
+/* Composición vertical */
+@container (max-aspect-ratio: 1/1) {
+  .telephone-set__relay,
+  .standing-set__relay { inset-inline-start: 5cqw; inline-size: 90cqw; inset-block-end: 12cqh; }
+  .telephone-set__card { min-block-size: max(3.35rem, 14cqw); }
+  .telephone-set__ink { inline-size: 8cqw; }
+  .telephone-set__rings { inline-size: 24cqw; inset-block-start: 14cqh; }
+  .telephone-set__bubble { inline-size: 16cqw; inset-block-start: 20cqh; }
+  .standing-set__photo-stack { inline-size: 31cqw; inset-block-start: 15cqh; inset-inline-start: 18cqw; }
+  :is([data-scene="telephone"], [data-scene="last-standing"]) .noshe-intro-mascot--sticker {
+    inset-block-end: 25cqh;
+    inline-size: 31cqw;
+  }
+}
+
+@container (max-width: 450px) and (max-height: 290px) {
+  .telephone-set__relay,
+  .standing-set__relay { inset-inline-start: 5cqw; inset-block-end: 6cqh; inline-size: 67cqw; }
+  .telephone-set__card { min-block-size: 18cqh; }
+  .telephone-set__card small { display: none; }
+  .telephone-set__ink { inline-size: 11cqh; }
+  .standing-set__photo-stack { inset-block-start: 7cqh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noshe-intro-scenery--animate .standing-set::after,
+  .noshe-intro-scenery--animate :is(.telephone-set, .standing-set) *,
+  .noshe-scene--animate:is(.noshe-scene--telephone, .noshe-scene--last-standing) .noshe-scene__word {
+    animation: none !important;
+  }
+  .noshe-intro-scenery--animate .standing-set__time i { display: none; }
+}
