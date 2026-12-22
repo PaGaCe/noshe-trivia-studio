@@ -1353,7 +1353,7 @@ La importación exige tres grupos de cuatro palabras distintas y 120 segundos. O
 
 - `libraryId: 39` y `mechanicId: last_standing`. Se responde oralmente en turnos individuales por equipos.
 - Cada equipo empieza con 90 s, configurable en Studio. Su reloj solo corre cuando le toca. El presentador marca acierto o fallo y la TV muestra la siguiente imagen. El fallo elimina a quien responde y descuenta 2 s adicionales. El último equipo con tiempo y jugadores en pie gana.
-- En Studio, prepara al menos dos imágenes distintas, con sus respuestas esperadas. Se muestran en el orden del banco. Para importar, serializa el array de respuestas en `content`, deja `solution` vacía, usa `duration: "1.5"` y `participationMode: "oral"`, y asocia `standing.0`, `standing.1` y así sucesivamente hasta `standing.31`.
+- En Studio, prepara de 2 a 256 imágenes distintas, con sus respuestas esperadas. Se muestran en el orden del banco. Para importar, serializa el array de respuestas en `content`, deja `solution` vacía, usa `duration: "1.5"` y `participationMode: "oral"`, y asocia `standing.0`, `standing.1` y así sucesivamente hasta `standing.31`.
 - Si se agotan las imágenes, los relojes se detienen. En una sesión convencional, añade nuevas imágenes al final del banco y continúa, o cierra en empate.
 
 ## Prueba piloto

@@ -1,6 +1,6 @@
 export const LAST_STANDING_DEFAULT_MS = 90_000;
 export const LAST_STANDING_PENALTY_MS = 2_000;
-export const LAST_STANDING_MAX_IMAGES = 32;
+export const LAST_STANDING_MAX_IMAGES = 256;
 
 export type StandingImage = { imageUrl: string; imageName: string; answer: string };
 export function readStandingImages(value: string): StandingImage[] {

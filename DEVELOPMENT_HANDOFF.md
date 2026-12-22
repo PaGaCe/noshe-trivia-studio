@@ -6,7 +6,7 @@ Actualizado el 22 de diciembre de 2026.
 
 ### El último en pie · 22 de diciembre de 2026
 
-La ficha 39 usa `last_standing`. Studio prepara un banco ordenado de entre 2 y 32 imágenes con respuesta esperada. El presentador valida en Host y cada participante recibe el aviso de su turno en el móvil para responder en voz alta. El orden inicial de equipos es alfabético y el de jugadores dentro de cada equipo sigue la incorporación a la sesión.
+La ficha 39 usa `last_standing`. Studio prepara un banco ordenado de entre 2 y 256 imágenes con respuesta esperada. El presentador valida en Host y cada participante recibe el aviso de su turno en el móvil para responder en voz alta. El orden inicial de equipos es alfabético y el de jugadores dentro de cada equipo sigue la incorporación a la sesión.
 
 `/api/last-standing` mantiene el estado privado y publica solo la imagen del turno, la persona y los relojes. Una transacción comprueba ronda y turno, cobra el tiempo transcurrido y resta 2 s adicionales cuando hay fallo. Quien falla sale de la rotación. Un equipo queda eliminado si pierde a su último jugador o se queda sin tiempo. El último con jugadores y tiempo gana. Los puntos se asignan manualmente. El banco conserva su orden y al agotarse se paran los relojes. En partidas convencionales se puede ampliar el banco y continuar, o cerrar en empate.
 
