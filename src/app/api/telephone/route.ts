@@ -3,8 +3,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { identity, ApiError, readBody, reply, failure } from "@/lib/contest-generator/firebase-server";
 import { surpriseEnabled } from "@/lib/surprise-policy";
 import { roundDuration } from "@/lib/rounds";
-import { readTelephoneEntry, telephoneProgress, TELEPHONE_MIN_PLAYERS, TELEPHONE_MAX_PLAYERS,
-  type TelephoneChain, type TelephoneProgress } from "@/lib/telephone";
+import { readTelephoneEntry, telephoneProgress, telephoneRevealStep, TELEPHONE_MIN_PLAYERS, TELEPHONE_MAX_PLAYERS, TELEPHONE_REVEAL_MS,
+  type TelephoneChain, type TelephoneContribution, type TelephoneGroup, type TelephonePlayer, type TelephoneProgress } from "@/lib/telephone";
 
 const validId = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9_-]{1,256}$/.test(value);
 const unavailable = () => new ApiError(404, "La cadena no está disponible.");
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       if (action === "start") {
         if (!host) throw unavailable();
         if (phase !== "test" || progress) throw changed();
-        if (!Array.isArray(players) || players.length < TELEPHONE_MIN_PLAYERS || players.length > TELEPHONE_MAX_PLAYERS ||
+        if (!Array.isArray(players) || players.length < TELEPHONE_MIN_PLAYERS || players.length > 200 ||
           !players.every(validId) || new Set(players).size !== players.length) {
           throw new ApiError(400, "Elige entre 3 y 10 personas distintas.");
         }
@@ -51,7 +51,21 @@ export async function POST(request: Request) {
         if (!seed) throw new ApiError(409, "Configura la palabra inicial en Studio.");
         const runId = randomUUID();
         const durationMs = roundDuration("drawing_telephone", String(test.get("duration") ?? ""));
-        const chain: TelephoneChain = { players: members.map(member => ({ id: member.id, name: member.get("displayName") || "Participante" })),
+        const byTeam = new Map<string, TelephonePlayer[]>();
+        for (const member of members) {
+          const team = member.get("teamId") || "";
+          const group = byTeam.get(team) ?? [];
+          group.push({ id: member.id, name: member.get("displayName") || "Participante" });
+          byTeam.set(team, group);
+        }
+        const groups: TelephoneGroup[] = await Promise.all([...byTeam].map(async ([team, group]) => {
+          if (group.length < TELEPHONE_MIN_PLAYERS || group.length > TELEPHONE_MAX_PLAYERS) {
+            throw new ApiError(400, "Elige entre 3 y 10 personas por equipo.");
+          }
+          const name = team ? (await tx.get(roomRef.collection("teams").doc(team))).get("name") : "";
+          return { name: name || (team ? "Equipo" : "Cadena individual"), size: group.length, contributions: 0 };
+        }));
+        const chain: TelephoneChain = { players: [...byTeam.values()].flat(), groups, groupIndex: 0,
           entries: [{ author: "", entry: seed }], cursor: 0, durationMs, ...(durationMs ? { endsAt: Date.now() + durationMs } : {}) };
         tx.set(privateRef, { id: runId, ...chain });
         tx.update(stage.ref, { "activeTestData.telephone": telephoneProgress(runId, chain), ...revision });
@@ -67,13 +81,24 @@ export async function POST(request: Request) {
           const [player, tv] = await tx.getAll(roomRef.collection("participants").doc(uid), roomRef.collection("screens").doc(uid));
           if (player.get("authUid") !== uid && tv.get("enabled") !== true) throw unavailable();
         }
-        return { entries: chain.entries };
+        if (!chain.revealAt) return { entries: chain.entries };
+        const elapsed = Math.max(0, Date.now() - chain.revealAt);
+        const groups = chain.groups ?? [{ name: "Cadena individual", size: chain.players.length, contributions: chain.entries.length - 1 }];
+        const step = telephoneRevealStep(groups, elapsed);
+        if (!step) return { original: chain.entries[0]?.entry };
+        const group = groups[step.groupIndex];
+        const entries: TelephoneContribution[] = chain.groups
+          ? (await tx.get(privateRef.collection("groups").doc(progress.id + "-" + step.groupIndex))).get("entries") ?? []
+          : chain.entries;
+        return { team: group.name, contribution: entries[step.entryIndex] && step.entryIndex > 0 ? entries[step.entryIndex] : null,
+          nextIn: TELEPHONE_REVEAL_MS - (elapsed % TELEPHONE_REVEAL_MS) };
       }
       if (phase !== "test" || cursor !== progress.cursor) throw changed();
       const current = chain.players[chain.cursor];
       if (action === "reveal") {
         if (!host) throw unavailable();
         if (current) throw new ApiError(409, "Termina los turnos antes de revelar la cadena.");
+        tx.update(privateRef, { revealAt: Date.now() });
         tx.update(stage.ref, { activePhase: "solution", ...revision });
         return { accepted: true };
       }
@@ -87,8 +112,17 @@ export async function POST(request: Request) {
         chain.entries.push({ author: current.name, entry });
       }
       chain.cursor++;
+      const groupIndex = chain.groupIndex ?? 0;
+      const groups = chain.groups;
+      if (groups && chain.cursor === groups.slice(0, groupIndex + 1).reduce((total, group) => total + group.size, 0)) {
+        groups[groupIndex].contributions = chain.entries.length - 1;
+        tx.set(privateRef.collection("groups").doc(progress.id + "-" + groupIndex), { entries: chain.entries });
+        chain.entries = chain.entries.slice(0, 1);
+        chain.groupIndex = groupIndex + 1;
+      }
       chain.endsAt = chain.durationMs && chain.cursor < chain.players.length ? Date.now() + chain.durationMs : 0;
-      tx.update(privateRef, { cursor: chain.cursor, entries: chain.entries, endsAt: chain.endsAt });
+      tx.update(privateRef, { cursor: chain.cursor, entries: chain.entries, endsAt: chain.endsAt,
+        ...(groups ? { groups, groupIndex: chain.groupIndex } : {}) });
       tx.update(stage.ref, { "activeTestData.telephone": telephoneProgress(progress.id, chain), ...revision });
       return { accepted: true };
     });

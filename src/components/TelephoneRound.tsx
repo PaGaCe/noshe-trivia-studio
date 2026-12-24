@@ -4,7 +4,7 @@ import { ArrowDown, Eraser, Send } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { TurnCountdown } from "./PerformanceStage";
 import { TELEPHONE_BOARD, TELEPHONE_MAX_PLAYERS, TELEPHONE_MAX_STROKES, TELEPHONE_MAX_WORD, TELEPHONE_MIN_PLAYERS,
-  type TelephoneEntry, type TelephonePlayer, type TelephoneProgress } from "@/lib/telephone";
+  type TelephoneContribution, type TelephoneEntry, type TelephonePlayer, type TelephoneProgress } from "@/lib/telephone";
 
 const button = "rounded-xl bg-[#E8BE50] px-4 py-2 font-black text-[#173F32] disabled:opacity-40";
 type Scope = { sessionId: string; testId: string; progress?: TelephoneProgress | null };
@@ -104,12 +104,15 @@ function TelephoneDraft({ send, busy }: { send: (paths: string[]) => void; busy:
   </div>;
 }
 
-export function TelephoneHost({ sessionId, testId, progress, people }: Scope & { people: TelephonePlayer[] }) {
+export function TelephoneHost({ sessionId, testId, progress, people, teams }: Scope & { people: TelephonePlayer[]; teams: { id: string; name: string }[] }) {
   useTelephoneExpiry(sessionId, testId, progress, true);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const order = selected.filter(id => people.some(person => person.id === id));
+  const groups = [...new Set(people.map(person => person.teamId || ""))];
+  const playingTeams = [...new Set(order.map(id => people.find(person => person.id === id)?.teamId || ""))];
+  const teamOrder = (teamId: string) => order.filter(id => people.some(person => person.id === id && (person.teamId || "") === teamId));
   async function send(action: string) {
     setBusy(true);
     setError("");
@@ -126,17 +129,24 @@ export function TelephoneHost({ sessionId, testId, progress, people }: Scope & {
           onClick={() => void send("skip")}>Saltar turno</button>}
     </> : <>
       <h4 className="font-black">Orden de participación</h4>
-      <p className="text-sm">Selecciona de 3 a 10 personas en el orden en que jugarán.</p>
-      <div className="flex flex-wrap gap-2">
-        {people.map(person => <button key={person.id} type="button" aria-pressed={order.includes(person.id)}
-          disabled={busy || (!order.includes(person.id) && order.length >= TELEPHONE_MAX_PLAYERS)}
-          className={`rounded-lg border px-3 py-2 text-sm font-bold ${order.includes(person.id) ? "bg-[#173F32] text-white" : "bg-white"}`}
-          onClick={() => setSelected(order.includes(person.id) ? order.filter(id => id !== person.id) : [...order, person.id])}>
-          {order.includes(person.id) && (order.indexOf(person.id) + 1) + ". "}{person.name}
-        </button>)}
-      </div>
+      <p className="text-sm">Selecciona de 3 a 10 personas por equipo, en su orden de turno. Los equipos jugarán en el orden en que los selecciones.</p>
+      {groups.map(teamId => {
+        const selectedTeam = teamOrder(teamId);
+        const position = playingTeams.indexOf(teamId);
+        return <fieldset key={teamId} className="rounded-xl border p-3">
+          <legend className="px-1 font-bold">{position >= 0 ? (position + 1) + ". " : ""}{teams.find(team => team.id === teamId)?.name || "Sin equipo"}</legend>
+          <div className="flex flex-wrap gap-2">
+            {people.filter(person => (person.teamId || "") === teamId).map(person => <button key={person.id} type="button" aria-pressed={order.includes(person.id)}
+              disabled={busy || (!order.includes(person.id) && (selectedTeam.length >= TELEPHONE_MAX_PLAYERS || order.length >= 200))}
+              className={`rounded-lg border px-3 py-2 text-sm font-bold ${order.includes(person.id) ? "bg-[#173F32] text-white" : "bg-white"}`}
+              onClick={() => setSelected(order.includes(person.id) ? order.filter(id => id !== person.id) : [...order, person.id])}>
+              {order.includes(person.id) && (selectedTeam.indexOf(person.id) + 1) + ". "}{person.name}
+            </button>)}
+          </div>
+        </fieldset>;
+      })}
       {!people.length && <p>Esperando a que se conecten los participantes.</p>}
-      <button className={button} disabled={busy || order.length < TELEPHONE_MIN_PLAYERS}
+      <button className={button} disabled={busy || !playingTeams.length || playingTeams.some(teamId => teamOrder(teamId).length < TELEPHONE_MIN_PLAYERS)}
         onClick={() => void send("start")}>Empezar cadena</button>
     </>}
     {error && <p role="alert" className="font-bold text-[#9B4E3D]">{error}</p>}
@@ -145,6 +155,7 @@ export function TelephoneHost({ sessionId, testId, progress, people }: Scope & {
 
 export function TelephoneStatus({ progress }: { progress?: TelephoneProgress | null }) {
   return <div role="status" className="space-y-1">
+    {progress?.teamName && <p className="font-bold">{progress.teamName}</p>}
     <p className="text-xl font-black">{!progress ? "Preparando la cadena…" : progress.kind === "done" ? "¡Cadena completa!" : `Turno ${progress.cursor + 1} de ${progress.count} · ${progress.name}`}</p>
     {progress && progress.kind !== "done" && <p className="font-bold">{progress.kind === "drawing" ? "Está dibujando" : "Está interpretando un dibujo"}</p>}
     {progress?.kind !== "done" && progress?.endsAt && <TurnCountdown endsAt={progress.endsAt} />}
@@ -195,19 +206,43 @@ export function TelephoneMobile({ sessionId, testId, progress }: Scope) {
 }
 
 export function TelephoneHistory({ sessionId, testId, progress, identity = auth }: Scope & { identity?: Auth }) {
-  const [entries, setEntries] = useState<TelephoneChainHistory>();
+  const [frame, setFrame] = useState<TelephoneRevealFrame>();
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let live = true;
-    void telephone<{ entries: TelephoneChainHistory }>(identity, { sessionId, testId, progress }, "history").then(result => {
-      if (live) setEntries(result.entries);
-    }).catch(failure => { if (live) setError(failure.message); });
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout>;
+    async function readFrame() {
+      try {
+        const result = await telephone<TelephoneRevealFrame>(identity, { sessionId, testId, progress }, "history");
+        if (!live) return;
+        setFrame(result);
+        if (result.nextIn) timer = setTimeout(readFrame, result.nextIn);
+      } catch (failure) {
+        if (live) setError(failure instanceof Error ? failure.message : "No se pudo cargar la cadena.");
+      }
+    }
+    void readFrame();
+    return () => { live = false; clearTimeout(timer); };
   }, [identity, sessionId, testId, progress, retry]);
   if (error) return <p role="alert">{error} <button type="button" className={button}
     onClick={() => { setError(""); setRetry(retry + 1); }}>Reintentar</button></p>;
-  if (!entries) return <p role="status">Cargando la cadena…</p>;
+  if (!frame) return <p role="status">Cargando la cadena…</p>;
+  const entries = frame.entries;
+  if (!entries) return <section aria-label="Revelación de Teléfono roto" className="mx-auto mt-4 w-full max-w-5xl space-y-4 rounded-3xl bg-[#DCE9DF] p-4 text-center text-[#173F32] md:p-6">
+    {frame.original?.kind === "word" ? <>
+      <h2 className="text-xl font-black">La frase original</h2>
+      <p className="wrap-anywhere text-3xl font-black md:text-5xl">{frame.original.text}</p>
+    </> : <>
+      <h2 className="text-2xl font-black">{frame.team}</h2>
+      {frame.contribution ? <>
+        <p className="font-bold">{frame.contribution.entry.kind === "drawing" ? "Dibujo" : "Interpretación"} de {frame.contribution.author}</p>
+        {frame.contribution.entry.kind === "drawing"
+          ? <div className="mx-auto max-w-xl"><TelephoneDrawing paths={frame.contribution.entry.paths} /></div>
+          : <p className="wrap-anywhere text-3xl font-black md:text-5xl">{frame.contribution.entry.text}</p>}
+      </> : <p>Este equipo no envió aportaciones.</p>}
+    </>}
+  </section>;
   const seed = entries[0]?.entry;
   const last = entries.at(-1)?.entry;
   return <section aria-label="Cadena revelada" className="mx-auto mt-4 w-full max-w-5xl space-y-4 rounded-3xl bg-[#DCE9DF] p-4 text-[#173F32] md:p-6">
@@ -227,4 +262,4 @@ export function TelephoneHistory({ sessionId, testId, progress, identity = auth 
   </section>;
 }
 
-type TelephoneChainHistory = { author: string; entry: TelephoneEntry }[];
+type TelephoneRevealFrame = { entries?: TelephoneContribution[]; team?: string; contribution?: TelephoneContribution | null; original?: TelephoneEntry; nextIn?: number };

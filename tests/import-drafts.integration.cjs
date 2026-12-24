@@ -709,17 +709,19 @@ test("El último en pie valida en Host y publica una sola imagen por turno", asy
 
 test("teléfono roto protege cada consigna, conserva el orden y revela la cadena completa", async t => {
   const { POST: api } = require("../src/app/api/telephone/route.ts");
-  const [host, first, second, third, fourth] = await Promise.all([client(t,true), ...Array.from({ length: 4 }, () => client(t,false))]);
-  const players = [first, second, third, fourth];
+  const [host, first, second, third, fourth, fifth, sixth] = await Promise.all([client(t,true), ...Array.from({ length: 6 }, () => client(t,false))]);
+  const players = [first, second, third, fourth, fifth, sixth];
   const db = serverServices().db;
   const room = db.collection("sessions").doc();
   const contest = db.collection("contests").doc();
   await contest.set({ ownerId: host.uid });
   await contest.collection("tests").doc("telefono").set({ content: "Pulpo con paraguas" });
+  await room.collection("teams").doc("uno").set({name:"Equipo Uno"});
+  await room.collection("teams").doc("dos").set({name:"Equipo Dos"});
   await room.set({ hostId: host.uid, contestId: contest.id, status: "live", activePhase: "test",
     activeTestId: "telefono", activeTestData: { mechanicId: "drawing_telephone" } });
   for (const [index, player] of players.entries()) {
-    await room.collection("participants").doc(player.uid).set({ authUid: player.uid, connected: true, displayName: "Jugador " + index });
+    await room.collection("participants").doc(player.uid).set({ authUid: player.uid, connected: true, displayName: "Jugador " + index, teamId:index < 3 ? "uno" : "dos" });
   }
   async function act(user, action, fields = {}) {
     const progress = (await room.get()).get("activeTestData.telephone");
@@ -743,11 +745,22 @@ test("teléfono roto protege cada consigna, conserva el orden y revela la cadena
   assert.deepEqual((await (await act(second,"read")).json()).entry,{kind:"drawing",paths:drawing});
   assert.equal((await act(second,"submit",{ value: "Medusa" })).status,200);
   assert.equal((await act(third,"submit",{ value: drawing })).status,200);
-  assert.equal((await act(fourth,"submit",{ value: "Paraguas con patas" })).status,200);
+  assert.deepEqual((await (await act(fourth,"read")).json()).entry,{kind:"word",text:"Pulpo con paraguas"});
+  assert.equal((await act(fourth,"submit",{ value: drawing })).status,200);
+  assert.equal((await act(fifth,"submit",{ value: "Paraguas con patas" })).status,200);
+  assert.equal((await act(sixth,"submit",{ value: drawing })).status,200);
   assert.equal((await act(host,"reveal")).status,200);
-  const history = await (await act(second,"history")).json();
-  assert.equal(history.entries.length,5);
-  assert.equal(history.entries.at(-1).entry.text,"Paraguas con patas");
+  const chain = room.collection("private").doc("telephoneChain");
+  const { TELEPHONE_REVEAL_MS } = require("../src/lib/telephone.ts");
+  for (const [index, author] of [2,1,0,5,4,3].entries()) {
+    await chain.update({revealAt:Date.now() - index * TELEPHONE_REVEAL_MS});
+    const frame = await (await act(second,"history")).json();
+    assert.equal(frame.team,index < 3 ? "Equipo Uno" : "Equipo Dos");
+    assert.equal(frame.contribution.author,"Jugador " + author);
+    assert.equal(frame.original,undefined);
+  }
+  await chain.update({revealAt:Date.now() - 6 * TELEPHONE_REVEAL_MS});
+  assert.deepEqual((await (await act(second,"history")).json()).original,{kind:"word",text:"Pulpo con paraguas"});
 });
 
 test("teléfono roto aplica el plazo de cada turno y rechaza entregas tardías", async t => {

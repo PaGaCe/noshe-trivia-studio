@@ -4,6 +4,10 @@ Actualizado el 22 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Teléfono roto dibujado · revelación por equipos
+
+Presentador selecciona de 3 a 10 personas por equipo. Cada equipo empieza con la misma frase y las aportaciones se revelan de la última a la primera en intervalos de cinco segundos, siguiendo el orden de selección de equipos. La API solo entrega la aportación del intervalo activo y desvela la frase original al final. Pasaron lint, build y dos pruebas de integración con Firebase Emulator. Queda pendiente verlo en una TV física.
+
 ### Presentaciones de turnos · 22 de diciembre de 2026
 
 `TurnPresentationSets.tsx` y `turn-introductions.css` sustituyen los iconos sueltos por dos demostraciones animadas. Teléfono roto dibujado muestra cómo «Gato» pasa de palabra a dibujo, se interpreta como «¿Tigre?» y se vuelve a dibujar. El último en pie muestra imágenes que cambian, tres relojes que se relevan, una baja con penalización de 2 s y el último equipo que queda. Los ejemplos son decorativos y las escenas comparten la vista previa de Studio y la presentación en TV. Con animaciones desactivadas o movimiento reducido se ve la composición final de cada escena. Chrome comprobó ambas introducciones, el contraste del título, la composición a 390 px, el modo con movimiento reducido y el recorrido hasta terminar las pruebas. Las capturas panorámicas permitieron ajustar el tamaño de las mascotas y comprobar los tiempos del ejemplo al final de la animación.

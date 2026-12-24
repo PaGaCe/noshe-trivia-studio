@@ -2400,7 +2400,7 @@ export default function HostPage() {
                         )}
                         {test.mechanicId === "drawing_telephone" && activePhase === "test" && (
                           <TelephoneHost key={test.id} sessionId={sessionId} testId={test.id} progress={telephone}
-                            people={participants.filter(person => person.connected).map(person => ({ id: person.id, name: person.displayName }))} />
+                            teams={teams} people={participants.filter(person => person.connected).map(person => ({ id: person.id, name: person.displayName, teamId: person.teamId }))} />
                         )}
                         {test.mechanicId === "drawing_telephone" && activePhase === "solution" && telephone && (
                           <TelephoneHistory sessionId={sessionId} testId={test.id} progress={telephone} />
