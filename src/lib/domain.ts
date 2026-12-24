@@ -751,7 +751,9 @@ export function readAltoElLapizPrompt(content: string): AltoElLapizPrompt {
       ALTO_EL_LAPIZ_LETTERS.find(
         (candidate) => candidate === normalizedLetter,
       ) || "A",
-    theme: themeLines.join("\n").trim(),
+    // Keep trailing spaces while the Studio input is controlled; trimming here
+    // makes it impossible to type a space between words.
+    theme: themeLines.join("\n"),
   };
 }
 

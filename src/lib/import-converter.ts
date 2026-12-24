@@ -115,7 +115,7 @@ const adapters: Record<number, Adapter> = {
   7(input) {
     const rawLetter = input.content.split(/\r?\n/, 1)[0] || "";
     const prompt = readAltoElLapizPrompt(input.content);
-    requireValid(rawLetter.trim().toLocaleUpperCase("es") === prompt.letter && prompt.theme.length > 0);
+    requireValid(rawLetter.trim().toLocaleUpperCase("es") === prompt.letter && prompt.theme.trim().length > 0);
     return {};
   },
   8(input, media) {
