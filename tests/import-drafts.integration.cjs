@@ -750,6 +750,32 @@ test("teléfono roto protege cada consigna, conserva el orden y revela la cadena
   assert.equal(history.entries.at(-1).entry.text,"Paraguas con patas");
 });
 
+test("teléfono roto aplica el plazo de cada turno y rechaza entregas tardías", async t => {
+  const { POST: api } = require("../src/app/api/telephone/route.ts");
+  const [host, first, second, third] = await Promise.all([client(t,true), ...Array.from({ length: 3 }, () => client(t,false))]);
+  const db = serverServices().db, room = db.collection("sessions").doc(), contest = db.collection("contests").doc();
+  await contest.set({ownerId:host.uid});
+  await contest.collection("tests").doc("telefono").set({content:"Un gato",duration:"1"});
+  await room.set({hostId:host.uid,contestId:contest.id,status:"live",activePhase:"test",activeTestId:"telefono",activeTestData:{mechanicId:"drawing_telephone"}});
+  for (const player of [first,second,third]) await room.collection("participants").doc(player.uid).set({authUid:player.uid,connected:true,displayName:"Jugador"});
+  async function act(user, action, fields = {}) {
+    const progress = (await room.get()).get("activeTestData.telephone");
+    return api(request(user.token,"POST",{sessionId:room.id,testId:"telefono",action,id:progress?.id,cursor:progress?.cursor,...fields}));
+  }
+  assert.equal((await act(host,"start",{players:[first.uid,second.uid,third.uid]})).status,200);
+  const progress = (await room.get()).get("activeTestData.telephone");
+  assert.ok(progress.endsAt > Date.now());
+  assert.equal((await act(first,"expire")).status,409);
+  await room.collection("private").doc("telephoneChain").update({endsAt:Date.now()-1});
+  assert.equal((await act(first,"submit",{value:["M1 1L4 5"]})).status,409);
+  assert.equal((await act(second,"expire")).status,404);
+  assert.equal((await act(host,"expire")).status,200);
+  const next = (await room.get()).get("activeTestData.telephone");
+  assert.equal(next.actorId,second.uid);
+  assert.ok(next.endsAt > Date.now());
+  assert.deepEqual((await (await act(second,"read")).json()).entry,{kind:"word",text:"Un gato"});
+});
+
 test("cine convencional mantiene reloj e intérprete durante tres películas", async t => {
   const { POST: advance } = require("../src/app/api/performance/route.ts");
   const { Timestamp } = require("firebase-admin/firestore");

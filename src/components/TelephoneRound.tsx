@@ -2,11 +2,27 @@ import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "
 import type { Auth } from "firebase/auth";
 import { ArrowDown, Eraser, Send } from "lucide-react";
 import { auth } from "@/lib/firebase";
+import { TurnCountdown } from "./PerformanceStage";
 import { TELEPHONE_BOARD, TELEPHONE_MAX_PLAYERS, TELEPHONE_MAX_STROKES, TELEPHONE_MAX_WORD, TELEPHONE_MIN_PLAYERS,
   type TelephoneEntry, type TelephonePlayer, type TelephoneProgress } from "@/lib/telephone";
 
 const button = "rounded-xl bg-[#E8BE50] px-4 py-2 font-black text-[#173F32] disabled:opacity-40";
 type Scope = { sessionId: string; testId: string; progress?: TelephoneProgress | null };
+
+function useTelephoneExpiry(sessionId: string, testId: string, progress: TelephoneProgress | null | undefined, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || !progress?.endsAt || progress.kind === "done") return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const expire = () => {
+      void telephone(auth, { sessionId, testId, progress }, "expire").catch(() => {
+        if (!stopped) timer = setTimeout(expire, 3000);
+      });
+    };
+    timer = setTimeout(expire, Math.max(0, progress.endsAt - Date.now()) + 250);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [sessionId, testId, progress, enabled]);
+}
 
 async function telephone<T>(identity: Auth, { sessionId, testId, progress }: Scope, action: string, fields: Record<string, unknown> = {}) {
   const token = await identity.currentUser?.getIdToken();
@@ -89,6 +105,7 @@ function TelephoneDraft({ send, busy }: { send: (paths: string[]) => void; busy:
 }
 
 export function TelephoneHost({ sessionId, testId, progress, people }: Scope & { people: TelephonePlayer[] }) {
+  useTelephoneExpiry(sessionId, testId, progress, true);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -130,6 +147,7 @@ export function TelephoneStatus({ progress }: { progress?: TelephoneProgress | n
   return <div role="status" className="space-y-1">
     <p className="text-xl font-black">{!progress ? "Preparando la cadena…" : progress.kind === "done" ? "¡Cadena completa!" : `Turno ${progress.cursor + 1} de ${progress.count} · ${progress.name}`}</p>
     {progress && progress.kind !== "done" && <p className="font-bold">{progress.kind === "drawing" ? "Está dibujando" : "Está interpretando un dibujo"}</p>}
+    {progress?.kind !== "done" && progress?.endsAt && <TurnCountdown endsAt={progress.endsAt} />}
   </div>;
 }
 
@@ -141,6 +159,7 @@ export function TelephoneMobile({ sessionId, testId, progress }: Scope) {
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const acting = !!progress?.actorId && progress.actorId === auth.currentUser?.uid;
+  useTelephoneExpiry(sessionId, testId, progress, acting);
   useEffect(() => {
     if (!acting) return;
     let live = true;

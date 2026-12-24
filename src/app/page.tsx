@@ -414,7 +414,7 @@ export default function HomePage() {
       type: editingTestType.trim(),
       mechanicId: editingTestMechanicId,
       description: editingTestDescription.trim(),
-      duration: editingTestMechanicId === "last_standing" ? (storedDuration === "0" ? "" : storedDuration) : editingTestMechanicId === "drawing_telephone" ? "" : storedDuration || (editingTestMechanicId !== "top_ten" && defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
+      duration: editingTestMechanicId === "last_standing" ? (storedDuration === "0" ? "" : storedDuration) : storedDuration || (editingTestMechanicId !== "top_ten" && defaultRoundDuration(editingTestMechanicId) ? "0" : ""),
       points,
       content: editingTestContent,
       solution: editingTestMechanicId === "drawing_telephone" || editingTestMechanicId === "last_standing" ? "" : editingTestSolution,

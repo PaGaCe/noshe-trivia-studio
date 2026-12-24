@@ -187,7 +187,7 @@ const adapters: Record<number, Adapter> = {
     })) };
   },
   38(input) {
-    requireValid(!input.solution.trim() && !parseRoundDuration(input.duration) && input.participationMode === "individual",
+    requireValid(!input.solution.trim() && input.participationMode === "individual",
       "telephone_configuration_invalid");
     return {};
   },

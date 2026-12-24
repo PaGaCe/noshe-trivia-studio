@@ -538,9 +538,9 @@ export function TestEditorView({
             />
           </div>
 
-          {!telephone && <div>
+          <div>
             <label className="block text-sm font-bold">
-              {lastStanding ? "Tiempo inicial por equipo" : performance ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
+              {lastStanding ? "Tiempo inicial por equipo" : performance || telephone ? "Duración por turno" : editingTestMechanicId === "auction" ? "Duración del reto" : "Duración"} (segundos)
               <input type="number" min={lastStanding ? 1 : 0} step="any" value={editingTestDuration}
                 placeholder={lastStanding ? "90 segundos" : editingTestMechanicId === "hot_potato" ? "Tiempo aleatorio"
                   : editingTestMechanicId === "auction" ? "30 segundos"
@@ -553,10 +553,11 @@ export function TestEditorView({
                 ? "Vacío para un tiempo aleatorio. Escribe 0 para terminar la ronda manualmente."
                 : editingTestMechanicId === "auction" ? "Déjalo vacío para usar 30 segundos. Escribe 0 para jugar sin límite."
                   : topTen ? `Déjalo vacío para usar ${TOP_TEN_ROUND_MS / 1000} segundos. Escribe 0 para jugar sin límite.`
+                  : telephone ? "Cada dibujo o interpretación tiene este tiempo. Al agotarse se salta el turno. Deja vacío o usa 0 para jugar sin límite."
                   : pasitoAPasito ? "En el móvil, el tiempo se aplica a cada pista. Al agotarse, quienes falten pueden pasar. Deja vacío o usa 0 para jugar sin límite."
                     : "Déjalo vacío o escribe 0 para jugar sin límite."}
             </p>
-          </div>}
+          </div>
 
           <div>
             <label className="mb-2 block text-sm font-bold">

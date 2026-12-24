@@ -1331,8 +1331,8 @@ La importación exige tres grupos de cuatro palabras distintas y 120 segundos. O
 ### 38. Teléfono roto dibujado
 
 - **Identificadores** · `libraryId: 38` y `mechanicId: drawing_telephone`.
-- **Contenido** · Una palabra o frase inicial de hasta 100 caracteres. Para importar, usa `participationMode: "individual"`, duración vacía, `solution: ""` y `assets: {}`. El valor predeterminado es 0 puntos.
-- **Turnos** · El presentador ordena entre 3 y 10 personas. La primera dibuja la frase inicial. La siguiente solo ve el dibujo anterior y escribe qué cree que es. La cadena alterna hasta el último turno.
+- **Contenido** · Una palabra o frase inicial de hasta 100 caracteres. Para importar, usa `participationMode: "individual"`, `solution: ""` y `assets: {}`. La duración opcional se aplica a cada turno; vacía o 0 deja el tiempo ilimitado. El valor predeterminado es 0 puntos.
+- **Turnos** · El presentador ordena entre 3 y 10 personas. La primera dibuja la frase inicial. La siguiente solo ve el dibujo anterior y escribe qué cree que es. La cadena alterna hasta el último turno. Si se agota el tiempo, se salta la intervención y se conserva la última aportación enviada.
 - **Proyección** · La TV anuncia quién juega y conserva el contenido en privado hasta que el presentador pulsa «Revelar cadena en TV». La galería compara la frase inicial con el último dibujo o la última interpretación y muestra todos los pasos en orden.
 - **Presentación** · Escena de tarjetas, mascota con auricular y lápiz, melodía de entrada y tema instrumental para los turnos.
 - **Puntuación** · Opcional y manual. Un participante ausente puede saltarse desde Host y el siguiente recibe la consigna pendiente.

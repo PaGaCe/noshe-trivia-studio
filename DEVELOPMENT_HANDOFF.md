@@ -364,3 +364,7 @@ La TV muestra las ubicaciones de los equipos en la fase de respuestas y a?ade la
 ### El precio justo ? soluci?n
 
 La TV muestra una galer?a de productos con cada precio destacado junto al total. La proyecci?n mantiene los precios ocultos hasta la soluci?n. Pasaron lint, build y las 16 comprobaciones del cat?logo; queda pendiente la revisi?n en una TV real.
+
+### Tel?fono roto dibujado ? duraci?n por turno
+
+Studio permite fijar los segundos de cada dibujo o interpretaci?n; vac?o o 0 conserva el juego sin l?mite. El servidor guarda y valida el vencimiento; el presentador o participante activo solicita el avance al agotarse y el siguiente recibe la ?ltima aportaci?n enviada. El reloj aparece en Host, TV y m?viles. Pasaron lint, build, el cat?logo y dos pruebas de integraci?n en Firebase Emulator; queda pendiente la sesi?n con dispositivos f?sicos.
