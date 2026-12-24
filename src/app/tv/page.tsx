@@ -39,7 +39,7 @@ import { TopTenReviewScreen } from "@/components/TopTenReviewScreen";
 import { isPerformanceRound, readPasitoReplies, readPasitoWinners, readPerformanceRound, readPrompts, readTopTen, readTopTenResults, TOP_TEN_FULL_POINTS, type PasitoReply, type PasitoWinner, type PerformanceRound, type TopTenResult } from "@/lib/rounds";
 import { contrastInk, readableAccent, DEFAULT_AMBIENCE, DEFAULT_DESIGN, lookColors, motionTiming, phaseLayout, phasePanelStyle, presentationBackdrop, presentationBackgroundImage, readAmbienceSettings, readDesignSettings, transitionClass } from "@/lib/contest-look";
 import { AdvancedRoundScreen } from "@/components/AdvancedRoundScreen";
-import { formatConnectionAnswer, isAdvancedRound, readConnectionBoard, type AdvancedState } from "@/lib/advanced-rounds";
+import { formatConnectionAnswer, isAdvancedRound, readConnectionBoard, readMapPoint, type AdvancedState } from "@/lib/advanced-rounds";
 import { DrawingBoard, TurnCountdown } from "@/components/PerformanceStage";
 import { RoundChoices } from "@/components/RoundChoices";
 import {
@@ -1630,6 +1630,12 @@ export default function TvPage() {
                 </div>
               ))}
             </dl>
+          ) : phase === "answers" && test.mechanicId === "geo_pin" ? (
+            <AdvancedRoundScreen kind="geo_pin" content="" solution="" reveal={false} teams={teams} style={panelStyle}
+              state={{ results: answers.filter((answer) => answer.testId === activeTestId && answer.teamId).flatMap((answer) => {
+                const point = readMapPoint(answer.value);
+                return point && answer.teamId ? [{ teamId: answer.teamId, name: teams.find((team) => team.id === answer.teamId)?.name || "Equipo", point, points: 0, detail: "" }] : [];
+              }) }} />
           ) : phase === "answers" && !topTenRound ? (
             <section aria-label="Respuestas recibidas" className="mx-auto mt-7 max-w-5xl space-y-3 rounded-3xl p-5 md:p-8" style={panelStyle}>
               {test.mechanicId === "auction" && (test.advanced.auction || test.participationMode === "oral") ? (

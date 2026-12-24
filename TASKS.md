@@ -349,3 +349,5 @@ Continuar con GPT-6.2 Sol o Claude Opus 4.6 según NEXT_MODEL_TASKS. El siguient
 
 - [x] Permitir que la importación de «Alto el lápiz» conserve temáticas de varias palabras y valide el contenido sin exigir exactamente dos líneas.
 - [x] Mantener los espacios finales temporales al editar la temática de «Alto el lápiz», para poder escribir varias palabras seguidas.
+
+- [x] Mostrar en TV las ubicaciones de los equipos en las respuestas de GeoGuessr y a?adir la ubicaci?n real en la soluci?n.

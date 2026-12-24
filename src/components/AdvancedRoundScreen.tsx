@@ -14,12 +14,13 @@ export function AdvancedRoundScreen({ kind, content, solution, state, reveal, te
 }) {
   const name = teams.find((team) => team.id === state.teamId)?.name ?? "Equipo";
   const target = kind === "geo_pin" && reveal ? readMapPoint(solution) : null;
-  const markers: MapMarker[] = target ? [
-    { point: target, label: "★", caption: content || "Ubicación real", color: "#173F32" },
-    ...(state.results ?? []).flatMap((result, index) => result.point ? [{
-      point: result.point, label: String(index + 1), caption: result.name + " · " + result.detail, color: markerColors[index % markerColors.length],
+  const mapResults = [...(state.results ?? [])].filter((result) => result.point).sort((a, b) => a.name.localeCompare(b.name, "es") || a.teamId.localeCompare(b.teamId));
+  const markers: MapMarker[] = [
+    ...(target ? [{ point: target, label: "★", caption: content || "Ubicación real", color: "#173F32" }] : []),
+    ...mapResults.flatMap((result, index) => result.point ? [{
+      point: result.point, label: String(index + 1), caption: result.name, color: markerColors[index % markerColors.length],
     }] : []),
-  ] : [];
+  ];
   const auctionContestant = state.auction?.queue[0];
   const winningBid = state.bids?.[0];
   return (
@@ -72,13 +73,14 @@ export function AdvancedRoundScreen({ kind, content, solution, state, reveal, te
         <Tv aria-hidden className="mx-auto size-9" />
         <p className="mt-2 text-xl font-black md:text-4xl">{reveal ? lines(solution)[0] : "¿Qué se anunciaba?"}</p>
       </>}
-      {kind === "geo_pin" && (target ? <>
-        <div className="mb-3 flex items-center justify-center gap-2"><MapPin aria-hidden className="size-6" /><p className="text-xl font-black md:text-3xl">{content || "Ubicación real"}</p></div>
+      {kind === "geo_pin" && (target || state.results ? <>
+        <div className="mb-3 flex items-center justify-center gap-2"><MapPin aria-hidden className="size-6" /><p className="text-xl font-black md:text-3xl">{target ? content || "Ubicación real" : "Ubicaciones de los equipos"}</p></div>
         <TriviaMap markers={markers} className="h-[clamp(240px,39vh,470px)]" />
+        {!target && <ul className="mt-3 flex flex-wrap justify-center gap-2">{mapResults.map((result, index) => <li key={result.teamId} className="rounded-full bg-white px-3 py-1 font-bold"><span className="mr-2 inline-grid size-6 place-items-center rounded-full text-xs text-white" style={{ backgroundColor: markerColors[index % markerColors.length] }}>{index + 1}</span>{result.name}</li>)}</ul>}
       </> : <p className="flex items-center justify-center gap-2 font-black md:text-xl"><MapPin aria-hidden /> Marca el lugar en el mapa del móvil</p>)}
       {reveal && (state.results ? state.results.length > 0 ? <ol className="mx-auto mt-4 grid max-w-4xl gap-2 text-left sm:grid-cols-2">
-        {state.results.map((result, index) => <li key={result.teamId} className={"flex items-center justify-between gap-2 rounded-xl px-3 py-2 " + (result.points > 0 ? "bg-[#DCE9DF] text-[#173F32]" : "bg-white/90 text-[#173F32]")}>
-          {target && <span className="grid size-6 shrink-0 place-items-center rounded-full text-xs font-black text-white" style={{ backgroundColor: markers[index + 1]?.color }}>{index + 1}</span>}
+        {state.results.map((result) => <li key={result.teamId} className={"flex items-center justify-between gap-2 rounded-xl px-3 py-2 " + (result.points > 0 ? "bg-[#DCE9DF] text-[#173F32]" : "bg-white/90 text-[#173F32]")}>
+          {target && result.point && <span className="grid size-6 shrink-0 place-items-center rounded-full text-xs font-black text-white" style={{ backgroundColor: markerColors[mapResults.findIndex((item) => item.teamId === result.teamId) % markerColors.length] }}>{mapResults.findIndex((item) => item.teamId === result.teamId) + 1}</span>}
           <span className="min-w-0 flex-1 break-words"><strong>{result.name}</strong> · {result.detail}</span>
           {result.points !== 0 && <strong className="shrink-0">{result.points > 0 ? "+" : ""}{result.points} pts</strong>}
         </li>)}

@@ -356,3 +356,7 @@ El usuario quiere cinco fragmentos de canciones, títulos visibles debajo de los
 La importación valida por separado la letra inicial y la temática completa. Se aceptan temáticas con espacios y saltos de línea, siempre que haya una temática no vacía. La edición ya conservaba los espacios al escribir el contenido. Cambio en src/lib/import-converter.ts. 
 pm run lint pasó; 
 pm run build compiló, pero el chequeo de TypeScript no pudo iniciarse porque el entorno devolvió spawn EPERM.
+
+### GeoGuessr ? mapa de respuestas
+
+La TV muestra las ubicaciones de los equipos en la fase de respuestas y a?ade la ubicaci?n real en la soluci?n. Las marcas conservan su numeraci?n por equipo. Pasaron npm run lint y npm run build; queda pendiente la comprobaci?n en una sesi?n real.
