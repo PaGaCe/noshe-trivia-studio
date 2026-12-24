@@ -137,15 +137,13 @@ function playChime(context: AudioContext, notes: number[], volume: number) {
 
 function PriceProductGallery({ items, reveal = false }: { items: PriceImage[]; reveal?: boolean }) {
   return (
-    <div className={`mx-auto grid max-w-6xl grid-cols-2 ${reveal ? "mt-4 gap-2 md:grid-cols-4" : "mt-8 gap-5 md:grid-cols-3"}`}>
+    <div className={`mx-auto grid max-w-6xl grid-cols-2 ${reveal ? "mt-4 gap-3 md:grid-cols-3 lg:grid-cols-5" : "mt-8 gap-5 md:grid-cols-3"}`}>
       {items.map(({ mediaUrl, mediaName, price }, index) => (
         <figure key={`${mediaUrl}-${index}`} className="min-w-0 overflow-hidden rounded-2xl bg-black/10 p-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={mediaUrl} alt={mediaName || `Producto ${index + 1}`}
             className={`w-full rounded-xl object-contain ${reveal ? "h-[clamp(5rem,18dvh,12rem)]" : "h-48 md:h-64"}`} />
-          {reveal && price !== undefined && (
-            <figcaption className="mt-1 wrap-anywhere text-lg font-black tabular-nums md:text-2xl">{euroFormat.format(price)}</figcaption>
-          )}
+          {reveal && <figcaption className="mt-2 rounded-xl bg-[#173F32] px-2 py-1 text-center text-lg font-black text-white tabular-nums md:text-2xl">{price === undefined ? "Precio no disponible" : euroFormat.format(price)}</figcaption>}
         </figure>
       ))}
     </div>
@@ -1475,7 +1473,7 @@ export default function TvPage() {
               <p className="mt-1 text-center text-[clamp(2.5rem,9dvh,5rem)] leading-none font-black" style={{ color: panelHighlight }}>
                 {test.priceTotal === null ? "—" : euroFormat.format(test.priceTotal)}
               </p>
-              {test.priceItems.some(({ price }) => price !== undefined) && <PriceProductGallery items={test.priceItems} reveal />}
+              <PriceProductGallery items={test.priceItems} reveal />
               <div className="mt-4 border-t border-current/15 pt-3">
                 <p className="text-center text-sm font-black uppercase tracking-wider">Ganador{priceWinnerTeamIds.length === 1 ? "" : "es"}</p>
                 <div className="mt-2 flex flex-wrap justify-center gap-2">

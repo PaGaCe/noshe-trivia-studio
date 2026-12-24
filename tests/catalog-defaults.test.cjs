@@ -268,6 +268,8 @@ test("39 adaptadores, versiones, activación y proyección por fase",()=>{
   assert.ok(!JSON.stringify(project(30,"test","preview",false,1)).includes(original));
   assert.equal(project(23,"test").priceItems[0].price,undefined);
   assert.equal(project(23,"solution").priceTotal,6);
+  assert.deepEqual(project(23,"solution").priceItems.map(item => item.price), [1,2,3]);
+  assert.ok(project(23,"solution").priceItems.every(item => item.mediaUrl));
   assert.equal(project(5,"test").orderingItems[0].year,undefined);
   assert.equal(project(10,"test").cinemaItems[0].movieTitle,undefined);
 });

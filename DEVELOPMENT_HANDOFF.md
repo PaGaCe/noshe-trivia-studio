@@ -360,3 +360,7 @@ pm run build compiló, pero el chequeo de TypeScript no pudo iniciarse porque el
 ### GeoGuessr ? mapa de respuestas
 
 La TV muestra las ubicaciones de los equipos en la fase de respuestas y a?ade la ubicaci?n real en la soluci?n. Las marcas conservan su numeraci?n por equipo. Pasaron npm run lint y npm run build; queda pendiente la comprobaci?n en una sesi?n real.
+
+### El precio justo ? soluci?n
+
+La TV muestra una galer?a de productos con cada precio destacado junto al total. La proyecci?n mantiene los precios ocultos hasta la soluci?n. Pasaron lint, build y las 16 comprobaciones del cat?logo; queda pendiente la revisi?n en una TV real.
