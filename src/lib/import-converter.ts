@@ -113,8 +113,9 @@ const choice: Adapter = (input, media) => {
 const adapters: Record<number, Adapter> = {
   1: logo, 2: logo, 3: plain, 4: plain, 5: clips, 6: primary("audio"),
   7(input) {
-    const [letter] = lines(input.content);
-    requireValid(lines(input.content).length === 2 && letter.toLocaleUpperCase("es") === readAltoElLapizPrompt(input.content).letter);
+    const rawLetter = input.content.split(/\r?\n/, 1)[0] || "";
+    const prompt = readAltoElLapizPrompt(input.content);
+    requireValid(rawLetter.trim().toLocaleUpperCase("es") === prompt.letter && prompt.theme.length > 0);
     return {};
   },
   8(input, media) {

@@ -350,3 +350,9 @@ El usuario quiere cinco fragmentos de canciones, títulos visibles debajo de los
 2. Ampliar gradualmente los medios con licencia. Priorizar una prueba con recursos verificados de principio a fin y conservar sus metadatos de autoría. Próximos archivos `src/lib/contest-generator/catalog-generators.ts`, `media/` y editores de contenido de Studio.
 3. Ampliar la validación de variantes y duplicados del banco local y la revisión estructurada del Laboratorio cuando se disponga de proveedor autorizado. Los cambios de proveedor y de narración pregenerada siguen pendientes.
 4. Mantener el concurso definitivo pendiente de autorización expresa.
+
+### Alto el lápiz · 24 de diciembre de 2026
+
+La importación valida por separado la letra inicial y la temática completa. Se aceptan temáticas con espacios y saltos de línea, siempre que haya una temática no vacía. La edición ya conservaba los espacios al escribir el contenido. Cambio en src/lib/import-converter.ts. 
+pm run lint pasó; 
+pm run build compiló, pero el chequeo de TypeScript no pudo iniciarse porque el entorno devolvió spawn EPERM.

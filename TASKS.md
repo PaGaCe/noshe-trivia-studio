@@ -346,3 +346,5 @@ Leer primero [arquitectura y permisos](DEVELOPMENT_HANDOFF.md#next_model_tasks),
 ## Próxima tarea recomendada
 
 Continuar con GPT-6.2 Sol o Claude Opus 4.6 según NEXT_MODEL_TASKS. El siguiente hito externo requiere autorización y un entorno de ensayo accesible por HTTPS. Repetir la verificación en pantalla real y ampliar las variantes de participación y concurrencia por mecánica. Mantener la importación convencional, las partidas autónomas guardadas y la barrera de producción del Host sorpresa.
+
+- [x] Permitir que la importación de «Alto el lápiz» conserve temáticas de varias palabras y valide el contenido sin exigir exactamente dos líneas.
