@@ -4,6 +4,10 @@ Actualizado el 22 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Teléfono roto · última definición
+
+El reparto evita que el primer participante del equipo reciba la última intervención; cuando el ciclo terminaba en esa persona, la definición pasa a la segunda. Se verificaron equipos de 2 a 10 personas, lint, build y tres pruebas en Firebase Emulator. Si se salta un turno, puede cambiar quién llega a ver la consigna inicial; queda pendiente revisar ese caso en una sesión presencial.
+
 ### Teléfono roto · equipos de distinto tamaño
 
 Se admiten de 2 a 10 personas por equipo. Cada equipo juega el mismo número par de turnos, al menos cuatro y suficiente para el equipo más grande; los participantes repiten en orden. Las cadenas completadas sin saltos terminan en definición. Si se agota el tiempo o el presentador salta un turno, se conserva la última aportación y la cadena puede acabar sin definición. Pasaron lint, build y tres pruebas en Firebase Emulator, incluida una partida con equipos de dos y cuatro. Pendiente comprobarlo en dispositivos físicos.

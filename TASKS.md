@@ -15,6 +15,8 @@ Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por áre
 
 ## Teléfono roto dibujado
 
+- [x] Asignar la última definición a una persona distinta de quien recibe la frase original.
+
 - [x] Admitir equipos de dos personas e igualar los turnos de todos los equipos, alternando dibujos y definiciones.
 
 - [x] Jugar una cadena por equipo y revelar sus aportaciones en orden inverso, con la frase original al final.

@@ -129,7 +129,7 @@ export function TelephoneHost({ sessionId, testId, progress, people, teams }: Sc
           onClick={() => void send("skip")}>Saltar turno</button>}
     </> : <>
       <h4 className="font-black">Orden de participación</h4>
-      <p className="text-sm">Selecciona de 2 a 10 personas por equipo, en su orden de turno. Si faltan participantes para completar los turnos, repetirán en el mismo orden.</p>
+      <p className="text-sm">Selecciona de 2 a 10 personas por equipo, en su orden de turno. Si hacen falta más turnos, repetirán. La definición final la hará alguien que no vio la frase original.</p>
       {playingTeams.length > 0 && <p className="text-sm font-bold">Cada equipo jugará {telephoneTurnCount(playingTeams.map(teamId => teamOrder(teamId).length))} turnos, terminando con una definición.</p>}
       {groups.map(teamId => {
         const selectedTeam = teamOrder(teamId);

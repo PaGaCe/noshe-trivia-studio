@@ -14,6 +14,20 @@ Module._extensions[".ts"] = (module, filename) => {
   module._compile(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }, fileName: filename }).outputText, filename);
 };
 const { initialTests } = require("../src/components/studio/data.ts");
+const { telephoneTurnCount, telephoneTurnOrder } = require("../src/lib/telephone.ts");
+
+test("la definición final corresponde a alguien que no vio la frase original", () => {
+  for (let size = 2; size <= 10; size++) {
+    const players = Array.from({length:size}, (_, i) => ({id:String(i), name:String(i)}));
+    for (let turns = telephoneTurnCount([size]); turns <= 10; turns += 2) {
+      const order = telephoneTurnOrder(players, turns);
+      assert.equal(order.length,turns);
+      assert.notEqual(order.at(-1).id,order[0].id);
+      assert.notEqual(order.at(-1).id,order.at(-2).id);
+      assert.equal(new Set(order.map(player => player.id)).size,size);
+    }
+  }
+});
 const { roundDuration, rankTopTen } = require("../src/lib/rounds.ts");
 const { readTestMechanicId, numericCloseAnswerPoints } = require("../src/lib/domain.ts");
 const { connectionBoard, connectionHits, advancedContentError, rankAdvancedRound } = require("../src/lib/advanced-rounds.ts");

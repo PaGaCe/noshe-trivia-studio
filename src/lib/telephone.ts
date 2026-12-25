@@ -21,6 +21,14 @@ export function telephoneTurnCount(teamSizes: number[]) {
   return largest + largest % 2;
 }
 
+export function telephoneTurnOrder(players: TelephonePlayer[], turns: number) {
+  return Array.from({ length: turns }, (_, index) => {
+    const position = index % players.length;
+    // The final definition must not go to the player who saw the original.
+    return players[index === turns - 1 && position === 0 ? 1 : position];
+  });
+}
+
 export function telephoneRevealStep(groups: TelephoneGroup[], elapsed: number) {
   let step = Math.floor(Math.max(0, elapsed) / TELEPHONE_REVEAL_MS);
   for (const [groupIndex, group] of groups.entries()) {

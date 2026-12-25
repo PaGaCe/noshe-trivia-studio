@@ -745,16 +745,16 @@ test("teléfono roto protege cada consigna, conserva el orden y revela la cadena
   assert.deepEqual((await (await act(second,"read")).json()).entry,{kind:"drawing",paths:drawing});
   assert.equal((await act(second,"submit",{ value: "Medusa" })).status,200);
   assert.equal((await act(third,"submit",{ value: drawing })).status,200);
-  assert.equal((await act(first,"submit",{ value: "Otra definición" })).status,200);
+  assert.equal((await act(second,"submit",{ value: "Otra definición" })).status,200);
   assert.deepEqual((await (await act(fourth,"read")).json()).entry,{kind:"word",text:"Pulpo con paraguas"});
   assert.equal((await act(fourth,"submit",{ value: drawing })).status,200);
   assert.equal((await act(fifth,"submit",{ value: "Paraguas con patas" })).status,200);
   assert.equal((await act(sixth,"submit",{ value: drawing })).status,200);
-  assert.equal((await act(fourth,"submit",{ value: "Última definición" })).status,200);
+  assert.equal((await act(fifth,"submit",{ value: "Última definición" })).status,200);
   assert.equal((await act(host,"reveal")).status,200);
   const chain = room.collection("private").doc("telephoneChain");
   const { TELEPHONE_REVEAL_MS } = require("../src/lib/telephone.ts");
-  for (const [index, author] of [0,2,1,0,3,5,4,3].entries()) {
+  for (const [index, author] of [1,2,1,0,4,5,4,3].entries()) {
     await chain.update({revealAt:Date.now() - index * TELEPHONE_REVEAL_MS});
     const frame = await (await act(second,"history")).json();
     assert.equal(frame.team,index < 4 ? "Equipo Uno" : "Equipo Dos");

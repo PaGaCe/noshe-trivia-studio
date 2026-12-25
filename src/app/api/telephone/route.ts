@@ -3,7 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { identity, ApiError, readBody, reply, failure } from "@/lib/contest-generator/firebase-server";
 import { surpriseEnabled } from "@/lib/surprise-policy";
 import { roundDuration } from "@/lib/rounds";
-import { readTelephoneEntry, telephoneProgress, telephoneRevealStep, telephoneTurnCount, TELEPHONE_MIN_PLAYERS, TELEPHONE_MAX_PLAYERS, TELEPHONE_REVEAL_MS,
+import { readTelephoneEntry, telephoneProgress, telephoneRevealStep, telephoneTurnCount, telephoneTurnOrder, TELEPHONE_MIN_PLAYERS, TELEPHONE_MAX_PLAYERS, TELEPHONE_REVEAL_MS,
   type TelephoneChain, type TelephoneContribution, type TelephoneGroup, type TelephonePlayer, type TelephoneProgress } from "@/lib/telephone";
 
 const validId = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9_-]{1,256}$/.test(value);
@@ -66,8 +66,7 @@ export async function POST(request: Request) {
           return { name: name || (team ? "Equipo" : "Cadena individual"), size: group.length, contributions: 0 };
         }));
         const turns = telephoneTurnCount(groups.map(group => group.size));
-        const scheduledPlayers = [...byTeam.values()].flatMap(group =>
-          Array.from({ length: turns }, (_, index) => group[index % group.length]));
+        const scheduledPlayers = [...byTeam.values()].flatMap(group => telephoneTurnOrder(group, turns));
         groups.forEach(group => { group.size = turns; });
         const chain: TelephoneChain = { players: scheduledPlayers, groups, groupIndex: 0,
           entries: [{ author: "", entry: seed }], cursor: 0, durationMs, ...(durationMs ? { endsAt: Date.now() + durationMs } : {}) };
