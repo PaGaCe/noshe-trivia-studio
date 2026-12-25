@@ -1012,7 +1012,7 @@ export function TestEditorView({
                           ? "Palabra objetivo"
                     : multipleChoice
                       ? "Respuesta correcta"
-                    : "Solución"}
+                    : silhouette ? "Nombre que se muestra con la imagen original" : "Solución"}
             </label>
             {multipleChoice ? (
               <select

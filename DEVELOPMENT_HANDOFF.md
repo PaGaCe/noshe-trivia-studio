@@ -372,3 +372,6 @@ La TV muestra una galer?a de productos con cada precio destacado junto al total.
 ### Tel?fono roto dibujado ? duraci?n por turno
 
 Studio permite fijar los segundos de cada dibujo o interpretaci?n; vac?o o 0 conserva el juego sin l?mite. El servidor guarda y valida el vencimiento; el presentador o participante activo solicita el avance al agotarse y el siguiente recibe la ?ltima aportaci?n enviada. El reloj aparece en Host, TV y m?viles. Pasaron lint, build, el cat?logo y dos pruebas de integraci?n en Firebase Emulator; queda pendiente la sesi?n con dispositivos f?sicos.
+
+### Yo a ti te conozco ? tres im?genes independientes y nombre en la soluci?n.
+SilhouetteEditor permite cambiar cada pista y la original por separado o generar las tres desde una foto. Pendiente comprobar la subida con una cuenta en Studio.

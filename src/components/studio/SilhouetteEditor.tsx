@@ -20,6 +20,15 @@ function toBlob(canvas: HTMLCanvasElement) {
   ));
 }
 
+  async function upload(userId: string, group: string, uploaded: ReturnType<typeof ref>[], canvas: HTMLCanvasElement, label: string) {
+    const file = await toBlob(canvas);
+    const extension = file.type === "image/webp" ? "webp" : "png";
+    const location = ref(storage, `users/${userId}/media/${group}-${label}.${extension}`);
+    await uploadBytes(location, file, { contentType: file.type });
+    uploaded.push(location);
+    return getDownloadURL(location);
+  }
+
 export function SilhouetteEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [preview, setPreview] = useState("");
   const [hasTransparency, setHasTransparency] = useState(false);
@@ -36,7 +45,7 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
   }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  async function loadImage(file: File) {
+  async function loadImage(file: File, field?: keyof typeof images) {
     setBusy(true);
     setError("");
     try {
@@ -48,6 +57,20 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
       if (!context) throw new Error("El navegador no pudo abrir el editor de imagen.");
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
+      if (field) {
+        const user = auth.currentUser;
+        if (!user) throw new Error("Inicia sesi?n para subir im?genes.");
+        const uploaded: ReturnType<typeof ref>[] = [];
+        try {
+          const url = await upload(user.uid, crypto.randomUUID(), uploaded, canvas, field);
+          if (!mounted.current) throw new Error("Se cerr? el editor.");
+          onChange(JSON.stringify({ ...images, [field]: url }));
+        } catch {
+          await Promise.allSettled(uploaded.map(object => deleteObject(object)));
+          throw new Error("No se pudo guardar la imagen. Int?ntalo de nuevo.");
+        }
+        return;
+      }
       const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
       const blob = await toBlob(canvas);
       if (!mounted.current) return;
@@ -103,17 +126,9 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
       blur.drawImage(pixels, -.015 * width, -.015 * height, width * 1.03, height * 1.03);
 
       const group = crypto.randomUUID();
-      async function upload(canvas: HTMLCanvasElement, label: string) {
-        const file = await toBlob(canvas);
-        const extension = file.type === "image/webp" ? "webp" : "png";
-        const location = ref(storage, `users/${userId}/media/${group}-${label}.${extension}`);
-        await uploadBytes(location, file, { contentType: file.type });
-        uploaded.push(location);
-        return getDownloadURL(location);
-      }
-      const silhouetteUrl = await upload(silhouette, "silueta");
-      const blurredUrl = await upload(blurred, "borrosa");
-      const solutionUrl = await upload(original, "solucion");
+      const silhouetteUrl = await upload(userId, group, uploaded, silhouette, "silueta");
+      const blurredUrl = await upload(userId, group, uploaded, blurred, "borrosa");
+      const solutionUrl = await upload(userId, group, uploaded, original, "solucion");
       if (!mounted.current) throw new Error("Se cerró el editor.");
       onChange(JSON.stringify({ silhouetteUrl, blurredUrl, solutionUrl }));
     } catch {
@@ -126,8 +141,29 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
 
   return (
     <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-3">
+        {([
+          ["silhouetteUrl", "Pista 1 ? Silueta tapada"],
+          ["blurredUrl", "Pista 2 ? Imagen borrosa"],
+          ["solutionUrl", "Soluci?n ? Imagen original"],
+        ] as const).map(([field, title]) => (
+          <label key={field} className="min-w-0 space-y-2 rounded-xl border p-3 text-sm font-bold">
+            <span className="block">{title}</span>
+            {images[field] && <OwnerImage src={images[field]} alt={title} className="h-36 w-full rounded-lg object-contain" />}
+            <input type="file" accept="image/*" disabled={busy} className="block w-full text-xs" onChange={event => {
+              const file = event.target.files?.[0];
+              if (file) void loadImage(file, field);
+              event.target.value = "";
+            }} />
+          </label>
+        ))}
+      </div>
+      {busy && <p role="status">Preparando im?genes?</p>}
+      {error && <p role="alert" className="text-sm font-bold text-[#9B4E3D]">{error}</p>}
+      <details className="space-y-3">
+        <summary className="cursor-pointer text-sm font-bold">Generar las tres im?genes a partir de una foto</summary>
       <label className="block text-sm font-bold">
-        Subir imagen para las pistas
+        Foto para generar las pistas (sustituye las tres im?genes al guardar)
         <input type="file" accept="image/*" disabled={busy} onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void loadImage(file);
@@ -157,17 +193,7 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
           </div>
         </>
       )}
-      {error && <p role="alert" className="text-sm font-bold text-[#9B4E3D]">{error}</p>}
-      {images.silhouetteUrl && images.blurredUrl && (
-        <div className="grid grid-cols-2 gap-3">
-          {[{ title: "Pista 1 · Silueta", url: images.silhouetteUrl }, { title: "Pista 2 · Borrosa", url: images.blurredUrl }].map(({ title, url }) => (
-            <figure key={title} className="rounded-xl bg-[#F7EBCB] p-2 text-center">
-              <OwnerImage src={url} alt={title} className="h-28 w-full object-contain" />
-              <figcaption className="text-xs font-bold">{title}</figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
+      </details>
     </div>
   );
 }

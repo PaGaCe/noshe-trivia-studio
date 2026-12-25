@@ -206,7 +206,7 @@ export function roundContentError(test: RoundContent) {
     case "silhouette": {
       const images = readSilhouette(test.content);
       return images.silhouetteUrl && images.blurredUrl && images.solutionUrl && test.solution.trim()
-        ? "" : "Prepara las dos pistas de imagen y escribe la respuesta.";
+        ? "" : "A?ade la silueta, la imagen borrosa, la original y el nombre de la soluci?n.";
     }
     case "top_ten": {
       const list = readTopTen(test.solution);
