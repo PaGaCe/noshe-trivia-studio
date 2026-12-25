@@ -4,6 +4,10 @@ Actualizado el 22 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### La vuelta al cole · TV
+
+El enunciado de la fase de prueba usa un tamaño menor y ajusta palabras largas en la TV. Pendiente comprobar la composición con el enunciado concreto y una pantalla física.
+
 ### Teléfono roto dibujado · revelación por equipos
 
 Presentador selecciona de 3 a 10 personas por equipo. Cada equipo empieza con la misma frase y las aportaciones se revelan de la última a la primera en intervalos de cinco segundos, siguiendo el orden de selección de equipos. La API solo entrega la aportación del intervalo activo y desvela la frase original al final. Pasaron lint, build y dos pruebas de integración con Firebase Emulator. Queda pendiente verlo en una TV física.

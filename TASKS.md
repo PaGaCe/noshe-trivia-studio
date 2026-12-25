@@ -4,6 +4,8 @@ Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por áre
 
 ## El último en pie
 
+- [x] Reducir el tamaño del problema de «La vuelta al cole» en TV para facilitar su lectura completa.
+
 - [x] Añadir el banco de imágenes, los turnos individuales con respuesta oral, la validación del presentador y un reloj acumulado por equipo.
 - [x] Proyectar el turno y el ganador. Añadir la escena, la mascota, la sintonía y los efectos de acierto y fallo.
 - [x] Proyectar el relevo de equipos, las pistas y la eliminación en la introducción animada.

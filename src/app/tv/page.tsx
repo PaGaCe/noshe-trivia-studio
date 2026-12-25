@@ -1121,7 +1121,7 @@ export default function TvPage() {
             <div className="mx-auto mt-8 max-w-4xl p-6 md:p-10" style={panelStyle}>
               {mathRound && phase === "test" && <p className="mb-4 text-sm font-black uppercase tracking-wider">Sin calculadora</p>}
               {(phase === "solution" ? test.solution : test.content) && (
-                <p className="whitespace-pre-wrap text-2xl font-black md:text-5xl">{phase === "solution" ? test.solution : test.content}</p>
+                <p className={mathRound && phase === "test" ? "whitespace-pre-wrap break-words text-lg leading-snug font-black md:text-2xl lg:text-3xl" : "whitespace-pre-wrap text-2xl font-black md:text-5xl"}>{phase === "solution" ? test.solution : test.content}</p>
               )}
             </div>
           )}
