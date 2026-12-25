@@ -59,7 +59,7 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
       bitmap.close();
       if (field) {
         const user = auth.currentUser;
-        if (!user) throw new Error("Inicia sesi?n para subir im?genes.");
+        if (!user) throw new Error("Inicia sesión para subir imágenes.");
         const uploaded: ReturnType<typeof ref>[] = [];
         try {
           const url = await upload(user.uid, crypto.randomUUID(), uploaded, canvas, field);
@@ -67,7 +67,7 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
           onChange(JSON.stringify({ ...images, [field]: url }));
         } catch {
           await Promise.allSettled(uploaded.map(object => deleteObject(object)));
-          throw new Error("No se pudo guardar la imagen. Int?ntalo de nuevo.");
+          throw new Error("No se pudo guardar la imagen. Inténtalo de nuevo.");
         }
         return;
       }
@@ -143,9 +143,9 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
     <div className="space-y-3">
       <div className="grid gap-3 md:grid-cols-3">
         {([
-          ["silhouetteUrl", "Pista 1 ? Silueta tapada"],
-          ["blurredUrl", "Pista 2 ? Imagen borrosa"],
-          ["solutionUrl", "Soluci?n ? Imagen original"],
+          ["silhouetteUrl", "Pista 1 · Silueta tapada"],
+          ["blurredUrl", "Pista 2 · Imagen borrosa"],
+          ["solutionUrl", "Solución · Imagen original"],
         ] as const).map(([field, title]) => (
           <label key={field} className="min-w-0 space-y-2 rounded-xl border p-3 text-sm font-bold">
             <span className="block">{title}</span>
@@ -158,12 +158,12 @@ export function SilhouetteEditor({ value, onChange }: { value: string; onChange:
           </label>
         ))}
       </div>
-      {busy && <p role="status">Preparando im?genes?</p>}
+      {busy && <p role="status">Preparando imágenes…</p>}
       {error && <p role="alert" className="text-sm font-bold text-[#9B4E3D]">{error}</p>}
       <details className="space-y-3">
-        <summary className="cursor-pointer text-sm font-bold">Generar las tres im?genes a partir de una foto</summary>
+        <summary className="cursor-pointer text-sm font-bold">Generar las tres imágenes a partir de una foto</summary>
       <label className="block text-sm font-bold">
-        Foto para generar las pistas (sustituye las tres im?genes al guardar)
+        Foto para generar las pistas (sustituye las tres imágenes al guardar)
         <input type="file" accept="image/*" disabled={busy} onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void loadImage(file);

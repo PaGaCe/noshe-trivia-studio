@@ -363,15 +363,17 @@ pm run build compiló, pero el chequeo de TypeScript no pudo iniciarse porque el
 
 ### GeoGuessr ? mapa de respuestas
 
-La TV muestra las ubicaciones de los equipos en la fase de respuestas y a?ade la ubicaci?n real en la soluci?n. Las marcas conservan su numeraci?n por equipo. Pasaron npm run lint y npm run build; queda pendiente la comprobaci?n en una sesi?n real.
+La TV muestra las ubicaciones de los equipos en la fase de respuestas y a?ade la ubicaci?n real en la solución. Las marcas conservan su numeraci?n por equipo. Pasaron npm run lint y npm run build; queda pendiente la comprobaci?n en una sesión real.
 
-### El precio justo ? soluci?n
+### El precio justo ? solución
 
-La TV muestra una galer?a de productos con cada precio destacado junto al total. La proyecci?n mantiene los precios ocultos hasta la soluci?n. Pasaron lint, build y las 16 comprobaciones del cat?logo; queda pendiente la revisi?n en una TV real.
+La TV muestra una galer?a de productos con cada precio destacado junto al total. La proyecci?n mantiene los precios ocultos hasta la solución. Pasaron lint, build y las 16 comprobaciones del cat?logo; queda pendiente la revisi?n en una TV real.
 
 ### Tel?fono roto dibujado ? duraci?n por turno
 
-Studio permite fijar los segundos de cada dibujo o interpretaci?n; vac?o o 0 conserva el juego sin l?mite. El servidor guarda y valida el vencimiento; el presentador o participante activo solicita el avance al agotarse y el siguiente recibe la ?ltima aportaci?n enviada. El reloj aparece en Host, TV y m?viles. Pasaron lint, build, el cat?logo y dos pruebas de integraci?n en Firebase Emulator; queda pendiente la sesi?n con dispositivos f?sicos.
+Studio permite fijar los segundos de cada dibujo o interpretaci?n; vac?o o 0 conserva el juego sin l?mite. El servidor guarda y valida el vencimiento; el presentador o participante activo solicita el avance al agotarse y el siguiente recibe la ?ltima aportaci?n enviada. El reloj aparece en Host, TV y m?viles. Pasaron lint, build, el cat?logo y dos pruebas de integraci?n en Firebase Emulator; queda pendiente la sesión con dispositivos f?sicos.
 
-### Yo a ti te conozco ? tres im?genes independientes y nombre en la soluci?n.
+### Yo a ti te conozco · tres imágenes independientes y nombre en la solución.
 SilhouetteEditor permite cambiar cada pista y la original por separado o generar las tres desde una foto. Pendiente comprobar la subida con una cuenta en Studio.
+
+Editor de siluetas: etiquetas y avisos corregidos en UTF-8.
