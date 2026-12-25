@@ -4,6 +4,8 @@ Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por áre
 
 ## El último en pie
 
+- [x] Permitir al presentador marcar infracciones de Tabú y avanzar la tarjeta conservando el reloj.
+
 - [x] Reducir el tamaño del problema de «La vuelta al cole» en TV para facilitar su lectura completa.
 
 - [x] Añadir el banco de imágenes, los turnos individuales con respuesta oral, la validación del presentador y un reloj acumulado por equipo.

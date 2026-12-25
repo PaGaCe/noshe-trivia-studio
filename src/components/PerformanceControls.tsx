@@ -96,6 +96,7 @@ export function PerformanceControls({ sessionId, testId, round, duration, kind, 
           {(kind === "mime" || kind === "taboo") && <>
             <p>Tarjeta {turn.card + 1} de {turn.cards}. La persona elegida juega desde su móvil.</p>
             <PerformanceMove sessionId={sessionId} turnId={turn.id} action="correct" />
+            {kind === "taboo" && <PerformanceMove sessionId={sessionId} turnId={turn.id} action="invalid" />}
           </>}
           {taboo && (card ? (
             <section aria-label="Tarjeta de Tabú" className="space-y-2 rounded-xl bg-[#F6EEDC] p-3">

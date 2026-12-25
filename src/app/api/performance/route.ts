@@ -29,7 +29,7 @@ export async function POST(request: Request) {
         (turn.endsAt && turn.endsAt.toMillis() <= Date.now())) throw new ApiError(409, "La tarjeta ya se ha cerrado.");
       if (action === "correct") {
         if (room.get("hostId") !== uid) throw new ApiError(403, "Solo el presentador valida aciertos.");
-      } else {
+      } else if (!(action === "invalid" && active.mechanicId === "taboo" && room.get("hostId") === uid)) {
         const member = await tx.get(roomRef.collection("participants").doc(uid));
         const team = member.get("teamId");
         const allowed = action === "skip" ? uid === turn.performerUid && team === turn.teamId :

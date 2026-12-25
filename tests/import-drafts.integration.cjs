@@ -808,6 +808,7 @@ test("cine convencional mantiene reloj e intérprete durante tres películas", a
   const act = (user, turnId, action) => advance(request(user.token,"POST",{ sessionId: room.id, turnId, action }));
   const state = async () => (await room.get()).get("activeTestData.performance");
   assert.equal((await act(rival,"inicial","invalid")).status,403);
+  assert.equal((await act(host,"inicial","invalid")).status,403);
   const both = await Promise.all([act(actor,"inicial","skip"),act(actor,"inicial","skip")]);
   assert.deepEqual(both.map(r => r.status).sort(),[200,409]);
   const second = (await state()).turn;
@@ -820,6 +821,26 @@ test("cine convencional mantiene reloj e intérprete durante tres películas", a
   await room.update({ "activeTestData.performance.turn.endsAt": Timestamp.fromMillis(Date.now() - 1000) });
   assert.equal((await act(host,last.id,"correct")).status,409);
   assert.deepEqual((await state()).hits,[1,0]);
+});
+
+test("el presentador marca una infracción de Tabú y conserva el reloj", async t => {
+  const { POST: advance } = require("../src/app/api/performance/route.ts");
+  const { Timestamp } = require("firebase-admin/firestore");
+  const [host, actor, teammate] = await Promise.all([client(t,true), client(t,false), client(t,false)]);
+  const db = serverServices().db, room = db.collection("sessions").doc(), contest = db.collection("contests").doc();
+  const endsAt = Timestamp.fromMillis(Date.now() + 60_000);
+  await contest.set({ownerId:host.uid});
+  await contest.collection("tests").doc("tabu").set({content:"Uno|a\nDos|b"});
+  await room.set({hostId:host.uid,contestId:contest.id,status:"live",activePhase:"test",activeTestId:"tabu",activeTestData:{mechanicId:"taboo",performance:{completed:0,teamIds:["A"],hits:[0],turn:{id:"primera",cards:2,card:0,teamId:"A",performerUid:actor.uid,endsAt}}}});
+  await room.collection("participants").doc(teammate.uid).set({authUid:teammate.uid,teamId:"A"});
+  const act = (user, turnId, action) => advance(request(user.token,"POST",{sessionId:room.id,turnId,action}));
+  assert.equal((await act(teammate,"primera","invalid")).status,403);
+  assert.equal((await act(host,"primera","invalid")).status,200);
+  assert.equal((await act(host,"primera","invalid")).status,409);
+  const next = (await room.get()).get("activeTestData.performance");
+  assert.equal(next.turn.card,1);
+  assert.equal(next.turn.endsAt.toMillis(),endsAt.toMillis());
+  assert.deepEqual(next.hits,[0]);
 });
 
 test("la sala convencional publica solo la lista proyectada y acepta una decisión del equipo en turno", async t => {
@@ -960,7 +981,8 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
   assert.match((await getDocFromServer(ref(rival,"performancePrompts",turn))).get("text"),/^Final\|/);
   assert.match((await getDocFromServer(ref(host,"performancePrompts",turn))).get("text"),/^Final/);
   await ok(await moveCard(rival,turn,"skip"));
-  await act("closeTurn");
+  const rivalNext=(await stage()).activeTestData.performance.turn;
+  await ok(await moveCard(host,rivalNext.id,"invalid"));
   await act("answers");
   await act("solution");
   assert.equal((await stage()).activeTestData.solution,"Centro\nFinal\nExtra\nOtra");

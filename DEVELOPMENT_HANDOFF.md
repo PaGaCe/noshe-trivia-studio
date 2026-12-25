@@ -4,6 +4,10 @@ Actualizado el 22 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Tabú · infracciones del presentador
+
+Presentador ve la tarjeta activa y puede marcarla como errónea en partidas convencionales y sorpresa. La API comprueba que es el anfitrión y aplica el mismo avance que para un rival, sin sumar aciertos ni reiniciar el reloj. Pasaron lint, build y tres pruebas de integración con Firebase Emulator. Pendiente comprobarlo en una sesión presencial.
+
 ### La vuelta al cole · TV
 
 El enunciado de la fase de prueba usa un tamaño menor y ajusta palabras largas en la TV. Pendiente comprobar la composición con el enunciado concreto y una pantalla física.

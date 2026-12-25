@@ -2412,7 +2412,7 @@ export default function HostPage() {
                             mode={activeMode} participants={participants} changePhase={changePhase} potatoRulesVersion={test.potatoRulesVersion} />
                         )}
                         {isPerformanceRound(test.mechanicId) && activePhase === "test" && performance && (
-                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} kind={test.mechanicId} prompts={readPrompts(test.content)} teams={teams} participants={participants} taboo={!surprise && test.mechanicId === "taboo"} command={surprise ? control : undefined}
+                          <PerformanceControls key={test.id} sessionId={sessionId} testId={test.id} round={performance} kind={test.mechanicId} prompts={readPrompts(test.content)} teams={teams} participants={participants} taboo={test.mechanicId === "taboo"} command={surprise ? control : undefined}
                             duration={roundDuration(test.mechanicId, test.duration)} />
                         )}
                         {test.mechanicId === "silhouette" && activePhase === "test" && (
