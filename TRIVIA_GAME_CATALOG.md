@@ -704,12 +704,12 @@ En concursos importados, el presentador proyecta el vídeo y después pulsa «V�
 
 - **Identificadores:** `libraryId: 18`; `mechanicId: custom`.
 - **Objetivo:** Completar la frase siguiente de una canción.
-- **Contenido obligatorio y estructura:** Audio principal y karaoke audio/*; solución textual. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
+- **Contenido obligatorio y estructura:** Vídeo del fragmento y vídeo de la canción completa; solución textual. El JSON siguiente muestra los campos y su tipo. Los demás campos comunes y metadatos multimedia son opcionales salvo indicación expresa.
 - **Cantidad y respuestas:** una prueba por instancia; número de elementos y tipo de respuesta según el contenido y el desarrollo indicados.
 - **Desarrollo, TV, móvil, presentador y solución:** TV reproduce fragmento; móvil escribe continuación; presentador revela y puede reproducir karaoke.
 - **Modalidad:** Según concurso. **Tiempo:** 5 min de plantilla; configurable según reglas comunes.
 - **Puntuación:** Puntos configurados; revisión manual.
-- **Multimedia y formatos:** Dos audios. Se aplican los formatos de la sección común.
+- **Multimedia y formatos:** Dos vídeos. Se aplican los formatos de la sección común.
 - **Restricciones y particularidades:** Se aplican las validaciones indicadas y las reglas comunes. No se ha deducido una restricción adicional.
 
 **Ejemplo JSON ilustrativo:**
@@ -725,10 +725,10 @@ En concursos importados, el presentador proyecta el vídeo y después pulsa «V�
   "description": "Completar la frase siguiente de una canción.",
   "duration": "5",
   "points": 1,
-  "content": "{\"url\":\"https://example.test/karaoke.mp3\",\"name\":\"karaoke.mp3\",\"type\":\"audio/mpeg\"}",
+  "content": "{\"url\":\"https://example.test/completo.mp4\",\"name\":\"completo.mp4\",\"type\":\"video/mp4\"}",
   "solution": "Continuación de ejemplo",
-  "mediaUrl": "https://example.test/fragmento.mp3",
-  "mediaType": "audio/mpeg"
+  "mediaUrl": "https://example.test/fragmento.mp4",
+  "mediaType": "video/mp4"
 }
 ```
 
@@ -1332,7 +1332,7 @@ La importación exige tres grupos de cuatro palabras distintas y 120 segundos. O
 
 - **Identificadores** · `libraryId: 38` y `mechanicId: drawing_telephone`.
 - **Contenido** · Una palabra o frase inicial de hasta 100 caracteres. Para importar, usa `participationMode: "individual"`, `solution: ""` y `assets: {}`. La duración opcional se aplica a cada turno; vacía o 0 deja el tiempo ilimitado. El valor predeterminado es 0 puntos.
-- **Turnos** · El presentador ordena entre 2 y 10 personas por equipo. Cada equipo realiza el mismo número par de turnos, como mínimo cuatro y suficiente para que participe el equipo más grande. Si hace falta, se repite el orden de las personas. La primera dibuja la frase inicial y la siguiente define el dibujo; se alternan hasta terminar con una definición. La última intervención se asigna a alguien distinto de quien recibió la frase inicial. Si se agota el tiempo, se salta la intervención y se conserva la última aportación enviada.
+- **Turnos** · El presentador ordena entre 2 y 10 personas por equipo. Cada equipo juega un número par de turnos: dos personas juegan dos turnos, tres juegan cuatro y así sucesivamente. Si hace falta, se repite una persona. La primera dibuja la frase inicial y la siguiente define el dibujo; se alternan hasta terminar con una definición. La última intervención se asigna a alguien distinto de quien recibió la frase inicial. Si se agota el tiempo, se salta la intervención y se conserva la última aportación enviada.
 - **Proyección** · La TV anuncia quién juega y conserva el contenido en privado hasta que el presentador pulsa «Revelar cadena en TV». La galería compara la frase inicial con el último dibujo o la última interpretación y muestra todos los pasos en orden.
 - **Presentación** · Escena de tarjetas, mascota con auricular y lápiz, melodía de entrada y tema instrumental para los turnos.
 - **Puntuación** · Opcional y manual. Un participante ausente puede saltarse desde Host y el siguiente recibe la consigna pendiente.

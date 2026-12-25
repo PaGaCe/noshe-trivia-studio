@@ -17,6 +17,9 @@ const { initialTests } = require("../src/components/studio/data.ts");
 const { telephoneTurnCount, telephoneTurnOrder } = require("../src/lib/telephone.ts");
 
 test("la definición final corresponde a alguien que no vio la frase original", () => {
+  assert.equal(telephoneTurnCount([2,2]),2);
+  assert.equal(telephoneTurnCount([2,3]),4);
+  assert.equal(telephoneTurnCount([2,5]),6);
   for (let size = 2; size <= 10; size++) {
     const players = Array.from({length:size}, (_, i) => ({id:String(i), name:String(i)}));
     for (let turns = telephoneTurnCount([size]); turns <= 10; turns += 2) {

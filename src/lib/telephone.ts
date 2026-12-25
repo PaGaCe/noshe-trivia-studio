@@ -17,7 +17,7 @@ export type TelephoneProgress = { id: string; cursor: number; count: number; act
 export const TELEPHONE_REVEAL_MS = 5000;
 
 export function telephoneTurnCount(teamSizes: number[]) {
-  const largest = Math.max(4, ...teamSizes);
+  const largest = Math.max(2, ...teamSizes);
   return largest + largest % 2;
 }
 

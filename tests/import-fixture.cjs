@@ -22,8 +22,9 @@ function completeImport(initialTests) {
     tests[id-1].details=JSON.stringify({[key]:items});
   }
   set(5,"","EDCBA");
-  for (const id of [6,16,18]) {set(id,"","Tema "+id);file(id,"mediaUrl","audio/wav");}
-  file(18,"completeSong","audio/wav");
+  for (const id of [6,16]) {set(id,"","Tema "+id);file(id,"mediaUrl","audio/wav");}
+  set(18,"","Tema 18"); file(18,"mediaUrl","video/mp4");
+  file(18,"completeSong","video/mp4");
   set(7,"A\nAnimales");
   const answers={A:"Uno",B:"Dos",C:"Tres",D:"Cuatro"};
   set(8,JSON.stringify(answers),"A");file(8,"whatNextPreviewUrl","video/mp4");file(8,"mediaUrl","video/mp4");

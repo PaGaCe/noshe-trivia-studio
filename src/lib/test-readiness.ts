@@ -80,9 +80,9 @@ export function canActivateTest(test: ActivatableTest) {
         !test.solution.trim())) ||
     (isAlPieDeLaLetraTest(test.mechanicTitle) &&
       (!mediaUrl ||
-        !mediaType.startsWith("audio/") ||
+        !mediaType.startsWith("video/") ||
         !karaokeAudio.url ||
-        !karaokeAudio.type.startsWith("audio/") ||
+        !karaokeAudio.type.startsWith("video/") ||
         !test.solution.trim())) ||
     (isAltoElLapizTest(test.mechanicTitle) && !altoPrompt.theme.trim()) ||
     (isLaListaTest(test.mechanicTitle) && !test.content.trim()) ||

@@ -294,7 +294,7 @@ export const initialTests: Test[] = [
     type: "Música y memoria",
     icon: "🎤",
     description:
-      "Escucha un fragmento, completa la frase siguiente y descubre la solución antes de la canción completa.",
+      "Mira un fragmento de vídeo, completa la frase siguiente y descubre la solución antes del vídeo completo.",
     duration: "5",
     points: 1,
     content: "",

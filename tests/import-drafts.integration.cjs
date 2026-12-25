@@ -765,7 +765,7 @@ test("teléfono roto protege cada consigna, conserva el orden y revela la cadena
   assert.deepEqual((await (await act(second,"history")).json()).original,{kind:"word",text:"Pulpo con paraguas"});
 });
 
-test("teléfono roto iguala equipos de dos y cuatro y termina con definiciones", async t => {
+test("teléfono roto adapta los turnos a equipos de dos y cuatro y termina con definiciones", async t => {
   const { POST: api } = require("../src/app/api/telephone/route.ts");
   const [host, ...players] = await Promise.all([client(t,true), ...Array.from({length:6}, () => client(t,false))]);
   const db = serverServices().db, room = db.collection("sessions").doc(), contest = db.collection("contests").doc();
@@ -780,7 +780,7 @@ test("teléfono roto iguala equipos de dos y cuatro y termina con definiciones",
     return api(request(user.token,"POST",{sessionId:room.id,testId:"telefono",action,id:progress?.id,cursor:progress?.cursor,...fields}));
   }
   assert.equal((await act(host,"start",{players:players.map(player=>player.uid)})).status,200);
-  for (const [index, playerIndex] of [0,1,0,1,2,3,4,5].entries()) {
+  for (const [index, playerIndex] of [0,1,2,3,4,5].entries()) {
     const progress = (await room.get()).get("activeTestData.telephone");
     assert.equal(progress.actorId,players[playerIndex].uid);
     assert.equal(progress.kind,index % 2 ? "word" : "drawing");
@@ -790,7 +790,7 @@ test("teléfono roto iguala equipos de dos y cuatro y termina con definiciones",
   const chain=(await room.collection("private").doc("telephoneChain").get()).data();
   for (const index of [0,1]) {
     const group=(await room.collection("private").doc("telephoneChain").collection("groups").doc(chain.id+"-"+index).get()).data();
-    assert.equal(group.entries.length,5);
+    assert.equal(group.entries.length,index === 0 ? 3 : 5);
     assert.equal(group.entries.at(-1).entry.kind,"word");
   }
 });

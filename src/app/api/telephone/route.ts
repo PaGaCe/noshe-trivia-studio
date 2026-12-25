@@ -65,9 +65,11 @@ export async function POST(request: Request) {
           const name = team ? (await tx.get(roomRef.collection("teams").doc(team))).get("name") : "";
           return { name: name || (team ? "Equipo" : "Cadena individual"), size: group.length, contributions: 0 };
         }));
-        const turns = telephoneTurnCount(groups.map(group => group.size));
-        const scheduledPlayers = [...byTeam.values()].flatMap(group => telephoneTurnOrder(group, turns));
-        groups.forEach(group => { group.size = turns; });
+        const scheduledPlayers = [...byTeam.values()].flatMap((group, index) => {
+          const turns = telephoneTurnCount([group.length]);
+          groups[index].size = turns;
+          return telephoneTurnOrder(group, turns);
+        });
         const chain: TelephoneChain = { players: scheduledPlayers, groups, groupIndex: 0,
           entries: [{ author: "", entry: seed }], cursor: 0, durationMs, ...(durationMs ? { endsAt: Date.now() + durationMs } : {}) };
         tx.set(privateRef, { id: runId, ...chain });

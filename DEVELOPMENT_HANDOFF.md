@@ -4,6 +4,10 @@ Actualizado el 22 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Vídeos y turnos · 25 de diciembre de 2026
+
+«Al pie de la letra» solicita vídeo para el fragmento y la canción completa, tanto en Studio como en importación, y la TV usa el reproductor de vídeo. Las pruebas guardadas con audio requieren sustituir ambos recursos por vídeo para activarse. En Teléfono roto cada equipo tiene el número par de turnos que necesita: dos jugadores hacen dos turnos, tres hacen cuatro y así sucesivamente. Pasaron lint, build, catálogo y tres pruebas de Teléfono roto en Firebase Emulator. Queda pendiente comprobar la reproducción de vídeo y la partida con dispositivos físicos.
+
 ### Teléfono roto · última definición
 
 El reparto evita que el primer participante del equipo reciba la última intervención; cuando el ciclo terminaba en esa persona, la definición pasa a la segunda. Se verificaron equipos de 2 a 10 personas, lint, build y tres pruebas en Firebase Emulator. Si se salta un turno, puede cambiar quién llega a ver la consigna inicial; queda pendiente revisar ese caso en una sesión presencial.

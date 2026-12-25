@@ -1294,7 +1294,7 @@ export default function TvPage() {
           )}
           {phaseVideoUrl ? (
             <div className="tv-featured-video">
-              <video ref={(element) => { mediaRef.current = element; }} controls={!surprise} playsInline autoPlay={!mediaPaused && test.mechanicId === "hidden_ad"}
+              <video ref={(element) => { mediaRef.current = element; }} controls={!surprise} playsInline autoPlay={!mediaPaused && (test.mechanicId === "hidden_ad" || (alPieDeLaLetraTest && (phase === "test" || test.karaokeStage)))}
                 src={phaseVideoUrl} muted={mediaMuted} aria-label={phaseMediaName || "Vídeo de la prueba"} />
             </div>
           ) : phaseMediaUrl && (

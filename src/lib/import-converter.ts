@@ -139,7 +139,7 @@ const adapters: Record<number, Adapter> = {
   15: plain, 16: primary("audio"), 17: optionalImage,
   18(input, media) {
     requireValid(!input.content.trim());
-    return { ...primary("audio")(input, media), content: JSON.stringify(media("completeSong", "audio", "completeSong")) };
+    return { ...primary("video")(input, media), content: JSON.stringify(media("completeSong", "video", "completeSong")) };
   },
   19(input) {
     const data = fields(json(input.content), ["letters","numbers"]);

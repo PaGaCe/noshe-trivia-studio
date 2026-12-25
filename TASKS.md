@@ -15,6 +15,9 @@ Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por áre
 
 ## Teléfono roto dibujado
 
+- [x] Adaptar el número par de turnos al tamaño de cada equipo, con dos turnos para dos jugadores.
+- [x] Usar vídeos para el fragmento y la canción completa en «Al pie de la letra».
+
 - [x] Asignar la última definición a una persona distinta de quien recibe la frase original.
 
 - [x] Admitir equipos de dos personas e igualar los turnos de todos los equipos, alternando dibujos y definiciones.

@@ -130,12 +130,12 @@ export function TelephoneHost({ sessionId, testId, progress, people, teams }: Sc
     </> : <>
       <h4 className="font-black">Orden de participación</h4>
       <p className="text-sm">Selecciona de 2 a 10 personas por equipo, en su orden de turno. Si hacen falta más turnos, repetirán. La definición final la hará alguien que no vio la frase original.</p>
-      {playingTeams.length > 0 && <p className="text-sm font-bold">Cada equipo jugará {telephoneTurnCount(playingTeams.map(teamId => teamOrder(teamId).length))} turnos, terminando con una definición.</p>}
       {groups.map(teamId => {
         const selectedTeam = teamOrder(teamId);
         const position = playingTeams.indexOf(teamId);
         return <fieldset key={teamId} className="rounded-xl border p-3">
           <legend className="px-1 font-bold">{position >= 0 ? (position + 1) + ". " : ""}{teams.find(team => team.id === teamId)?.name || "Sin equipo"}</legend>
+          {selectedTeam.length >= TELEPHONE_MIN_PLAYERS && <p className="mb-2 text-xs font-bold">{telephoneTurnCount([selectedTeam.length])} turnos · termina con una definición</p>}
           <div className="flex flex-wrap gap-2">
             {people.filter(person => (person.teamId || "") === teamId).map(person => <button key={person.id} type="button" aria-pressed={order.includes(person.id)}
               disabled={busy || (!order.includes(person.id) && (selectedTeam.length >= TELEPHONE_MAX_PLAYERS || order.length >= 200))}

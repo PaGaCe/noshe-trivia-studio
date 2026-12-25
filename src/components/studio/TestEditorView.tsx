@@ -334,8 +334,8 @@ export function TestEditorView({
   const priceProducts = readPriceProducts(editingTestContent);
   const priceTotal = priceProductsTotal(priceProducts);
   const karaokeAudio = readAlPieDeLaLetraKaraoke(editingTestContent);
-  const primaryMediaKind = songGuess || alPieDeLaLetra ? "audio"
-    : milOjos || advertRound || whatNext ? "video"
+  const primaryMediaKind = songGuess ? "audio"
+    : milOjos || advertRound || whatNext || alPieDeLaLetra ? "video"
     : riddle || commonSense || geoGuessr || mapRound || movieEmoji ? "image" : undefined;
 
   return (
@@ -736,10 +736,10 @@ export function TestEditorView({
                 <p className="mb-3 text-xs text-[#829487]">
                   Selecciona la canción completa para reproducir después de revelar la frase.
                 </p>
-                <MediaField label="Canción completa"
+                <MediaField label="Vídeo de la canción completa"
                   value={karaokeAudio.url}
                   savedName={karaokeAudio.name}
-                  kind="audio"
+                  kind="video"
                   assets={mediaAssets}
                   onUpload={onUploadMedia}
                   onChange={(asset) => {
@@ -1285,7 +1285,7 @@ export function TestEditorView({
               {alPieDeLaLetra && <p className="text-xs text-[#829487]">Elige el fragmento que se detendrá antes de la frase objetivo.</p>}
               {movieEmoji && <p className="text-xs text-[#829487]">La portada se mostrará en la solución junto con el título.</p>}
               <MediaField
-                label={songGuess || alPieDeLaLetra ? "Fragmento de audio"
+                label={songGuess ? "Fragmento de audio" : alPieDeLaLetra ? "Vídeo del fragmento"
                   : milOjos ? "Vídeo para observar" : whatNext ? "Vídeo completo"
                   : movieEmoji ? "Portada de la película (solución)" : riddle ? "Imagen de la adivinanza"
                   : commonSense ? "Imagen de la pregunta"
