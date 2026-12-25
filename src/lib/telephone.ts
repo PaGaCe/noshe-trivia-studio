@@ -1,4 +1,4 @@
-export const TELEPHONE_MIN_PLAYERS = 3;
+export const TELEPHONE_MIN_PLAYERS = 2;
 export const TELEPHONE_MAX_PLAYERS = 10;
 export const TELEPHONE_MAX_WORD = 100;
 export const TELEPHONE_MAX_STROKES = 48;
@@ -15,6 +15,11 @@ export type TelephoneChain = { players: TelephonePlayer[]; cursor: number; entri
 export type TelephoneProgress = { id: string; cursor: number; count: number; actorId: string; name: string; kind: TelephoneEntry["kind"] | "done"; endsAt?: number; teamName?: string };
 
 export const TELEPHONE_REVEAL_MS = 5000;
+
+export function telephoneTurnCount(teamSizes: number[]) {
+  const largest = Math.max(4, ...teamSizes);
+  return largest + largest % 2;
+}
 
 export function telephoneRevealStep(groups: TelephoneGroup[], elapsed: number) {
   let step = Math.floor(Math.max(0, elapsed) / TELEPHONE_REVEAL_MS);

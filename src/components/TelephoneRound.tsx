@@ -4,7 +4,7 @@ import { ArrowDown, Eraser, Send } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { TurnCountdown } from "./PerformanceStage";
 import { TELEPHONE_BOARD, TELEPHONE_MAX_PLAYERS, TELEPHONE_MAX_STROKES, TELEPHONE_MAX_WORD, TELEPHONE_MIN_PLAYERS,
-  type TelephoneContribution, type TelephoneEntry, type TelephonePlayer, type TelephoneProgress } from "@/lib/telephone";
+  telephoneTurnCount, type TelephoneContribution, type TelephoneEntry, type TelephonePlayer, type TelephoneProgress } from "@/lib/telephone";
 
 const button = "rounded-xl bg-[#E8BE50] px-4 py-2 font-black text-[#173F32] disabled:opacity-40";
 type Scope = { sessionId: string; testId: string; progress?: TelephoneProgress | null };
@@ -129,7 +129,8 @@ export function TelephoneHost({ sessionId, testId, progress, people, teams }: Sc
           onClick={() => void send("skip")}>Saltar turno</button>}
     </> : <>
       <h4 className="font-black">Orden de participación</h4>
-      <p className="text-sm">Selecciona de 3 a 10 personas por equipo, en su orden de turno. Los equipos jugarán en el orden en que los selecciones.</p>
+      <p className="text-sm">Selecciona de 2 a 10 personas por equipo, en su orden de turno. Si faltan participantes para completar los turnos, repetirán en el mismo orden.</p>
+      {playingTeams.length > 0 && <p className="text-sm font-bold">Cada equipo jugará {telephoneTurnCount(playingTeams.map(teamId => teamOrder(teamId).length))} turnos, terminando con una definición.</p>}
       {groups.map(teamId => {
         const selectedTeam = teamOrder(teamId);
         const position = playingTeams.indexOf(teamId);

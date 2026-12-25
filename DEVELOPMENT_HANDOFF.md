@@ -4,6 +4,10 @@ Actualizado el 22 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Teléfono roto · equipos de distinto tamaño
+
+Se admiten de 2 a 10 personas por equipo. Cada equipo juega el mismo número par de turnos, al menos cuatro y suficiente para el equipo más grande; los participantes repiten en orden. Las cadenas completadas sin saltos terminan en definición. Si se agota el tiempo o el presentador salta un turno, se conserva la última aportación y la cadena puede acabar sin definición. Pasaron lint, build y tres pruebas en Firebase Emulator, incluida una partida con equipos de dos y cuatro. Pendiente comprobarlo en dispositivos físicos.
+
 ### Tabú · infracciones del presentador
 
 Presentador ve la tarjeta activa y puede marcarla como errónea en partidas convencionales y sorpresa. La API comprueba que es el anfitrión y aplica el mismo avance que para un rival, sin sumar aciertos ni reiniciar el reloj. Pasaron lint, build y tres pruebas de integración con Firebase Emulator. Pendiente comprobarlo en una sesión presencial.

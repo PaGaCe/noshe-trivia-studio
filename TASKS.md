@@ -15,6 +15,8 @@ Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por áre
 
 ## Teléfono roto dibujado
 
+- [x] Admitir equipos de dos personas e igualar los turnos de todos los equipos, alternando dibujos y definiciones.
+
 - [x] Jugar una cadena por equipo y revelar sus aportaciones en orden inverso, con la frase original al final.
 
 - [x] Añadir la prueba a Studio, importación, Presentador, TV y móviles. Seleccionar turnos, alternar dibujo y palabra y revelar la cadena.

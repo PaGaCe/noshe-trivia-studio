@@ -3,7 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { identity, ApiError, readBody, reply, failure } from "@/lib/contest-generator/firebase-server";
 import { surpriseEnabled } from "@/lib/surprise-policy";
 import { roundDuration } from "@/lib/rounds";
-import { readTelephoneEntry, telephoneProgress, telephoneRevealStep, TELEPHONE_MIN_PLAYERS, TELEPHONE_MAX_PLAYERS, TELEPHONE_REVEAL_MS,
+import { readTelephoneEntry, telephoneProgress, telephoneRevealStep, telephoneTurnCount, TELEPHONE_MIN_PLAYERS, TELEPHONE_MAX_PLAYERS, TELEPHONE_REVEAL_MS,
   type TelephoneChain, type TelephoneContribution, type TelephoneGroup, type TelephonePlayer, type TelephoneProgress } from "@/lib/telephone";
 
 const validId = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9_-]{1,256}$/.test(value);
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
         if (phase !== "test" || progress) throw changed();
         if (!Array.isArray(players) || players.length < TELEPHONE_MIN_PLAYERS || players.length > 200 ||
           !players.every(validId) || new Set(players).size !== players.length) {
-          throw new ApiError(400, "Elige entre 3 y 10 personas distintas.");
+          throw new ApiError(400, "Elige al menos 2 personas distintas.");
         }
         const contestId = room.get("contestId");
         if (!validId(contestId)) throw unavailable();
@@ -60,12 +60,16 @@ export async function POST(request: Request) {
         }
         const groups: TelephoneGroup[] = await Promise.all([...byTeam].map(async ([team, group]) => {
           if (group.length < TELEPHONE_MIN_PLAYERS || group.length > TELEPHONE_MAX_PLAYERS) {
-            throw new ApiError(400, "Elige entre 3 y 10 personas por equipo.");
+            throw new ApiError(400, "Elige entre 2 y 10 personas por equipo.");
           }
           const name = team ? (await tx.get(roomRef.collection("teams").doc(team))).get("name") : "";
           return { name: name || (team ? "Equipo" : "Cadena individual"), size: group.length, contributions: 0 };
         }));
-        const chain: TelephoneChain = { players: [...byTeam.values()].flat(), groups, groupIndex: 0,
+        const turns = telephoneTurnCount(groups.map(group => group.size));
+        const scheduledPlayers = [...byTeam.values()].flatMap(group =>
+          Array.from({ length: turns }, (_, index) => group[index % group.length]));
+        groups.forEach(group => { group.size = turns; });
+        const chain: TelephoneChain = { players: scheduledPlayers, groups, groupIndex: 0,
           entries: [{ author: "", entry: seed }], cursor: 0, durationMs, ...(durationMs ? { endsAt: Date.now() + durationMs } : {}) };
         tx.set(privateRef, { id: runId, ...chain });
         tx.update(stage.ref, { "activeTestData.telephone": telephoneProgress(runId, chain), ...revision });
