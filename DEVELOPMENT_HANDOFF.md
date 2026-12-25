@@ -377,3 +377,5 @@ Studio permite fijar los segundos de cada dibujo o interpretaci?n; vac?o o 0 con
 SilhouetteEditor permite cambiar cada pista y la original por separado o generar las tres desde una foto. Pendiente comprobar la subida con una cuenta en Studio.
 
 Editor de siluetas: etiquetas y avisos corregidos en UTF-8.
+
+Cinéfilos admite respuestas en blanco y Sin spoilers pregunta por la marca anunciada.

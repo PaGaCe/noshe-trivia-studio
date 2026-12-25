@@ -71,7 +71,7 @@ export function AdvancedRoundScreen({ kind, content, solution, state, reveal, te
       </>}
       {kind === "hidden_ad" && <>
         <Tv aria-hidden className="mx-auto size-9" />
-        <p className="mt-2 text-xl font-black md:text-4xl">{reveal ? lines(solution)[0] : "¿Qué se anunciaba?"}</p>
+        <p className="mt-2 text-xl font-black md:text-4xl">{reveal ? lines(solution)[0] : "¿Qué marca se anunciaba?"}</p>
       </>}
       {kind === "geo_pin" && (target || state.results ? <>
         <div className="mb-3 flex items-center justify-center gap-2"><MapPin aria-hidden className="size-6" /><p className="text-xl font-black md:text-3xl">{target ? content || "Ubicación real" : "Ubicaciones de los equipos"}</p></div>

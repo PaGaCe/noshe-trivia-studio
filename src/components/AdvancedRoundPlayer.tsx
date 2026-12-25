@@ -154,7 +154,7 @@ export function AdvancedRoundPlayer({ surprise = false, sessionId, testId, kind,
           className="mt-2 w-full rounded-xl border bg-white p-3 text-center font-mono text-2xl tracking-[.5em]" />
       </label>}
     </>}
-    {kind === "hidden_ad" && <label className="block text-sm font-bold">¿Qué se anunciaba en el vídeo de la TV?
+    {kind === "hidden_ad" && <label className="block text-sm font-bold">¿Qué marca se anunciaba?
       <input disabled={disabled} maxLength={160} value={answer} onChange={(event) => setAnswer(event.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3" />
     </label>}
     {!canAnswer ? <p className="text-sm">El anfitrión de tu equipo envía la respuesta.</p> : active && <>

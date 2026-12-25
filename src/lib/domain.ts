@@ -943,11 +943,7 @@ export function readCinemaResponse(value: string): CinemaResponse {
 }
 
 export function writeCinemaResponse(response: CinemaResponse) {
-  return JSON.stringify(response);
-}
-
-export function isCompleteCinemaResponse(response: CinemaResponse) {
-  return CINEMA_LETTERS.every((letter) => Boolean(response[letter]?.trim()));
+  return JSON.stringify(Object.fromEntries(CINEMA_LETTERS.map(letter => [letter, response[letter]?.trim() ?? ""])));
 }
 
 export function readCinemaCorrectLetters(value: unknown): CinemaLetter[] {

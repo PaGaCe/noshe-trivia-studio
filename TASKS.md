@@ -361,3 +361,5 @@ Continuar con GPT-6.2 Sol o Claude Opus 4.6 según NEXT_MODEL_TASKS. El siguient
 - [x] Yo a ti te conozco · tres imágenes independientes y nombre en la solución.
 
 - [x] Corregir tildes y separadores del editor de siluetas.
+
+- [x] Cinéfilos admite respuestas en blanco y Sin spoilers pregunta por la marca anunciada.

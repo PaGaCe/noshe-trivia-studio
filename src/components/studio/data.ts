@@ -471,7 +471,7 @@ export const initialTests: Test[] = [
   { id: 34, name: "La patata caliente", type: "Turnos", icon: "🥔", mechanicId: "hot_potato", participationMode: "oral", description: "Da una respuesta válida y pasa la patata. El equipo que la tenga cuando explote pierde un punto.", duration: "", points: 1, potatoRulesVersion: 2, content: "", solution: "" },
   { id: 35, name: "La conexión oculta", type: "Palabras", icon: "🧩", mechanicId: "connections", participationMode: "team", description: "Encuentra los tres grupos de cuatro palabras. Puntúa quien complete los tres.", duration: "2", points: 2, content: "", solution: "" },
   { id: 36, name: "El código secreto", type: "Acertijos", icon: "🔐", mechanicId: "secret_code", participationMode: "team", description: "Resuelve cuatro acertijos en 120 segundos. Gana el primer equipo que envíe el código correcto.", duration: "2", points: 2, content: "", solution: "" },
-  { id: 37, name: "Publicidad encubierta", type: "Vídeo", icon: "📺", mechanicId: "hidden_ad", participationMode: "team", description: "Observa el anuncio e identifica qué producto, marca o empresa se anunciaba.", duration: "", points: 1, content: "", solution: "" },
+  { id: 37, name: "Publicidad encubierta", type: "Vídeo", icon: "📺", mechanicId: "hidden_ad", participationMode: "team", description: "Observa el anuncio e identifica qué marca se anunciaba.", duration: "", points: 1, content: "", solution: "" },
   { id: 38, name: "Teléfono roto dibujado", type: "Turnos", icon: "☎️", mechanicId: "drawing_telephone",
     participationMode: "individual", description: "Dibuja lo que lees, escribe lo que ves y pasa el turno. Al final veremos cuánto cambió la palabra inicial.",
     duration: "", points: 0, content: "", solution: "" },

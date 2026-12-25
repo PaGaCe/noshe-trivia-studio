@@ -38,7 +38,6 @@ import {
   WHAT_NEXT_OPTIONS,
   CINEMA_LETTERS,
   isCinemaTest,
-  isCompleteCinemaResponse,
   isAltoElLapizTest,
   defaultImageGuessPrompt,
   isCompleteLetterSequence,
@@ -306,7 +305,7 @@ export default function JoinPage() {
   const [topTenEntries, setTopTenEntries] = useState<string[]>([]);
   const [orderingAnswers, setOrderingAnswers] = useState<Record<string, string>>({});
   const orderingAnswer = orderingAnswers[activeTestId] || orderingLetters.join("-");
-  const isAnswerReady = cinemaActive ? isCompleteCinemaResponse(cinemaAnswers) : milOjosActive
+  const isAnswerReady = cinemaActive ? true : milOjosActive
     ? Boolean(milOjosAnswers.first.trim() && milOjosAnswers.second.trim())
     : orderingActive
       ? isCompleteLetterSequence(orderingAnswer)
@@ -671,7 +670,7 @@ export default function JoinPage() {
       setError("Ordena las cinco letras antes de enviar la respuesta.");
       return;
     }
-    if (cinemaPlaying || (cinemaActive && !isCompleteCinemaResponse(cinemaAnswers))) return;
+    if (cinemaPlaying) return;
     const answerValue = pasitoPass ? "Sin respuesta" : cinemaActive ? writeCinemaResponse(cinemaAnswers) : milOjosActive
       ? writeMilOjosResponse(milOjosAnswers)
       : orderingActive
@@ -1473,12 +1472,12 @@ export default function JoinPage() {
                 )}
                 {cinemaActive ? (
                   !answerSent && <fieldset disabled={!canSendMobile || responseTimeExpired || busy} className="grid gap-3 sm:grid-cols-2">
-                    <legend className="mb-3 text-sm font-bold">Escribe el título de cada película. Si no lo sabes, escribe «Paso».</legend>
+                    <legend className="mb-3 text-sm font-bold">Escribe el título de cada película. Si no lo sabes, deja el campo en blanco.</legend>
                     {CINEMA_LETTERS.map((letter) => (
                       <label key={letter} className="flex items-center gap-2 text-sm font-black">
                         <span className="rounded-lg bg-[#E8BE50] px-3 py-2 text-[#173F32]">{letter}</span>
                         <span className="sr-only">Película {letter}</span>
-                        <input required maxLength={120} value={cinemaAnswers[letter] || ""}
+                        <input maxLength={120} value={cinemaAnswers[letter] || ""}
                           onChange={(event) => setCinemaAnswers((current) => ({ ...current, [letter]: event.target.value }))}
                           className="min-w-0 flex-1 rounded-xl border border-[#173F32]/30 bg-white px-3 py-2 text-base text-[#173F32]" />
                       </label>
