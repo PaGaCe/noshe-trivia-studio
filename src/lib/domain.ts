@@ -228,6 +228,10 @@ export function isMovieEmojiTest(name: string) {
   return normalizedName === "adivina la pelicula" || normalizedName === "emojio enganao";
 }
 
+export function usesMoviePoster(name: string) {
+  return isMovieEmojiTest(name) || isLaPeruanadaTest(name);
+}
+
 export function isLaPeruanadaTest(name: string) {
   const normalizedName = name
     .trim()

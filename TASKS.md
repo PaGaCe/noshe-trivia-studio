@@ -1,5 +1,7 @@
 # ¡Noshe de Trivia! Studio — Estado y tareas
 
+- [x] La peruanada admite portada opcional en TestEditorView. TV, m?vil y host-projection usan usesMoviePoster de domain.ts para revelarla solo en soluci?n. Pasaron 19 pruebas de catalog-defaults y ESLint. Pendiente comprobar en pantalla.
+
 Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por área se encuentran en DEVELOPMENT_HANDOFF.md.
 
 ## Guías de biblioteca · 29 de diciembre de 2026

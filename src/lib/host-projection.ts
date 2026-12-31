@@ -1,6 +1,6 @@
 import type { Timestamp } from "firebase/firestore";
 import { projectRound, roundParticipation, readTopTenDescription } from "@/lib/rounds";
-import { isAltoElLapizTest, isAlPieDeLaLetraTest, isCinemaTest, isCommonSenseTest, isImageGuessTest, isElPrecioJustoTest, isLaListaTest, isLaUnionTest, isMilOjosTest, isMovieEmojiTest, isOrderingTest, isPasitoAPasitoTest, isSongGuessTest, isWhatNextTest, readPilotSettings, readPlayablePasitoClues, readAltoElLapizPrompt, readAlPieDeLaLetraKaraoke, readLaUnionLabels, readPriceProducts, priceProductCents, priceProductsTotal } from "@/lib/domain";
+import { isAltoElLapizTest, isAlPieDeLaLetraTest, isCinemaTest, isCommonSenseTest, isImageGuessTest, isElPrecioJustoTest, isLaListaTest, isLaUnionTest, isMilOjosTest, usesMoviePoster, isOrderingTest, isPasitoAPasitoTest, isSongGuessTest, isWhatNextTest, readPilotSettings, readPlayablePasitoClues, readAltoElLapizPrompt, readAlPieDeLaLetraKaraoke, readLaUnionLabels, readPriceProducts, priceProductCents, priceProductsTotal } from "@/lib/domain";
 import type { CinemaClip, MobilePilotResponse, OrderingVideo } from "@/lib/domain";
 
 export type HostTest = {
@@ -92,7 +92,7 @@ export function publicTestForPhase(
     ...(phase === "test" && answerDeadline ? { answerDeadline } : {}),
     ...round,
   };
-  const movieEmojiTest = isMovieEmojiTest(test.mechanicTitle);
+  const moviePoster = usesMoviePoster(test.mechanicTitle);
   const commonSenseImage = isCommonSenseTest(test.mechanicTitle) && test.mediaType.startsWith("image/");
   const orderingTest = isOrderingTest(test.mechanicTitle, test.mechanicId);
   const songGuessTest = isSongGuessTest(test.mechanicTitle, test.mechanicId);
@@ -163,7 +163,7 @@ export function publicTestForPhase(
       (whatNextTest && (phase !== "test" || whatNextStage !== "fullVideo")) ||
       (alPieTest && phase !== "test" && !karaokeStage) ||
       (milOjosTest && (phase !== "test" || (staged && !showingVideo))) ||
-      (movieEmojiTest && phase !== "solution") ||
+      (moviePoster && phase !== "solution") ||
       (commonSenseImage && phase !== "test" && phase !== "solution") ||
       (songGuessTest && phase !== "test")
         ? {}

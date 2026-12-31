@@ -49,7 +49,7 @@ import {
   isLaUnionTest,
   isMilOjosTest,
   isMobilePilotOption,
-  isMovieEmojiTest,
+  usesMoviePoster,
   isOrderingTest,
   isSongGuessTest,
   isWhatNextOption,
@@ -921,10 +921,10 @@ export default function JoinPage() {
 
   const phaseTransitionClass = transitionClass(ambience);
   const imageGuess = isImageGuessTest(activeTest?.mechanicTitle || "", activeTest?.mechanicId);
-  const movieEmojiActive = isMovieEmojiTest(activeTest?.mechanicTitle || "");
+  const moviePoster = usesMoviePoster(activeTest?.mechanicTitle || "");
   const phaseMediaUrl = orderingActive || songGuessActive || whatNextActive || milOjosActive || silhouetteActive || activeTest?.mechanicId === "hidden_ad"
     ? ""
-    : movieEmojiActive
+    : moviePoster
     ? activePhase === "solution"
       ? activeTest?.mediaUrl
       : ""
@@ -937,7 +937,7 @@ export default function JoinPage() {
       : activeTest?.mediaUrl;
   const phaseMediaName = orderingActive || songGuessActive || whatNextActive
     ? ""
-    : movieEmojiActive
+    : moviePoster
     ? activeTest?.mediaName
     : imageGuess
       ? activePhase === "test"

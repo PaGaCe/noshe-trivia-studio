@@ -257,6 +257,18 @@ test("39 adaptadores, versiones, activación y proyección por fase",()=>{
     const missing = {...manifest,tests:[{...manifest.tests[index],content:"",solution:"",assets:{}}]};
     assert.equal(convertImport(missing,"draft",assets).ok,false,host.name);
   }
+  const movie = {
+    ...readHostTest("test", result.tests[12], 0),
+    mechanicTitle: "La peruanada",
+    mediaUrl: "https://example.org/cartel.webp",
+    mediaName: "cartel.webp",
+    mediaType: "image/webp",
+  };
+  for (const phase of ["introduction", "test", "answers"]) {
+    assert.equal(publicTestForPhase(movie, phase).mediaUrl, undefined);
+  }
+  assert.equal(publicTestForPhase(movie, "solution").mediaUrl, movie.mediaUrl);
+
   const project=(id,...args)=>publicTestForPhase(readHostTest("test",result.tests[id-1],0),...args);
   assert.equal(project(8,"test").mediaUrl,undefined);
   assert.equal(project(8,"test").content,"");

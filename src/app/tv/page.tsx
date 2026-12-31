@@ -56,7 +56,7 @@ import {
   isLaListaTest,
   isLaUnionTest,
   isMilOjosTest,
-  isMovieEmojiTest,
+  usesMoviePoster,
   isOrderingTest,
   isPasitoAPasitoTest,
   isWhatNextOption,
@@ -678,7 +678,7 @@ export default function TvPage() {
   const imageGuess = isImageGuessTest(test?.mechanicTitle || "", test?.mechanicId);
   const scene = getPresentationScene(test?.name || "", test?.mechanicId, test?.presentation?.scene);
   const titleOnlyIntroduction = phase === "introduction" && Boolean(scene);
-  const movieEmojiTest = isMovieEmojiTest(test?.mechanicTitle || "");
+  const moviePoster = usesMoviePoster(test?.mechanicTitle || "");
   const wordChainTest = isWordChainTest(test?.mechanicTitle || "");
   const orderingTest = isOrderingTest(test?.mechanicTitle || "", test?.mechanicId);
   const orderingClip = phase === "test" && orderingTest ? test?.orderingItems[orderingPlaybackIndex] : undefined;
@@ -760,7 +760,7 @@ export default function TvPage() {
       ? phase === "test"
         ? test?.mediaUrl
         : ""
-    : movieEmojiTest
+    : moviePoster
     ? phase === "solution"
       ? test?.mediaUrl
       : ""
@@ -782,7 +782,7 @@ export default function TvPage() {
   const largeQuestionImage = phase === "test" && Boolean(phaseMediaUrl) && test?.mediaType.startsWith("image/") && isCommonSenseTest(test.mechanicTitle);
   const phaseMediaName = orderingTest || whatNextTest
     ? ""
-    : movieEmojiTest
+    : moviePoster
     ? test?.mediaName
     : imageGuess
       ? phase === "test"

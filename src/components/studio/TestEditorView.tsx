@@ -292,6 +292,7 @@ export function TestEditorView({
   const imageGuess = imageGuessKind(mechanicTitle, editingTestMechanicId);
   const movieEmoji = isMovieEmojiTest(mechanicTitle);
   const laPeruanada = isLaPeruanadaTest(mechanicTitle);
+  const moviePoster = movieEmoji || laPeruanada;
   const laLista = isLaListaTest(mechanicTitle);
   const laUnion = isLaUnionTest(mechanicTitle, editingTestMechanicId);
   const pasitoAPasito = isPasitoAPasitoTest(mechanicTitle);
@@ -336,7 +337,7 @@ export function TestEditorView({
   const karaokeAudio = readAlPieDeLaLetraKaraoke(editingTestContent);
   const primaryMediaKind = songGuess ? "audio"
     : milOjos || advertRound || whatNext || alPieDeLaLetra ? "video"
-    : riddle || commonSense || geoGuessr || mapRound || movieEmoji ? "image" : undefined;
+    : riddle || commonSense || geoGuessr || mapRound || moviePoster ? "image" : undefined;
 
   return (
     <div className="space-y-6">
@@ -1283,11 +1284,11 @@ export function TestEditorView({
               {milOjos && <p className="text-xs text-[#829487]">El vídeo se verá en TV. Los equipos responderán las dos preguntas desde el móvil.</p>}
               {songGuess && <p className="text-xs text-[#829487]">El fragmento se reproducirá en la TV durante la prueba.</p>}
               {alPieDeLaLetra && <p className="text-xs text-[#829487]">Elige el fragmento que se detendrá antes de la frase objetivo.</p>}
-              {movieEmoji && <p className="text-xs text-[#829487]">La portada se mostrará en la solución junto con el título.</p>}
+              {moviePoster && <p className="text-xs text-[#829487]">La portada se mostrará en la solución junto con el título.</p>}
               <MediaField
                 label={songGuess ? "Fragmento de audio" : alPieDeLaLetra ? "Vídeo del fragmento"
                   : milOjos ? "Vídeo para observar" : whatNext ? "Vídeo completo"
-                  : movieEmoji ? "Portada de la película (solución)" : riddle ? "Imagen de la adivinanza"
+                  : moviePoster ? "Portada de la película (solución)" : riddle ? "Imagen de la adivinanza"
                   : commonSense ? "Imagen de la pregunta"
                   : mapRound ? "Foto del lugar" : advertRound ? "Vídeo del anuncio editado" : "Archivo de la prueba"}
                 value={editingTestMediaUrl} savedName={editingTestMediaName} kind={primaryMediaKind}
