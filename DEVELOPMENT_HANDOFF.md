@@ -4,6 +4,13 @@ Actualizado el 22 de diciembre de 2026.
 
 ## NEXT_MODEL_TASKS
 
+### Guías de biblioteca · 29 de diciembre de 2026
+
+La biblioteca incorpora un botón «Cómo funciona» independiente de «Añadir al concurso». Abre un diálogo nativo y adaptable con cuatro secciones: juego, puntuación (incluidas las excepciones y variantes históricas), pasos para rellenar el editor y ejemplo ilustrativo. Las 39 guías se indexan por el identificador de biblioteca en `src/components/studio/library-guides.ts`. Se reutiliza `LibraryView.tsx` en la biblioteca principal y la que se abre desde Pruebas. No se consultan ni modifican documentos de Firebase ni se muestran soluciones de concursos reales.
+
+La prueba de catálogo comprueba cobertura, secciones no vacías, ejemplos distintos y renderizado de un botón por ficha, incluso sin concurso seleccionado y con búsqueda. Pasaron 19 pruebas del catálogo, lint y build con configuración de proyecto ficticio. El navegador remoto rechazó la conexión al servidor local; queda pendiente la validación interactiva en escritorio y móvil. No publicar en producción hasta confirmar el despliegue. Los archivos modificados son `LibraryView.tsx`, `library-guides.ts`, `tests/catalog-defaults.test.cjs`, `TASKS.md` y este documento.
+
+
 ### Vídeos y turnos · 25 de diciembre de 2026
 
 «Al pie de la letra» solicita vídeo para el fragmento y la canción completa, tanto en Studio como en importación, y la TV usa el reproductor de vídeo. Las pruebas guardadas con audio requieren sustituir ambos recursos por vídeo para activarse. En Teléfono roto cada equipo tiene el número par de turnos que necesita: dos jugadores hacen dos turnos, tres hacen cuatro y así sucesivamente. Pasaron lint, build, catálogo y tres pruebas de Teléfono roto en Firebase Emulator. Queda pendiente comprobar la reproducción de vídeo y la partida con dispositivos físicos.

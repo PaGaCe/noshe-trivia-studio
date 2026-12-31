@@ -330,3 +330,40 @@ test("cada familia de medios rechaza referencias ajenas y MIME incompatibles", (
   }
 });
 
+
+test("cada ficha de biblioteca tiene una guía completa y con ejemplo propio", () => {
+  const { libraryGuides } = require("../src/components/studio/library-guides.ts");
+  assert.deepEqual(Object.keys(libraryGuides).map(Number).sort((a,b) => a-b), initialTests.map(test => test.id).sort((a,b) => a-b));
+  for (const { id, name } of initialTests) {
+    const guide = libraryGuides[id];
+    for (const section of ["play", "scoring", "example"]) {
+      assert.ok(guide[section].trim().length > 20, `${name}: falta ${section}`);
+    }
+    assert.ok(guide.content.length >= 2 && guide.content.every(step => step.trim().length > 10), name);
+  }
+  assert.equal(new Set(Object.values(libraryGuides).map(guide => guide.example)).size, initialTests.length);
+});
+
+test("biblioteca muestra una guía por prueba incluso sin concurso seleccionado", () => {
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { createElement } = require("react");
+  const previous = Module._extensions[".tsx"];
+  Module._extensions[".tsx"] = (module, filename) => {
+    const source = require("node:fs").readFileSync(filename, "utf8");
+    module._compile(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 }, fileName: filename }).outputText, filename);
+  };
+  try {
+    const { LibraryView } = require("../src/components/studio/LibraryView.tsx");
+    const props = { contestTests: [], librarySearch: "", catalogActionBusy: false, onSearchChange() {}, onAddTest() {} };
+    const html = renderToStaticMarkup(createElement(LibraryView, props));
+    assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, initialTests.length);
+    assert.equal((html.match(/disabled=""/g) ?? []).length, initialTests.length);
+    assert.ok(html.includes('aria-label="Cómo funciona: Top 10"'));
+    const filtered = renderToStaticMarkup(createElement(LibraryView, { ...props, librarySearch: "Top 10" }));
+    assert.equal((filtered.match(/aria-haspopup="dialog"/g) ?? []).length, 1);
+    assert.ok(filtered.includes('aria-label="Cómo funciona: Top 10"'));
+  } finally {
+    if (previous) Module._extensions[".tsx"] = previous;
+    else delete Module._extensions[".tsx"];
+  }
+});

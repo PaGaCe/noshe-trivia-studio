@@ -2,6 +2,13 @@
 
 Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por área se encuentran en DEVELOPMENT_HANDOFF.md.
 
+## Guías de biblioteca · 29 de diciembre de 2026
+
+- [x] Botón «Cómo funciona» en cada una de las 39 fichas, también en la biblioteca dentro del editor de concurso.
+- [x] Explicaciones de mecánica, puntuación, campos del editor y ejemplos ilustrativos independientes del concurso.
+- [x] Pruebas de cobertura del catálogo y renderizado de los botones sin concurso seleccionado y con búsqueda.
+- [ ] Comprobar apertura/cierre del diálogo en navegador real y en móvil; la compilación local pasa, pero el navegador remoto no alcanza el servidor local de este entorno.
+
 ## El último en pie
 
 - [x] Permitir al presentador marcar infracciones de Tabú y avanzar la tarjeta conservando el reloj.
