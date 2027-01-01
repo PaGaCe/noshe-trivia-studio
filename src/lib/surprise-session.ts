@@ -217,6 +217,7 @@ async function phaseData(tx:Transaction, session:DocumentReference, state:Docume
     const clues = readCodeClues(data.content).map(({text,imageUrl}) => ({text,imageUrl}));
     data.content = JSON.stringify({clues});
   }
+  if (data.observationQuestions === false && next === "test") data.observationRun = randomBytes(16).toString("hex");
   if (deadline) data.answerDeadline = deadline;
   if (next === "test" && !clipsPlaying && (!videoQuestion || questionsOpen)) state.roundStartedAt = FieldValue.serverTimestamp();
   if (data.mediaUrl) data.mediaName = "Recurso de la prueba";
@@ -637,7 +638,7 @@ export async function controlSurprise(db:Firestore,uid:string,body:Command) {
         break;
       }
       case "openQuestions":
-        check(phase === "test" && (active.whatNextStage === "preview" || active.observationQuestions === false));
+        check(phase === "test" && (active.whatNextStage === "preview" || (active.observationQuestions === false && active.observationEnded === true)));
         await phaseData(tx,session,state,"test",position,"openQuestions");
         break;
       case "playResolution":

@@ -24,6 +24,44 @@ async function login() {
 function request(token, method, body, suffix = "") {
   return new Request("http://localhost/api/import/drafts" + suffix, { method, headers: { authorization: "Bearer " + token, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
 }
+test("Mil ojos solo acepta el final de la reproducción activa y mantiene las preguntas cerradas", async t => {
+  const prior = process.env.CONTEST_SURPRISE_QA;
+  process.env.CONTEST_SURPRISE_QA = "true";
+  t.after(() => prior === undefined ? delete process.env.CONTEST_SURPRISE_QA : process.env.CONTEST_SURPRISE_QA = prior);
+  const { serverServices } = require("../src/lib/contest-generator/firebase-server.ts");
+  const { POST: ended } = require("../src/app/api/observation/route.ts");
+  const token = await login();
+  const { db, auth } = serverServices();
+  const { uid } = await auth.verifyIdToken(token);
+  for (const surprise of [false,true]) {
+    const room = db.collection("sessions").doc();
+    const stage = surprise ? room.collection("stage").doc("current") : room;
+    await room.set({surprise,accessCode:"123456",hostId:"host"});
+    await stage.set({status:"live",activePhase:"test",activeTestData:{
+      isMilOjos:true,observationQuestions:false,observationRun:"actual",content:"",
+    }},{merge:true});
+    const send = async run => (await ended(request(token,"POST",{sessionId:room.id,code:"123456",run}))).status;
+    if (surprise) {
+      assert.equal(await send("actual"),403);
+      await room.collection("screens").doc(uid).set({enabled:true});
+    } else {
+      const participant = room.collection("participants").doc(uid);
+      await participant.set({authUid:uid});
+      assert.equal(await send("actual"),403);
+      await participant.delete();
+    }
+    assert.equal(await send("anterior"),409);
+    assert.equal((await stage.get()).get("activeTestData.observationEnded"),undefined);
+    assert.equal(await send("actual"),200);
+    assert.equal(await send("actual"),200);
+    const data = (await stage.get()).get("activeTestData");
+    assert.equal(data.observationEnded,true);
+    assert.equal(data.observationQuestions,false);
+    assert.equal(data.content,"");
+    assert.equal(data.answerDeadline,undefined);
+  }
+});
+
 test("catálogo, reserva idempotente y privacidad entre propietarios", async () => {
   const owner = await login();
   const other = await login();

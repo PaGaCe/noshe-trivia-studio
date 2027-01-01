@@ -1,5 +1,7 @@
 # ¡Noshe de Trivia! Studio — Estado y tareas
 
+- [x] Mil ojos quiero · 1 de enero de 2027. Ocultar las dos preguntas en TV y móvil durante el vídeo de Studio o importado. Solo tras recibir el aviso de fin de la TV puede el presentador abrir las preguntas y arrancar el plazo.
+
 - [x] A lo Picasso · 1 de enero de 2027. Exigir al menos tres palabras distintas por equipo, repartir todas las vueltas completas y mantener un reloj por turno. El dibujante puede pasar y el presentador valida aciertos y puntúa manualmente. Contenido muestra el número de líneas y Presentador avisa de las que faltan.
 
 - [x] La peruanada admite portada opcional en TestEditorView. TV, m?vil y host-projection usan usesMoviePoster de domain.ts para revelarla solo en soluci?n. Pasaron 19 pruebas de catalog-defaults y ESLint. Pendiente comprobar en pantalla.

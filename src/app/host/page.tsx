@@ -212,6 +212,7 @@ export default function HostPage() {
   const [topTenScored, setTopTenScored] = useState(false);
   const [topTenReview, setTopTenReview] = useState<TopTenResult[] | null>(null);
   const [observationQuestions, setObservationQuestions] = useState(false);
+  const [videoEnded, setVideoEnded] = useState(false);
   const [karaokeStage, setKaraokeStage] = useState(false);
   const [listScored, setListScored] = useState(false);
   const [whatNextStage, setWhatNextStage] = useState<WhatNextStage>("preview");
@@ -321,6 +322,7 @@ export default function HostPage() {
       setAdvanced(active?.advanced ?? {});
       setReviewFromTest(active?.reviewFromTest === true);
       setObservationQuestions(active?.observationQuestions === true);
+      setVideoEnded(active?.observationEnded === true);
       const mode = session.settings?.participationMode;
       setSessionMode(mode === "individual" || mode === "oral" ? mode : "team");
       setActiveAnswerDeadline(readTimestampMillis(active?.answerDeadline));
@@ -812,6 +814,7 @@ export default function HostPage() {
     const test = tests.find((item) => item.id === activeTestId);
     if (!test) return;
     const performanceTest = isPerformanceRound(test.mechanicId);
+    if (stagedObservation(test) && !observationQuestions && (phase === "answers" || phase === "solution")) return;
     const advancedTest = isAdvancedRound(test.mechanicId);
     const resume = phase === "test" && activePhase === "answers" && reviewFromTest;
     if (advancedTest) {
@@ -973,6 +976,8 @@ export default function HostPage() {
         answerDeadline,
         (resume || phase === "answers") && observationQuestions,
       ),
+        ...(stagedObservation(test) && phase === "test" && !(resume && observationQuestions)
+          ? { observationRun: doc(collection(db, "sessions")).id } : {}),
         ...reviewFields,
         ...(resume ? { resumedReview: true } : {}),
         ...(performanceTest && phase === "test" ? {
@@ -1330,7 +1335,7 @@ export default function HostPage() {
   }
 
   async function showObservationQuestions(test: HostTest) {
-    if (!sessionId || !stagedObservation(test) || busy) return;
+    if (!sessionId || !stagedObservation(test) || !videoEnded || busy) return;
     if (surprise) { await control("openQuestions"); return; }
     setBusy(true);
     try {
@@ -1338,7 +1343,7 @@ export default function HostPage() {
       await runTransaction(db, async tx => {
         const current = (await tx.get(session)).data();
         if (current?.status !== "live" || current.activeTestId !== test.id || current.activePhase !== "test" ||
-          current.activeTestData?.observationQuestions !== false) return;
+          current.activeTestData?.observationQuestions !== false || current.activeTestData.observationEnded !== true) return;
         const duration = roundDuration(test.mechanicId, test.duration);
         const deadline = duration ? Timestamp.fromMillis(Date.now() + duration) : undefined;
         tx.update(session, {
@@ -2366,6 +2371,7 @@ export default function HostPage() {
                             key={phase}
                             onClick={() => void changePhase(phase)}
                             disabled={busy || phase === activePhase || (["drawing_telephone", "last_standing"].includes(test.mechanicId) && activePhase !== "introduction") ||
+                              (stagedObservation(test) && !observationQuestions && (phase === "answers" || phase === "solution")) ||
                               (surprise && !(phase === "test" && activePhase === "introduction" ||
                                 phase === "answers" && activePhase === "test" && !showingClips &&
                                 (!performance || performance.completed === performance.teamIds.length) &&
@@ -2445,9 +2451,9 @@ export default function HostPage() {
                           </div>
                         )}
                         {stagedObservation(test) && activePhase === "test" && !observationQuestions && (
-                          <button type="button" disabled={busy} onClick={() => void showObservationQuestions(test)}
+                          <button type="button" disabled={busy || !videoEnded} onClick={() => void showObservationQuestions(test)}
                             className="mt-3 rounded-lg bg-[#E8BE50] px-4 py-2 text-sm font-black text-[#173F32]">
-                            Vídeo terminado · Mostrar preguntas
+                            {videoEnded ? "Vídeo terminado · Mostrar preguntas" : "Esperando a que termine el vídeo en TV…"}
                           </button>
                         )}
                         {isWhatNextTest(test.mechanicTitle) && (surprise ? activePhase === "test" || activePhase === "solution" : activePhase === "test") && (

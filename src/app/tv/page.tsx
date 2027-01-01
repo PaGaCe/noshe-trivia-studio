@@ -236,6 +236,7 @@ export default function TvPage() {
     pilotOptions: ReturnType<typeof readPilotSettings>["answers"];
     pilotResponses: MobilePilotResponse[];
     isMilOjos: boolean;
+    observationRun: string;
     isAlPieDeLaLetra: boolean;
     karaokeStage: boolean;
     isElPrecioJusto: boolean;
@@ -264,6 +265,20 @@ export default function TvPage() {
     useImportMedia(tvProjection, sessionId, phase, pictureAuth);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [failedRun, setFailedRun] = useState("");
+
+  async function confirmVideoEnd(run: string) {
+    try {
+      const token = await pictureAuth.currentUser?.getIdToken();
+      const response = await fetch("/api/observation", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, run, code: sessionCode }),
+      });
+      if (!response.ok) throw new Error();
+      setFailedRun("");
+    } catch { setFailedRun(run); }
+  }
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("session") || "";
@@ -382,6 +397,7 @@ export default function TvPage() {
           pilotResponses: readMobilePilotResponses(activeTest.pilotResponses),
           pilotOptions: readPilotSettings({ answers: activeTest.pilotOptions }).answers,
           isMilOjos: activeTest.isMilOjos === true || isMilOjosTest(mechanicTitle || ""),
+          observationRun: activeTest.observationEnded ? "" : activeTest.observationRun || "",
           isAlPieDeLaLetra:
             activeTest.isAlPieDeLaLetra === true ||
             isAlPieDeLaLetraTest(mechanicTitle || ""),
@@ -1298,7 +1314,11 @@ export default function TvPage() {
           {phaseVideoUrl ? (
             <div className="tv-featured-video">
               <video ref={(element) => { mediaRef.current = element; }} controls={!surprise} playsInline autoPlay={!mediaPaused && (test.mechanicId === "hidden_ad" || (alPieDeLaLetraTest && (phase === "test" || test.karaokeStage)))}
+                onEnded={() => { if (test.observationRun) void confirmVideoEnd(test.observationRun); }}
                 src={phaseVideoUrl} muted={mediaMuted} aria-label={phaseMediaName || "Vídeo de la prueba"} />
+              {failedRun && failedRun === test.observationRun && (
+                <p role="alert">No se pudo confirmar el final del vídeo. <button onClick={() => void confirmVideoEnd(failedRun)}>Reintentar</button></p>
+              )}
             </div>
           ) : phaseMediaUrl && (
             <div className={`mx-auto mt-8 overflow-hidden rounded-[2rem] p-3 shadow-2xl ${largeQuestionImage ? "w-fit max-w-full" : "max-w-4xl"}`} style={{ ...panelStyle, ...(silhouetteRound && phase === "test" && test.clueIndex === 0 ? { backgroundColor: design.accentColor } : {}) }}>

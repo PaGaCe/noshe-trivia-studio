@@ -1,5 +1,11 @@
 # ¡Noshe de Trivia! Studio — Traspaso de desarrollo
 
+## Mil ojos quiero · 1 de enero de 2027
+
+En cada nueva reproducción, Presentador o `surprise-session.ts` genera `observationRun`. `host-projection.ts` reserva contenido y plazo. TV comunica el evento `ended` a `/api/observation`. El presentador publica las preguntas con el botón existente. En convencional la TV entra por código y debe usar una sesión de navegador distinta de la de un participante. En sorpresa se exige pantalla vinculada.
+
+Pasaron la compilación, 20 pruebas de catálogo y la prueba de fin de vídeo en Firebase Emulator para ambos modos. Pendiente el ensayo de navegador con TV y móvil. Si la prueba ya estaba abierta antes del despliegue, volver a iniciarla desde Introducción con las pantallas actualizadas.
+
 ## A lo Picasso · 1 de enero de 2027
 
 En Contenido se escribe una palabra o frase por línea. Las pruebas anteriores que tengan menos de tres por equipo necesitan más líneas para empezar. `rounds.ts`, Presentador y `surprise-session.ts` reparten por vueltas completas. `PerformanceControls`, `PerformanceStage` y `/api/performance` permiten validar o pasar con un reloj compartido. Cada tarjeta usa una pizarra nueva en móvil y TV. Los aciertos se cuentan y los puntos se asignan manualmente.

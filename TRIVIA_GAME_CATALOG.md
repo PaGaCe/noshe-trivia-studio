@@ -575,7 +575,7 @@ La proyección empieza con el fragmento previo. Las opciones aparecen en la etap
 
 ### 14. Mil ojos quiero
 
-En concursos importados, el presentador proyecta el vídeo y después pulsa «Vídeo terminado · Mostrar preguntas». La publicación de preguntas inicia el plazo de respuesta. Las sesiones convencionales ya guardadas conservan su flujo.
+El presentador proyecta el vídeo en la TV. Cuando termina, se habilita «Vídeo terminado · Mostrar preguntas» en Presentador. Al pulsarlo, se publican las dos preguntas y empieza el plazo de respuesta. Se aplica tanto a vídeos de Studio como a los importados.
 
 
 - **Identificadores:** `libraryId: 14`; `mechanicId: custom`.

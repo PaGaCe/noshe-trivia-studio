@@ -63,7 +63,7 @@ export function mobilePilotDataForPhase(
 }
 
 export function stagedObservation(test: HostTest) {
-  return isMilOjosTest(test.mechanicTitle) && test.mediaUrl.startsWith("/api/import/media?ref=");
+  return isMilOjosTest(test.mechanicTitle);
 }
 
 export function publicTestForPhase(
@@ -101,8 +101,7 @@ export function publicTestForPhase(
   const whatNextTest = isWhatNextTest(test.mechanicTitle);
   const cinemaTest = isCinemaTest(test.mechanicTitle);
   const milOjosTest = isMilOjosTest(test.mechanicTitle);
-  const staged = stagedObservation(test);
-  const showingVideo = staged && !observationQuestions && phase !== "solution";
+  const showingVideo = milOjosTest && !observationQuestions && phase !== "solution";
   const alPieTest = isAlPieDeLaLetraTest(test.mechanicTitle);
   const pasitoTest = isPasitoAPasitoTest(test.mechanicTitle);
   const pasitoClue = pasitoTest && phase === "test" ? readPlayablePasitoClues(test.content)[pasitoClueIndex] : undefined;
@@ -130,7 +129,7 @@ export function publicTestForPhase(
     ...(test.presentation ? { presentation: test.presentation } : {}),
     isImageGuess: isImageGuessTest(test.mechanicTitle, test.mechanicId),
     isMilOjos: milOjosTest,
-    ...(staged ? { observationQuestions: !showingVideo } : {}),
+    ...(milOjosTest ? { observationQuestions: !showingVideo } : {}),
     ...(laUnionTest ? { isLaUnion: true, laUnionLabels: readLaUnionLabels(test.content) } : {}),
     ...(pasitoTest
       ? {
@@ -162,7 +161,7 @@ export function publicTestForPhase(
       cinemaTest ||
       (whatNextTest && (phase !== "test" || whatNextStage !== "fullVideo")) ||
       (alPieTest && phase !== "test" && !karaokeStage) ||
-      (milOjosTest && (phase !== "test" || (staged && !showingVideo))) ||
+      (milOjosTest && (phase !== "test" || !showingVideo)) ||
       (moviePoster && phase !== "solution") ||
       (commonSenseImage && phase !== "test" && phase !== "solution") ||
       (songGuessTest && phase !== "test")
@@ -210,7 +209,7 @@ export function publicTestForPhase(
           isLaLista: true,
         }
       : {}),
-    ...(phase === "test" && answerDeadline ? { answerDeadline } : {}),
+    ...(phase === "test" && !showingVideo && answerDeadline ? { answerDeadline } : {}),
     ...(whatNextTest && phase === "test"
       ? {
           isWhatNext: true,

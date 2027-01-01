@@ -784,6 +784,8 @@ try {
     assert.equal((await stageData()).content.stringValue,"");
     assert.equal((await stageData()).answerDeadline,undefined);
     assert.equal(await mobile.run("document.body.innerText.includes('P1')"),false);
+    await tv.wait("document.querySelector('video[src^=blob]')?.ended", "Fin de Mil ojos");
+    await host.contains("Vídeo terminado · Mostrar preguntas");
     await host.click("Vídeo terminado · Mostrar preguntas");
     await mobile.contains("P1");
     assert.ok((await stageData()).answerDeadline);
