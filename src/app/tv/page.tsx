@@ -1146,7 +1146,10 @@ export default function TvPage() {
             <section className="mx-auto mt-6 max-w-4xl space-y-3 rounded-[2rem] p-5" style={panelStyle}>
               {performanceTurn ? (
                 <>
-                  <p className="text-xl font-black md:text-3xl">{performanceTurn.teamName} · {performanceTurn.performerName}</p>
+                  <p className="text-xl font-black md:text-3xl">
+                    {performanceTurn.teamName} · {performanceTurn.performerName}
+                    {test.mechanicId === "drawing" && ` · Dibujo ${performanceTurn.card + 1} de ${performanceTurn.cards}`}
+                  </p>
                   <TurnCountdown endsAt={performanceTurn.endsAt} />
                   {test.mechanicId === "drawing"
                     ? <div className="mx-auto max-w-[min(100%,72vh)]"><DrawingBoard key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} firestore={pictureDb} /></div>

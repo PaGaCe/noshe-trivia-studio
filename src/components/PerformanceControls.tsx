@@ -93,11 +93,12 @@ export function PerformanceControls({ sessionId, testId, round, duration, kind, 
         <>
           <p className="font-bold">Turno {round.completed + 1}/{round.teamIds.length} · {turn.teamName} · {turn.performerName}</p>
           <TurnCountdown endsAt={turn.endsAt} />
-          {(kind === "mime" || kind === "taboo") && <>
-            <p>Tarjeta {turn.card + 1} de {turn.cards}. La persona elegida juega desde su móvil.</p>
-            <PerformanceMove sessionId={sessionId} turnId={turn.id} action="correct" />
-            {kind === "taboo" && <PerformanceMove sessionId={sessionId} turnId={turn.id} action="invalid" />}
-          </>}
+          <p>Tarjeta {turn.card + 1} de {turn.cards}. La persona elegida juega desde su móvil.</p>
+          {kind === "drawing" && !command && (
+            <p>Para adivinar <strong>{prompts[round.completed + turn.card * round.teamIds.length]}</strong></p>
+          )}
+          <PerformanceMove key={turn.id} sessionId={sessionId} turnId={turn.id} action="correct" />
+          {taboo && <PerformanceMove sessionId={sessionId} turnId={turn.id} action="invalid" />}
           {taboo && (card ? (
             <section aria-label="Tarjeta de Tabú" className="space-y-2 rounded-xl bg-[#F6EEDC] p-3">
               <p>Palabra que deben adivinar <strong className="block text-lg wrap-anywhere">{card.word}</strong></p>

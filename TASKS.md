@@ -1,5 +1,7 @@
 # ¡Noshe de Trivia! Studio — Estado y tareas
 
+- [x] A lo Picasso · 1 de enero de 2027. Exigir al menos tres palabras distintas por equipo, repartir todas las vueltas completas y mantener un reloj por turno. El dibujante puede pasar y el presentador valida aciertos y puntúa manualmente. Contenido muestra el número de líneas y Presentador avisa de las que faltan.
+
 - [x] La peruanada admite portada opcional en TestEditorView. TV, m?vil y host-projection usan usesMoviePoster de domain.ts para revelarla solo en soluci?n. Pasaron 19 pruebas de catalog-defaults y ESLint. Pendiente comprobar en pantalla.
 
 Estado revisado el 14 de diciembre de 2026. El traspaso y la auditoría por área se encuentran en DEVELOPMENT_HANDOFF.md.

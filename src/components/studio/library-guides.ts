@@ -170,10 +170,10 @@ export const libraryGuides: Readonly<Record<number, LibraryGuide>> = {
     example: "Tres entradas cuestan 15 € cada una y se aplica un descuento total del 20 %. ¿Cuánto se paga? Solución: 36.",
   },
   28: {
-    play: "Una persona de cada equipo recibe en su móvil una consigna secreta y la dibuja; su equipo debe adivinarla oralmente mientras se proyecta el dibujo.",
-    scoring: "El presentador valida el acierto y concede el valor configurado (1 punto por defecto); si no adivinan, 0.",
-    content: ["Escribe una palabra o frase diferente por equipo en Contenido, una por línea, en orden de reparto.", "Prepara al menos una consigna por equipo. Ajusta el tiempo en General (60 s por defecto)."],
-    example: "Para tres equipos: «Un faro», «Un paraguas», «Una bicicleta». Cada dibujante ve solo su consigna.",
+    play: "Una persona dibuja en su móvil y su equipo adivina en voz alta mirando la TV. Al validar el acierto o pasar la tarjeta, la pizarra se limpia y el reloj sigue corriendo.",
+    scoring: "El presentador pulsa «Validar acierto» y asigna los puntos manualmente según el recuento. Pasar una tarjeta no suma aciertos.",
+    content: ["En Contenido escribe una palabra o frase distinta por línea. Prepara al menos tres por equipo. Se reparte una por equipo en cada vuelta y solo se usan las vueltas completas.", "Ajusta en General la duración del turno completo (60 s por defecto)."],
+    example: "Con dos equipos y seis líneas, el primero dibuja las líneas 1, 3 y 5 y el segundo las líneas 2, 4 y 6.",
   },
   29: {
     play: "Un intérprete representa películas con mímica, sin hablar, hacer sonidos ni señalar objetos. Su equipo intenta adivinar; puede pasar tarjetas y el presentador valida.",

@@ -42,7 +42,7 @@ function completeImport(initialTests) {
   for(let i=0;i<3;i++)file(23,"products."+i);
   for(const id of [24,25]) set(id,JSON.stringify({question:"Cuál",answers}),"B");
   file(25,"images.A");file(26);
-  set(27,"9*9","81");set(28,"Casa\nCoche");set(29,"Viaje\nTren");
+  set(27,"9*9","81");set(28,"Casa\nCoche\nFaro\nAvión\nIsla\nBarco");set(29,"Viaje\nTren");
   set(30,"","Silueta");
   for(const key of ["silhouetteUrl","blurredUrl","solutionUrl"]) file(30,key);
   set(31,"Clasificación",Array.from({length:10},(_,i)=>"Item "+i).join("\n"));

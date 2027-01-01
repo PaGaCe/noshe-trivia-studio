@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { identity, ApiError, readBody, reply, failure } from "@/lib/contest-generator/firebase-server";
-import { readPrompts } from "@/lib/rounds";
+import { isPerformanceRound, readPrompts } from "@/lib/rounds";
 import { surpriseEnabled } from "@/lib/surprise-policy";
 
 export async function POST(request: Request) {
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       const round = active?.performance;
       const turn = round?.turn;
       if (stage.get("status") !== "live" || stage.get("activePhase") !== "test" ||
-        !["taboo", "mime"].includes(active?.mechanicId) || !turn || turn.id !== turnId ||
+        !isPerformanceRound(active?.mechanicId) || !turn || turn.id !== turnId ||
         (turn.endsAt && turn.endsAt.toMillis() <= Date.now())) throw new ApiError(409, "La tarjeta ya se ha cerrado.");
       if (action === "correct") {
         if (room.get("hostId") !== uid) throw new ApiError(403, "Solo el presentador valida aciertos.");

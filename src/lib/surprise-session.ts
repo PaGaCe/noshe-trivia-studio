@@ -247,7 +247,7 @@ async function phaseData(tx:Transaction, session:DocumentReference, state:Docume
   }
   if (performance && next !== "introduction") {
     const teams = individual ? await contestants(tx,session,false) : roster;
-    const promptError = performancePromptError(test.content,teams.length);
+    const promptError = performancePromptError(test.content,teams.length,test.mechanicId);
     check(!promptError,promptError);
     data.performance = active.performance ?? {
       teamIds:[...teams].sort((a,b)=>a.name.localeCompare(b.name,"es") || a.id.localeCompare(b.id)).map(team=>team.id),

@@ -1,5 +1,11 @@
 # ¡Noshe de Trivia! Studio — Traspaso de desarrollo
 
+## A lo Picasso · 1 de enero de 2027
+
+En Contenido se escribe una palabra o frase por línea. Las pruebas anteriores que tengan menos de tres por equipo necesitan más líneas para empezar. `rounds.ts`, Presentador y `surprise-session.ts` reparten por vueltas completas. `PerformanceControls`, `PerformanceStage` y `/api/performance` permiten validar o pasar con un reloj compartido. Cada tarjeta usa una pizarra nueva en móvil y TV. Los aciertos se cuentan y los puntos se asignan manualmente.
+
+Pasaron lint, build, 20 pruebas de catálogo y el ensayo de dos equipos en Firebase Emulator con aciertos, pases, trazos, privacidad, plazo y rechazo de tarjetas ya consumidas. Pendiente comprobar la interfaz en móviles físicos y TV.
+
 La peruanada admite portada opcional en TestEditorView. TV, m?vil y host-projection usan usesMoviePoster de domain.ts para revelarla solo en soluci?n. Pasaron 19 pruebas de catalog-defaults y ESLint. Pendiente comprobar en pantalla.
 
 Actualizado el 22 de diciembre de 2026.

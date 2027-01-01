@@ -168,10 +168,12 @@ function DrawingWorkspace({ sessionId, turn, prompt }: { sessionId: string; turn
       }}
     >
       <div className="flex items-start justify-between gap-2 px-1">
-        <p id={promptId} className="max-h-24 overflow-auto break-words font-black">Dibuja: {prompt}</p>
+        <p id={promptId} aria-live="polite" className="max-h-24 overflow-auto break-words font-black">
+          Dibujo {turn.card + 1} de {turn.cards} · {prompt}
+        </p>
         <TurnCountdown endsAt={turn.endsAt} />
       </div>
-      <DrawingBoard sessionId={sessionId} turn={turn} tool={tool} />
+      <DrawingBoard key={turn.id} sessionId={sessionId} turn={turn} tool={tool} />
       <div className="flex flex-wrap justify-between gap-1.5">
         <div className="flex gap-1.5">
           <button type="button" onClick={() => setTool("pen")} aria-pressed={tool === "pen"} className={tool === "pen" ? active : inactive}>
@@ -181,6 +183,7 @@ function DrawingWorkspace({ sessionId, turn, prompt }: { sessionId: string; turn
             <Eraser size={16} aria-hidden="true" /> Goma
           </button>
         </div>
+        <PerformanceMove key={turn.id} sessionId={sessionId} turnId={turn.id} action="skip" />
         <button ref={fullscreenButton} type="button" onClick={() => setFullscreen(!expanded)} aria-expanded={expanded} className={inactive}>
           {expanded ? <><Minimize size={16} aria-hidden="true" /> Salir de pantalla completa</> : <><Maximize size={16} aria-hidden="true" /> Pantalla completa</>}
         </button>
@@ -190,8 +193,9 @@ function DrawingWorkspace({ sessionId, turn, prompt }: { sessionId: string; turn
 }
 
 export function PerformancePlayer({ sessionId, turn, userId, teamId, drawing, taboo, oral }: { teamId: string | null; sessionId: string; turn: PerformanceTurn; userId: string; drawing: boolean; taboo?: boolean; oral: boolean }) {
-  const [prompt, setPrompt] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState<{ id: string; text: string } | null>(null);
+  const prompt = loaded?.id === turn.id ? loaded.text : "";
+  const failed = loaded?.id === turn.id && !prompt;
   const seconds = useRemaining(turn.endsAt);
   const performer = turn.performerUid === userId;
   const judge = Boolean(taboo && teamId && teamId !== turn.teamId);
@@ -202,16 +206,15 @@ export function PerformancePlayer({ sessionId, turn, userId, teamId, drawing, ta
     return onSnapshot(doc(db, "sessions", sessionId, "performancePrompts", turn.id), {includeMetadataChanges:true}, (snapshot) => {
       const text = snapshot.data()?.text;
       if (snapshot.metadata.fromCache) return;
-      setPrompt(typeof text === "string" ? text : "");
+      setLoaded({ id: turn.id, text: typeof text === "string" ? text : "" });
     }, () => {
-      setPrompt("");
-      setFailed(true);
+      setLoaded({ id: turn.id, text: "" });
     });
   }, [sessionId, turn.id, performer, judge, stillPlaying]);
-  if (performer && stillPlaying && drawing && prompt) {
+  if (performer && stillPlaying && drawing) {
     return (
       <div className="mt-4 rounded-2xl bg-white/70 p-2 text-[#173F32]">
-        <DrawingWorkspace sessionId={sessionId} turn={turn} prompt={prompt} />
+        <DrawingWorkspace sessionId={sessionId} turn={turn} prompt={prompt || (failed ? "No se pudo cargar la palabra." : "Cargando…")} />
       </div>
     );
   }

@@ -8,7 +8,7 @@ import { getPresentationScene, isPresentationScene } from "@/lib/presentation-sc
 import { initialTests, readMechanicTitle } from "./data";
 import { AdvancedRoundEditor } from "./AdvancedRoundEditor";
 import { isAdvancedRound } from "@/lib/advanced-rounds";
-import { isPerformanceRound, TOP_TEN_INSTRUCTIONS, TOP_TEN_ROUND_MS } from "@/lib/rounds";
+import { isPerformanceRound, MIN_DRAWING_CARDS, readPrompts, TOP_TEN_INSTRUCTIONS, TOP_TEN_ROUND_MS } from "@/lib/rounds";
 import { SilhouetteEditor } from "./SilhouetteEditor";
 import { LastStandingEditor } from "./LastStandingEditor";
 import { MediaField } from "./MediaField";
@@ -680,8 +680,11 @@ export function TestEditorView({
                 {editingTestMechanicId === "drawing" ? "Palabras o frases para dibujar" : "Películas para representar"}
                 <textarea value={editingTestContent} onChange={(event) => onEditingTestContentChange(event.target.value)} className="mt-2 min-h-28 w-full rounded-xl border p-3 text-sm" />
                 <span className="block text-xs font-normal text-[#37664B]">
-                  Escribe una por línea, en orden de turno. {editingTestMechanicId === "mime" ? "Se reparte una película por equipo en cada vuelta, hasta tres por equipo." : "Se usa una consigna por equipo."}
-                  Solo la persona elegida verá su consigna en el móvil.
+                  {editingTestMechanicId === "drawing" ? <>
+                    Escribe una palabra o frase distinta por línea, al menos {MIN_DRAWING_CARDS} por equipo.
+                    Se reparte una por equipo en cada vuelta. Solo se usan vueltas completas y el reloj es común a todo el turno.
+                    <strong className="mt-1 block">{readPrompts(editingTestContent).length} líneas con contenido · Mínimo de 6 para 2 equipos, 9 para 3 y 12 para 4.</strong>
+                  </> : "Escribe una por línea, en orden de turno. Se reparte una película por equipo en cada vuelta, hasta tres por equipo. Solo la persona elegida verá su consigna en el móvil."}
                 </span>
               </label>
             ) : topTen || mathRound || riddle || commonSense ? (

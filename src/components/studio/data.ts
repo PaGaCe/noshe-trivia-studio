@@ -420,7 +420,7 @@ export const initialTests: Test[] = [
     icon: "🎨",
     mechanicId: "drawing",
     participationMode: "oral",
-    description: "Una persona por equipo tendrá un minuto para dibujar en su móvil. Su equipo debe adivinarlo en voz alta.",
+    description: "Una persona por equipo dibuja en su móvil. ¡Adivinad en voz alta tantas palabras como podáis antes de que se agote el tiempo!",
     duration: "",
     points: 1,
     content: "",

@@ -936,6 +936,7 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
     tests:[
       round(31,"Clasificación privada",rank,"1.5",3),
       round(32,"Centro|uno|dos|tres|cuatro|cinco|seis\nFinal|primero|segundo|tercero|cuarto|quinto|sexto\nExtra|sal|mar|agua|ola|arena|pez\nOtra|sol|luz|día|calor|brillo|rayo","","1",1,"oral"),
+      round(28,"Faro\nGato\nSol\nCasa\nLuna\nTren\nSobrante","","1",1,"oral"),
       round(33,"Categoría de pujas","","",2),
       round(34,"Categoría de patata","","0",1,"oral"),
     ]};
@@ -966,7 +967,7 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
   await act("pilot");
   await act("answers");
   await act("solution");
-  const [ten,taboo,auction,potato]=(await stage()).testIds;
+  const [ten,taboo,drawing,auction,potato]=(await stage()).testIds;
   await act("activate",{testId:ten});
   await act("test");
   const tenDoc=(user,team)=>ref(user,"topTen",ten,"teams",team);
@@ -1018,6 +1019,32 @@ test("sorpresa protege posiciones, consignas, pujas y el reloj oculto en la part
   await act("answers");
   await act("solution");
   assert.equal((await stage()).activeTestData.solution,"Centro\nFinal\nExtra\nOtra");
+
+  await act("activate",{testId:drawing});
+  await act("test");
+  for (const [artist, words] of [[host, ["Faro","Sol","Luna"]], [rival, ["Gato","Casa","Tren"]]]) {
+    await act("startTurn",{performerUid:artist.uid});
+    const expires = (await stage()).activeTestData.performance.turn.endsAt.toMillis();
+    for (const [index, word] of words.entries()) {
+      const current = (await stage()).activeTestData;
+      const card = current.performance.turn;
+      assert.equal(card.cards, 3);
+      assert.equal(card.card, index);
+      assert.equal(card.endsAt.toMillis(), expires);
+      assert.doesNotMatch(JSON.stringify(current), /Faro|Gato|Sol|Casa|Luna|Tren|Sobrante/);
+      const prompt = ref(artist,"performancePrompts",card.id);
+      assert.equal((await getDocFromServer(prompt)).get("text"), word);
+      await assert.rejects(getDocFromServer(ref(teammate,"performancePrompts",card.id)), /permission-denied/i);
+      await setDoc(ref(artist,"performanceDrawings",card.id,"strokes","first"), {path:"M1 1L4 5"});
+      await ok(index === 1 ? await moveCard(artist,card.id,"skip") : await moveCard(host,card.id,"correct"));
+      assert.equal((await moveCard(host,card.id,"correct")).status, 409);
+    }
+    assert.equal((await stage()).activeTestData.performance.turn, null);
+  }
+  assert.deepEqual((await stage()).activeTestData.performance.hits, [2,2]);
+  await act("answers");
+  await act("solution");
+  assert.equal((await stage()).activeTestData.solution,"Faro\nGato\nSol\nCasa\nLuna\nTren");
 
   await act("activate",{testId:auction});
   await act("activate",{testId:auction});

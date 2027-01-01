@@ -1687,7 +1687,7 @@ export default function JoinPage() {
               />
             )}
             {activePhase === "test" && performanceTurn && (
-              <PerformancePlayer teamId={joinedTeamId} key={performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} taboo={activeTest.mechanicId === "taboo"} oral={participationMode === "oral"} />
+              <PerformancePlayer teamId={joinedTeamId} key={activeTest.mechanicId === "drawing" ? performanceTurn.teamId : performanceTurn.id} sessionId={sessionId} turn={performanceTurn} userId={auth.currentUser?.uid || ""} drawing={activeTest.mechanicId === "drawing"} taboo={activeTest.mechanicId === "taboo"} oral={participationMode === "oral"} />
             )}
             {activePhase === "test" && participationMode === "oral" && !performanceTurn && !advancedRound && (
               <p className="mt-5 rounded-xl bg-white/50 p-3 text-xs font-bold text-[#4C472B]">

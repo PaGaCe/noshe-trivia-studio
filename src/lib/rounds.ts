@@ -12,6 +12,7 @@ import { readTelephoneEntry } from "./telephone";
 import { advancedContentError, AUCTION_CHALLENGE_MS, CODE_MS, isAdvancedRound, projectAdvancedRound } from "./advanced-rounds";
 
 export const DRAWING_TURN_MS = 60_000;
+export const MIN_DRAWING_CARDS = 3;
 export const MATH_ROUND_MS = 150_000;
 export const TOP_TEN_ROUND_MS = 120_000;
 export const TOP_TEN_SIZE = 10;
@@ -145,12 +146,15 @@ export function readTabooCard(value: string) {
 }
 
 export function cardsPerTeam(kind: string, prompts: number, teams: number) {
-  return kind === "mime" || kind === "taboo" ? Math.max(1, Math.min(3, Math.floor(prompts / Math.max(1, teams)))) : 1;
+  const fullRounds = Math.floor(prompts / Math.max(1, teams));
+  if (kind === "drawing") return fullRounds;
+  return kind === "mime" || kind === "taboo" ? Math.max(1, Math.min(3, fullRounds)) : 1;
 }
 
-export function performancePromptError(content: string, teamCount: number) {
+export function performancePromptError(content: string, teamCount: number, kind: string) {
   if (teamCount === 0) return "Esta prueba necesita al menos un equipo.";
-  const missing = teamCount - readPrompts(content).length;
+  const minimum = kind === "drawing" ? MIN_DRAWING_CARDS : 1;
+  const missing = minimum * teamCount - readPrompts(content).length;
   if (missing <= 0) return "";
   return `Para ${teamCount} ${teamCount === 1 ? "equipo" : "equipos"}, ${missing === 1 ? "añade 1 consigna más" : `añade ${missing} consignas más`} en Studio.`;
 }
@@ -199,9 +203,12 @@ export function roundContentError(test: RoundContent) {
     case "drawing":
     case "mime": {
       const prompts = readPrompts(test.content);
+      if (test.mechanicId === "drawing" && prompts.length < MIN_DRAWING_CARDS) {
+        return "Añade al menos tres palabras o frases por equipo, una por línea.";
+      }
       return prompts.length && prompts.every((prompt) => prompt.length <= 300)
         && new Set(prompts.map(normalizeRoundAnswer)).size === prompts.length
-        ? "" : "Añade consignas distintas de hasta 300 caracteres, una por cada equipo.";
+        ? "" : "Añade consignas distintas de hasta 300 caracteres, una por línea.";
     }
     case "silhouette": {
       const images = readSilhouette(test.content);

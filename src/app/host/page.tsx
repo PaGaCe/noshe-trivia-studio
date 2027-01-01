@@ -260,7 +260,7 @@ export default function HostPage() {
     (isOrderingTest(activeTest.mechanicTitle,activeTest.mechanicId) && orderingPlaybackIndex < orderingLetters.length ||
      isCinemaTest(activeTest.mechanicTitle) && cinemaPlaybackIndex < CINEMA_LETTERS.length));
   const performanceSetupError = !surprise && activeTest && isPerformanceRound(activeTest.mechanicId) && !performance
-    ? performancePromptError(activeTest.content, teams.length) : "";
+    ? performancePromptError(activeTest.content, teams.length, activeTest.mechanicId) : "";
   const activeMode = activeTestId === MOBILE_PILOT_TEST_ID ? pilotSettings.participationMode
     : activeTest ? roundParticipation(activeTest.mechanicId, activeTest.participationMode) || sessionMode : sessionMode;
   const activeTestProgress = getContestTestProgress(tests, activeTestId);
@@ -825,7 +825,7 @@ export default function HostPage() {
       return;
     }
     if (phase === "test" && performanceTest && !performance) {
-      const setupError = performancePromptError(test.content, teams.length);
+      const setupError = performancePromptError(test.content, teams.length, test.mechanicId);
       if (setupError) {
         setError(setupError);
         return;
@@ -2355,7 +2355,9 @@ export default function HostPage() {
                       <div className="mt-4 border-t border-[#173F32]/10 pt-3">
                         {isPerformanceRound(test.mechanicId) && !performance && (
                           <p className={`mb-2 text-xs font-bold ${performanceSetupError ? "text-[#9B4E3D]" : "text-[#536859]"}`}>
-                            {performanceSetupError || (test.mechanicId === "drawing" ? "Una consigna por equipo." : "Hasta tres tarjetas por equipo, con un solo reloj para todo el turno.")}
+                            {performanceSetupError || (test.mechanicId === "drawing"
+                              ? surprise ? "Al menos tres dibujos por equipo con un solo reloj." : `${cardsPerTeam("drawing", readPrompts(test.content).length, teams.length)} dibujos por equipo con un solo reloj.`
+                              : "Hasta tres tarjetas por equipo, con un solo reloj para todo el turno.")}
                           </p>
                         )}
                         <div className="flex flex-wrap gap-2">

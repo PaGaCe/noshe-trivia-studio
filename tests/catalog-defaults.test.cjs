@@ -31,7 +31,22 @@ test("la definición final corresponde a alguien que no vio la frase original", 
     }
   }
 });
-const { roundDuration, rankTopTen } = require("../src/lib/rounds.ts");
+const { roundDuration, rankTopTen, cardsPerTeam, performancePromptError, roundContentError } = require("../src/lib/rounds.ts");
+
+test("A lo Picasso exige tres palabras por equipo y reparte todas las vueltas completas", () => {
+  const content = "Faro\nCasa\n\nGato\nSol\nLuna\nTren";
+  assert.ok(roundContentError({ mechanicId: "drawing", content: "Faro\nCasa" }));
+  assert.ok(roundContentError({ mechanicId: "drawing", content: "Faro\nCasa\nfaro" }));
+  assert.equal(performancePromptError(content, 2, "drawing"), "");
+  assert.match(performancePromptError(content, 3, "drawing"), /3 consignas/);
+  assert.ok(performancePromptError(content, 0, "drawing"));
+  assert.equal(cardsPerTeam("drawing", 7, 2), 3);
+  assert.equal(cardsPerTeam("drawing", 12, 3), 4);
+  for (const kind of ["mime", "taboo"]) {
+    assert.equal(performancePromptError(content, 6, kind), "");
+    assert.equal(cardsPerTeam(kind, 12, 3), 3);
+  }
+});
 const { readTestMechanicId, numericCloseAnswerPoints } = require("../src/lib/domain.ts");
 const { connectionBoard, connectionHits, advancedContentError, rankAdvancedRound } = require("../src/lib/advanced-rounds.ts");
 const { readImportManifest } = require("../src/lib/import-manifest.ts");
